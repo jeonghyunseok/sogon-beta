@@ -1,0 +1,1460 @@
+/**
+ * 마음결 / SessionNote — app controller
+ * 상태 → 렌더 → 이벤트 위임(data-action). 인라인 편집은 렌더 없이 DOM에서 직접 처리합니다.
+ */
+import { t, L, formatDate } from './i18n.js';
+import { SAMPLES_KO } from './data/samples-ko.js';
+import { SAMPLES_EN } from './data/samples-en.js';
+import { loadSettings, saveSettings, wipeAll, uid, clone, todayISO, nowHM } from './store.js';
+import { maskerFor, auditTexts, renderMaskedHTML } from './lib/masking.js';
+import { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER } from './model.js';
+import { toMarkdown, toText, toWordHTML, downloadFile, copyText, fileName } from './lib/export.js';
+import { transcribe, analyze, coach as coachApi, testConnection, hasCredentials, ApiError } from './lib/pipeline.js';
+import { secureInit, info as cryptoInfo, hasPin, setPin as cryptoSetPin, unlock as cryptoUnlock, lockNow as cryptoLock, put, putJSON, get, getJSON, drop, purge, isUnlocked } from './lib/crypto.js';
+import { deidentifyFilename, looksIdentifying } from './lib/hygiene.js';
+import { scanCrisis } from './lib/crisis.js';
+import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
+import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
+import { LEGAL } from './lib/legal-text.js';
+import { preload as puterPreload, available as puterAvailable, isSignedIn as puterSignedIn } from './services/puter.js';
+import * as views from './views/work.js';
+import * as shell from './views/shell.js';
+import * as modals from './views/modals.js';
+
+const root = () => document.getElementById('app');
+
+const ALL_SAMPLES = [...SAMPLES_KO, ...SAMPLES_EN];
+
+const state = {
+  lang: 'ko',
+  view: 'work',
+  sessions: [],
+  session: null,
+  tab: 'verbatim',
+  noteFormat: 'soap',
+  filter: 'all',
+  masked: true,
+  numbering: true,
+  inputTab: 'file',
+  consent: false,
+  settings: null,
+  mode: 'demo',
+  modal: null,
+  toast: null,
+  dialog: null,
+  busy: false,
+  busyLabel: '',
+  rec: { active: false, seconds: 0, label: '00:00' },
+  audit: null,
+  auditReveal: false,
+  pendingAnalysis: false,
+  masker: null,
+  maskStats: { total: 0, kinds: [] },
+  pinSet: false,
+  locked: false,
+  pinEntry: '',
+  lockError: '',
+  testing: false,
+  testResult: null,
+  samples: ALL_SAMPLES,
+  dragOver: false,
+  /* v3 */
+  start: 'onboard',          // 'onboard' | 'input' | 'session'
+  fontScale: 'n',            // 'n' | 'l' | 'xl'
+  crypto: null,
+  crisis: { level: 'none', hits: [], turnIds: [] },
+  crisisOpen: false,
+  safetyChecks: {},
+  coach: null,
+  lockDeadline: 0,
+  lockLabel: '',
+  idleLeft: 0,
+  /* 무료 베타 */
+  legalDoc: 'privacy',
+  installPrompt: null,
+  installed: false,
+  pendingAudio: null,
+};
+
+/* ── 초기화 ───────────────────────────────────────────────── */
+
+/** 연결 방식 → 화면 상태. 무료 AI 는 키가 없어도 '연결됨'입니다. */
+function modeFor(settings) {
+  if (!settings) return 'demo';
+  if (settings.transport === 'puter') return 'live';
+  if (settings.transport === 'proxy') return 'live';
+  return settings.apiKey && settings.apiKey.trim() ? 'live' : 'demo';
+}
+
+async function boot() {
+  state.crypto = await secureInit();
+  state.settings = loadSettings();
+  state.lang = state.settings.lang || 'ko';
+  state.fontScale = state.settings.fontScale || 'n';
+  state.consent = false;
+  state.pinSet = hasPin();
+  state.locked = state.pinSet;
+  state.installed = isStandalone();
+  applyFontScale();
+
+  if (state.locked) {
+    // PIN 금고가 잠겨 있으면 초안·키를 메모리에 올리지 않습니다.
+    state.view = 'work';
+    state.start = 'onboard';
+    render({ scroll: 'top' });
+    return;
+  }
+  await loadVault();
+  preloadFreeAi();
+  render({ scroll: 'top' });
+}
+
+/** 무료 AI(Puter) 스크립트를 미리 받아 둡니다 — 첫 처리 때 로그인 창이 바로 뜨도록. */
+function preloadFreeAi() {
+  if (state.settings?.transport !== 'puter') return;
+  if (!puterAvailable()) return;
+  puterPreload().catch(() => { /* 오프라인이면 그때 화면에서 안내합니다 */ });
+}
+
+/** 금고에서 민감한 값(키·초안·비식별화 사전)을 꺼냅니다. */
+async function loadVault() {
+  const scope = state.settings.keyInMemory ? 'session' : 'local';
+  state.settings.apiKey = (await get('apikey', '', scope)) || '';
+  const custom = await getJSON('pii', null);
+  state.settings.customPii = custom || { ko: [], en: [] };
+  state.hasKey = hasCredentials(state.settings);
+  state.mode = modeFor(state.settings);
+
+  const draft = await getJSON('draft', null);
+  if (draft) {
+    state.session = draft.session || null;
+    state.sessions = draft.sessions || (state.session ? [state.session] : []);
+    state.view = draft.session ? 'session' : 'work';
+    state.start = draft.session ? 'session' : 'onboard';
+    if (state.session) state.noteFormat = state.settings.noteFormat[state.session.lang || state.lang] || 'soap';
+  }
+  refreshMask();
+}
+
+function applyFontScale() {
+  const v = ['n', 'l', 'xl'].includes(state.fontScale) ? state.fontScale : 'n';
+  document.documentElement.dataset.fs = v;
+}
+
+function refreshMask() {
+  const lang = state.lang;
+  const session = state.session;
+  state.masker = maskerFor(session || { pii: [] }, lang, state.settings.customPii?.[lang] || [], state.settings.disabledRules || []);
+  if (session) {
+    const a = auditTexts(state.masker, allTexts(session));
+    state.maskStats = { total: a.total, unique: a.unique, kinds: a.kinds };
+  } else {
+    state.maskStats = { total: 0, unique: 0, kinds: [] };
+  }
+}
+
+/** 설정은 평문(비민감), 회기 초안·키·사전은 AES-GCM 암호문으로 보관합니다. */
+function persist() {
+  state.settings.lang = state.lang;
+  state.settings.fontScale = state.fontScale;
+  saveSettings(state.settings);
+  if (!isUnlocked()) return;
+  const scope = state.settings.keyInMemory ? 'session' : 'local';
+  if (state.settings.apiKey) put('apikey', state.settings.apiKey, scope);
+  else drop('apikey');
+  putJSON('pii', state.settings.customPii || { ko: [], en: [] });
+  putJSON('draft', { session: state.session, sessions: state.sessions, savedAt: new Date().toISOString() });
+}
+
+function render({ scroll = 'keep' } = {}) {
+  const y = window.scrollY;
+  applyFontScale();
+  if (state.locked) {
+    // 잠금 중에는 회기 DOM 자체를 만들지 않습니다(가림이 아니라 제거).
+    root().innerHTML = modals.lockScreen(state);
+    return;
+  }
+  refreshMask();
+  refreshSafety();
+  const start = state.view === 'work' && state.start === 'onboard';
+  const main = state.session && state.view === 'session'
+    ? views.sessionView(state)
+    : start ? views.onboarding(state) : views.workbench(state);
+  state.lockLabel = lockLabelText();
+  root().innerHTML = `
+    ${shell.topbar(state)}
+    <div class="shell ${start ? 'bare' : ''}">
+      ${start ? '' : shell.rail(state)}
+      <main class="main">${main}</main>
+    </div>
+    ${state.session ? views.printRoot(state) : ''}
+    ${state.busy ? `<div class="busy-strip"><span class="spin"></span><span>${shell.esc(state.busyLabel || '')}</span></div>` : ''}
+    ${modals.modal(state)}
+    ${modals.lockScreen(state)}
+    ${shell.toast(state)}
+  `;
+  if (scroll === 'top') window.scrollTo(0, 0);
+  else if (scroll === 'keep') window.scrollTo(0, y);
+  attachHooks();
+  startClock();
+}
+
+/** 위기 신호는 내담자 발화에서만 읽습니다(상담자의 위험 기록 문장은 제외). */
+function refreshSafety() {
+  if (!state.session) {
+    state.crisis = { level: 'none', hits: [], turnIds: [] };
+    return;
+  }
+  state.crisis = scanCrisis(state.session, state.session.lang || state.lang);
+}
+
+function attachHooks() {
+  const canvas = document.getElementById('wave');
+  if (canvas && state.rec.active) drawWave(canvas);
+}
+
+/* ── 토스트 / 다이얼로그 ──────────────────────────────────── */
+
+let toastTimer = null;
+function toast(message, kind = 'info') {
+  state.toast = { message, kind };
+  render();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { state.toast = null; render(); }, 3600);
+}
+
+function confirmDialog({ title, body, confirm, cancel, danger, onOk }) {
+  const from = state.modal;
+  state.dialog = { title, body, confirm, cancel, danger, onOk, from };
+  state.modal = 'dialog';
+  render();
+}
+
+function closeModal() {
+  state.modal = null;
+  state.testResult = null;
+  state.dialog = null;
+  render();
+}
+
+/* ── 샘플 / 회기 ─────────────────────────────────────────── */
+
+function openSample(id) {
+  const raw = ALL_SAMPLES.find((s) => s.id === id);
+  if (!raw) return;
+  const session = fromSample(raw);
+  session.sampleId = raw.id;
+  state.session = session;
+  state.sessions = [session, ...state.sessions.filter((s) => s.sampleId !== raw.id)].slice(0, 8);
+  state.view = 'session';
+  state.start = 'session';
+  state.tab = 'verbatim';
+  state.filter = 'all';
+  state.pendingAnalysis = false;
+  state.coach = null;
+  state.crisisOpen = false;
+  state.noteFormat = state.settings.noteFormat[session.lang] || 'soap';
+  state.numbering = session.lang === 'ko';
+  persist();
+  render({ scroll: 'top' });
+  toast(t(state.lang, 'toast.sample'), 'ok');
+}
+
+function openSession(id) {
+  const s = state.sessions.find((x) => x.id === id);
+  if (!s) return;
+  state.session = s;
+  state.view = 'session';
+  state.start = 'session';
+  state.tab = 'verbatim';
+  state.pendingAnalysis = false;
+  state.coach = null;
+  state.crisisOpen = false;
+  state.noteFormat = state.settings.noteFormat[s.lang || state.lang] || 'soap';
+  persist();
+  render({ scroll: 'top' });
+}
+
+/* ── 첫 화면 대화형 시작 ─────────────────────────────────── */
+
+function setFontScale(v) {
+  if (!['n', 'l', 'xl'].includes(v) || v === state.fontScale) return;
+  state.fontScale = v;
+  applyFontScale();
+  persist();
+  render();
+  const msg = {
+    n: L(state.lang, '보통 글자(16px)로 봅니다.', 'Normal text (16px).'),
+    l: L(state.lang, '글자를 키웠습니다 (18px).', 'Text enlarged to 18px.'),
+    xl: L(state.lang, '글자를 아주 크게 키웠습니다 (20px).', 'Text enlarged to 20px.'),
+  }[v];
+  toast(msg, 'ok');
+}
+
+function startFromMic() {
+  state.view = 'work';
+  state.start = 'input';
+  state.inputTab = 'mic';
+  state.consent = true;              // 카드에서 동의 확인까지 한 번에
+  render({ scroll: 'top' });
+  startRecording();
+}
+
+function startFromFile() {
+  state.view = 'work';
+  state.start = 'input';
+  state.inputTab = 'file';
+  state.consent = true;              // 동의 확인은 입력 카드에서 바로 해제할 수 있습니다
+  render({ scroll: 'top' });
+  const input = document.getElementById('file-input');
+  if (input) input.click();
+}
+
+function startFromSample() {
+  const id = state.lang === 'en' ? 'en-burnout' : 'ko-career';
+  openSample(id);
+}
+
+/* ── 상담 기법 코치 ──────────────────────────────────────── */
+
+function coachSummary(ctx, lang) {
+  const bits = [];
+  if (ctx.topEmotion) {
+    bits.push(lang === 'ko' ? `정서 ‘${ctx.topEmotion.key}’ ${ctx.topEmotion.count}회` : `“${ctx.topEmotion.key}” ${ctx.topEmotion.count}×`);
+  }
+  bits.push(lang === 'ko'
+    ? `상담자 발화 ${ctx.kTurns.length}개 중 질문 ${ctx.questions}개(${Math.round(ctx.questionRatio * 100)}%)`
+    : `${ctx.questions} questions in ${ctx.kTurns.length} turns (${Math.round(ctx.questionRatio * 100)}%)`);
+  if (ctx.techniqueCount) bits.push(lang === 'ko' ? `기법 태그 ${ctx.techniqueCount}개` : `${ctx.techniqueCount} technique tags`);
+  if (ctx.interpersonal) bits.push(lang === 'ko' ? `관계 인물 언급 ${ctx.interpersonal}회` : `${ctx.interpersonal} mentions of people`);
+  return lang === 'ko'
+    ? `이 회기에서 눈에 띈 것 — ${bits.join(' · ')}. 이 장면들에 맞춰 순서대로 골라 봤어요.`
+    : `What stood out in this session — ${bits.join(' · ')}. I picked these for those moments, in order.`;
+}
+
+function ensureCoach({ force = false, angle, note } = {}) {
+  const s = state.session;
+  if (!s) return;
+  const lang = s.lang || state.lang;
+  const prev = state.coach && state.coach.sessionId === s.id ? state.coach : null;
+  const useAngle = angle || prev?.angle || 'default';
+  const exclude = force ? (prev?.cards || []).map((c) => c.id) : [];
+  let res = suggestSkills(s, lang, { angle: useAngle, exclude, limit: 3 });
+  if (res.cards.length < 2 && exclude.length) res = suggestSkills(s, lang, { angle: useAngle, limit: 3 });
+  state.coach = {
+    sessionId: s.id,
+    angle: useAngle,
+    note: note != null ? note : prev?.note || '',
+    cards: res.cards.map((c) => ({ ...c, source: 'library' })),
+    thread: prev?.thread || [],
+    summary: coachSummary(res.ctx, lang),
+    loading: false,
+    error: '',
+    source: 'demo',
+  };
+}
+
+function pushThread(role, text) {
+  if (!state.coach) ensureCoach();
+  if (!state.coach) return;
+  state.coach.thread = [...(state.coach.thread || []), { role, text }];
+}
+
+function coachAction(verb, arg) {
+  const s = state.session;
+  if (!s) return;
+  const lang = s.lang || state.lang;
+
+  if (verb === 'angle') {
+    pushThread('user', angleLabel(arg, lang));
+    ensureCoach({ angle: arg });
+    pushThread('ai', L(lang, `‘${angleLabel(arg, lang)}’ 상황으로 다시 골랐어요.`, `Re-ranked for “${angleLabel(arg, lang)}”.`));
+    render();
+    return;
+  }
+  if (verb === 'ask') {
+    const input = document.getElementById('coach-input');
+    askCoach((input?.value || '').trim());
+    return;
+  }
+  if (verb === 'more') {
+    pushThread('user', L(lang, '다른 각도로 제안해 주세요.', 'Suggest another angle.'));
+    ensureCoach({ force: true });
+    pushThread('ai', L(lang, '앞의 제안을 빼고, 이 회기에 남은 장면에서 다시 골랐어요.', 'Dropped the previous cards and re-picked from what is left.'));
+    render();
+    return;
+  }
+  if (verb === 'use') {
+    const c = (state.coach?.cards || []).find((x) => x.id === arg);
+    if (!c) return;
+    const note = s.note || (s.note = {});
+    if (!Array.isArray(note.next)) note.next = [];
+    if (!note.next.some((n) => n.text === c.plan)) note.next.push({ id: uid('n'), text: c.plan });
+    persist();
+    render();
+    toast(L(lang, `‘다음 회기 계획’에 넣었습니다 — ${c.plan}`, `Added to the next-session plan — ${c.plan}`), 'ok');
+  }
+}
+
+async function askCoach(text) {
+  const s = state.session;
+  if (!s) return;
+  const lang = s.lang || state.lang;
+  const said = text || L(lang, '이 회기에 맞는 기법을 제안해 주세요.', 'Suggest techniques for this session.');
+  pushThread('user', said);
+  const angle = angleFromText(text, lang);
+  ensureCoach({ angle, note: text });
+  render();
+
+  if (state.mode === 'live' && canProcess()) {
+    state.coach.loading = true;
+    render();
+    try {
+      const { cards } = await coachApi({
+        turns: s.turns,
+        session: s,
+        settings: state.settings,
+        lang,
+        angle: angleLabel(angle, lang) + (text ? ` · ${text}` : ''),
+        note: text,
+        maskText: (x) => state.masker.maskText(x),
+      });
+      state.coach.cards = cards;
+      state.coach.source = 'live';
+      state.coach.loading = false;
+      pushThread('ai', L(lang, '이 장면에 맞는 제안을 골랐어요. 근거를 확인하고 골라 주세요.', 'Picked for this scene. Check the reasoning, then choose.'));
+    } catch (e) {
+      state.coach.loading = false;
+      state.coach.error = errMessage(e);
+    }
+  } else {
+    pushThread('ai', L(lang, '샘플 모드에서는 상황별 기법 사전에서 골라요. 키를 연결하면 이 장면으로 더 구체적인 제안을 받아요.', 'In sample mode these come from the technique library. With a key connected, the suggestions get more specific to this scene.'));
+  }
+  render();
+}
+
+/* ── 입력 ────────────────────────────────────────────────── */
+
+async function handleAudio(blob, filename) {
+  if (!state.consent) {
+    toast(t(state.lang, 'err.needConsent'), 'warn');
+    return;
+  }
+  if (!blob) return;
+  if (blob.size > 500 * 1024 * 1024) {
+    toast(t(state.lang, 'err.fileBig'), 'warn');
+    return;
+  }
+  // 파일명 비식별화 — 메모리에 올리는 즉시 이름을 바꾸고 원래 이름은 보관하지 않습니다.
+  const safeName = deidentifyFilename(filename || 'session', todayISO(), (state.sessions || []).length + 1);
+  const risky = filename ? looksIdentifying(filename) : false;
+  if (risky) {
+    toast(L(state.lang,
+      `파일명에 개인정보가 있을 수 있어 ${safeName} 로 바꿨습니다. 원래 이름은 저장하지 않습니다.`,
+      `The file name may contain identifiers, so it was replaced with ${safeName}. The original name is not stored.`), 'warn');
+  }
+
+  if (!canProcess()) {
+    state.dialog = {
+      title: t(state.lang, 'settings.title'),
+      body: t(state.lang, 'err.noKey'),
+      confirm: t(state.lang, 'nav.settings'),
+      cancel: t(state.lang, 'common.cancel'),
+      onOk: () => { state.modal = 'settings'; state.dialog = null; render(); },
+    };
+    render();
+    return;
+  }
+
+  // 무료 AI: 처음 한 번은 사용자 클릭에서 이어져야 로그인 창이 뜽니다(팝업 차단 방지).
+  if (state.settings.transport === 'puter') {
+    let signed = false;
+    try {
+      signed = await puterSignedIn();
+    } catch (e) {
+      toast(errMessage(e), 'warn');
+      return;
+    }
+    if (!signed) {
+      state.pendingAudio = { blob, filename: safeName, risky };
+      state.dialog = {
+        title: L(state.lang, '무료 AI로 시작', 'Start with the free AI'),
+        body: L(state.lang,
+          'API 키는 필요 없습니다. 처음 한 번만 무료 로그인 창이 뜨고, 그 뒤로는 누르면 바로 정리됩니다. 음성은 전사 단계에서만 무료 AI로 전송됩니다.',
+          'No API key needed. A free sign-in window appears once; after that every run is one tap. Audio leaves only for the transcription step.'),
+        confirm: L(state.lang, '로그인하고 시작', 'Sign in and start'),
+        cancel: t(state.lang, 'common.cancel'),
+        onOk: () => {
+          const p = state.pendingAudio;
+          state.pendingAudio = null;
+          state.dialog = null;
+          if (p) processAudio(p.blob, p.filename, p.risky);
+        },
+      };
+      render();
+      return;
+    }
+  }
+
+  processAudio(blob, safeName, risky);
+}
+
+async function processAudio(blob, safeName, risky) {
+  state.busy = true;
+  state.busyLabel = L(state.lang, '음성을 전사하는 중…', 'Transcribing the audio…');
+  render({ scroll: 'keep' });
+
+  try {
+    const res = await transcribe({
+      blob,
+      filename: safeName,
+      settings: state.settings,
+      lang: state.lang,
+      onStage: (stage, n) => {
+        if (stage === 'transcribed') state.busyLabel = L(state.lang, `${n}개 발화 · 개인정보를 확인하세요`, `${n} turns · check for identifiers`);
+      },
+    });
+    const s = blankSession(state.lang);
+    s.source = 'live';
+    s.title = safeName;
+    s.fileLabel = safeName;
+    s.filenameRedacted = risky;
+    s.durationMin = Math.round((res.durationSec || 0) / 60);
+    s.durationLabel = s.durationMin ? `${s.durationMin}${L(state.lang, '분', ' min')}` : '—';
+    s.turns = res.segments.map((seg) => ({
+      id: uid('t'),
+      t: fmtTime(seg.start),
+      sp: seg.speaker,
+      text: seg.text,
+    }));
+    s.summary = '';
+    state.session = s;
+    state.sessions = [s, ...state.sessions].slice(0, 8);
+    state.view = 'session';
+    state.start = 'session';
+    state.tab = 'verbatim';
+    state.coach = null;
+    state.busy = false;
+    state.pendingAnalysis = true;
+    persist();
+    render({ scroll: 'top' });
+    openAudit();
+  } catch (e) {
+    state.busy = false;
+    render({ scroll: 'keep' });
+    toast(errMessage(e), 'warn');
+  }
+}
+
+function canProcess() {
+  if (state.settings.transport === 'puter') return true;   // 키 없이 무료 AI
+  return state.settings.transport === 'proxy' || !!(state.settings.apiKey && state.settings.apiKey.trim());
+}
+
+function errMessage(e) {
+  const lang = state.lang;
+  if (e instanceof ApiError || e.code) {
+    if (e.code === 'network') return t(lang, 'err.sandbox');
+    if (e.code === 'auth') return L(lang, 'API 키가 거부되었습니다. 연결 설정에서 확인하세요.', 'The API key was rejected. Check your connection settings.');
+    if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
+    if (e.code === 'unavailable') {
+      return L(lang,
+        '무료 AI를 불러오지 못했습니다. 네트워크를 확인하거나, 연결 설정에서 내 키(BYOK)로 실행하세요.',
+        'Could not load the free AI. Check your network, or switch to your own key in Connection settings.');
+    }
+    if (e.code === 'input_too_large') {
+      return L(lang, '파일이 무료 AI 한도(25MB)를 넘습니다. 파일을 나누거나 내 키로 실행하세요.', 'The file is over the free AI limit (25 MB). Split it, or use your own key.');
+    }
+    if (e.code === 'empty') return L(lang, '전사된 발화가 없습니다. 다른 파일로 시도해 보세요.', 'No speech was transcribed. Try another file.');
+    if (e.code === 'stt_failed') {
+      return L(lang,
+        `무료 AI 전사에 실패했습니다: ${e.message} — 잠시 뒤 다시 시도하거나, 연결 설정에서 내 키(BYOK)로 실행하세요.`,
+        `Free AI transcription failed: ${e.message} — try again in a moment, or switch to your own key in Connection settings.`);
+    }
+    if (e.code === 'chat_failed') {
+      return L(lang,
+        `무료 AI 정리에 실패했습니다: ${e.message} — 다시 시도하거나 내 키(BYOK)로 실행하세요.`,
+        `Free AI drafting failed: ${e.message} — try again, or switch to your own key.`);
+    }
+    return L(lang, `요청에 실패했습니다: ${e.message}`, `Request failed: ${e.message}`);
+  }
+  return t(lang, 'err.unknown');
+}
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/* ── 마이크 녹음 ─────────────────────────────────────────── */
+
+let rec = { stream: null, recorder: null, chunks: [], ctx: null, analyser: null, raf: null, timer: null, mime: '' };
+
+async function startRecording() {
+  const lang = state.lang;
+  if (!state.consent) { toast(t(lang, 'err.needConsent'), 'warn'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showMicWarn(t(lang, 'wb.mic.unsupported'));
+    return;
+  }
+  try {
+    rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) {
+    showMicWarn(t(lang, 'wb.mic.denied'));
+    return;
+  }
+  rec.chunks = [];
+  rec.mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/mp4';
+  try {
+    rec.recorder = new MediaRecorder(rec.stream, { mimeType: rec.mime });
+  } catch {
+    try { rec.recorder = new MediaRecorder(rec.stream); } catch { showMicWarn(t(lang, 'wb.mic.unsupported')); return; }
+  }
+  rec.recorder.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+  rec.recorder.onstop = () => {
+    const type = rec.mime || 'audio/webm';
+    const blob = new Blob(rec.chunks, { type });
+    const ext = type.includes('mp4') ? 'm4a' : 'webm';
+    stopMeter();
+    rec.stream.getTracks().forEach((tr) => tr.stop());
+    rec.stream = null;
+    state.rec = { active: false, seconds: 0, label: '00:00' };
+    render();
+    if (blob.size > 2000) handleAudio(blob, `recording-${Date.now()}.${ext}`);
+    else toast(L(lang, '녹음이 너무 짧습니다.', 'That recording is too short.'), 'warn');
+  };
+  rec.recorder.start(500);
+  state.rec = { active: true, seconds: 0, label: '00:00' };
+  render();
+
+  // 레벨 미터
+  try {
+    rec.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = rec.ctx.createMediaStreamSource(rec.stream);
+    rec.analyser = rec.ctx.createAnalyser();
+    rec.analyser.fftSize = 1024;
+    src.connect(rec.analyser);
+  } catch { rec.analyser = null; }
+
+  clearInterval(rec.timer);
+  rec.timer = setInterval(() => {
+    state.rec.seconds += 1;
+    state.rec.label = fmtTime(state.rec.seconds);
+    const el = document.getElementById('rec-timer');
+    if (el) el.textContent = state.rec.label;
+    if (state.rec.seconds >= 3 * 3600) stopRecording();
+  }, 1000);
+  attachHooks();
+}
+
+function stopRecording() {
+  clearInterval(rec.timer);
+  if (rec.recorder && rec.recorder.state !== 'inactive') rec.recorder.stop();
+  else stopMeter();
+}
+
+function stopMeter() {
+  clearInterval(rec.timer);
+  if (rec.raf) cancelAnimationFrame(rec.raf);
+  rec.raf = null;
+  if (rec.ctx) { try { rec.ctx.close(); } catch { /* ignore */ } rec.ctx = null; }
+  rec.analyser = null;
+}
+
+let waveData = new Array(64).fill(0.06);
+function drawWave(canvas) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const bars = 64;
+
+  const paint = () => {
+    const buf = new Uint8Array(rec.analyser ? rec.analyser.frequencyBinCount : 64);
+    if (rec.analyser) rec.analyser.getByteTimeDomainData(buf);
+    let peak = 0;
+    for (let i = 0; i < buf.length; i += 1) peak = Math.max(peak, Math.abs((buf[i] - 128) / 128));
+    waveData.push(rec.analyser ? Math.max(0.05, peak) : 0.05 + Math.random() * 0.02);
+    if (waveData.length > bars) waveData.shift();
+
+    ctx.clearRect(0, 0, w, h);
+    const bw = w / bars;
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--wave') || '#111827';
+    waveData.forEach((v, i) => {
+      const bh = Math.max(2, v * (h - 8));
+      const x = i * bw + bw * 0.25;
+      const y = (h - bh) / 2;
+      ctx.globalAlpha = 0.25 + Math.min(0.75, v * 1.6);
+      ctx.fillRect(x, y, bw * 0.5, bh);
+    });
+    ctx.globalAlpha = 1;
+    if (state.rec.active) rec.raf = requestAnimationFrame(paint);
+  };
+  paint();
+}
+
+function showMicWarn(msg) {
+  const el = document.getElementById('mic-warn');
+  if (el) { el.hidden = false; el.textContent = msg; }
+  else toast(msg, 'warn');
+}
+
+/* ── 전송 전 점검 ────────────────────────────────────────── */
+
+function openAudit() {
+  if (!state.session) return;
+  const a = auditTexts(state.masker, allTexts(state.session));
+  state.audit = { stats: a, leaks: a.leaks };
+  state.auditReveal = false;
+  state.modal = 'audit';
+  render();
+}
+
+async function runAnalysis() {
+  const lang = state.lang;
+  const s = state.session;
+  if (!s) return;
+  state.modal = null;
+  state.pendingAnalysis = false;
+  state.busy = true;
+  state.busyLabel = L(lang, '마스킹된 발화로 분석하는 중…', 'Analyzing the redacted turns…');
+  render();
+
+  try {
+    const data = await analyze({
+      turns: s.turns,
+      session: s,
+      settings: state.settings,
+      lang: s.lang || lang,
+      format: state.noteFormat,
+      maskText: (x) => state.masker.maskText(x),
+    });
+    mergeAnalysis(s, data);
+    if (state.settings.transport === 'proxy') markRun();   // 무료 베타: 서버 키로 한 번 돌았습니다
+    state.busy = false;
+    persist();
+    render({ scroll: 'top' });
+    toast(L(lang, '일지와 사례개념화를 만들었습니다.', 'Progress note and conceptualization are ready.'), 'ok');
+  } catch (e) {
+    state.busy = false;
+    render();
+    toast(errMessage(e), 'warn');
+  }
+}
+
+function toItems(list) {
+  return (list || [])
+    .map((x) => (typeof x === 'string' ? { id: uid('n'), text: x } : { id: uid('n'), text: x && x.text != null ? String(x.text) : '' }))
+    .filter((x) => x.text.trim());
+}
+
+function mergeAnalysis(s, data) {
+  const n = data.note || {};
+  s.note = {
+    headline: n.headline || s.note.headline || '',
+    chief: n.chief || n.chiefComplaint || '',
+    focus: n.focus || '',
+    s: toItems(n.s),
+    o: toItems(n.o),
+    a: toItems(n.a),
+    p: toItems(n.p),
+    response: toItems(n.response),
+    emotions: (n.emotions || []).map((e) => ({ id: uid('e'), label: e.label || '', intensity: Number(e.intensity) || 5, note: e.note || '' })),
+    interventions: (n.interventions || []).map((e) => ({ id: uid('x'), t: e.t || '', name: e.name || '', note: e.note || '' })),
+    risk: n.risk || '',
+    next: toItems(n.next),
+    consentNote: n.consentNote || '',
+  };
+  const c = data.concept || {};
+  s.concept = {
+    headline: c.headline || '',
+    sections: (c.sections || []).map((sec) => ({ id: uid('c'), title: sec.title || '', items: toItems(sec.items), hypothesis: !!sec.hypothesis, caution: !!sec.caution })),
+    questions: toItems(c.questions),
+  };
+  s.summary = s.note.focus || s.summary;
+  (data.techniques || []).forEach((tag) => {
+    const turn = s.turns[Number(tag.i)];
+    if (turn && tag.technique) turn.tech = tag.technique;
+  });
+}
+
+/* ── 내보내기 ────────────────────────────────────────────── */
+
+function exportAs(kind) {
+  const s = state.session;
+  if (!s) return;
+  const lang = state.lang;
+  const mask = (x) => state.masker.maskText(x);
+  const opts = { lang, mask, format: state.noteFormat, numbering: state.numbering, scope: 'all' };
+  const part = L(lang, '전체', 'all');
+
+  if (kind === 'md') {
+    downloadFile(`${fileName(s, part, lang)}.md`, toMarkdown(s, opts), 'text/markdown;charset=utf-8');
+    toast(t(lang, 'toast.exported'), 'ok');
+  } else if (kind === 'txt') {
+    downloadFile(`${fileName(s, part, lang)}.txt`, toText(s, opts), 'text/plain;charset=utf-8');
+    toast(t(lang, 'toast.exported'), 'ok');
+  } else if (kind === 'doc') {
+    downloadFile(`${fileName(s, part, lang)}.doc`, toWordHTML(s, opts), 'application/msword;charset=utf-8');
+    toast(t(lang, 'toast.exported'), 'ok');
+  } else if (kind === 'copy') {
+    const text = toText(s, opts);
+    copyText(text).then((ok) => {
+      if (ok) { toast(t(lang, 'toast.copied'), 'ok'); return; }
+      state.copyPayload = text;
+      state.modal = 'copy';
+      render();
+    });
+  }
+}
+
+function doPrint() {
+  state.modal = null;
+  render();
+  setTimeout(() => {
+    try { window.print(); } catch { toast(t(state.lang, 'exp.printHint'), 'warn'); }
+  }, 80);
+}
+
+/* ── 인라인 편집 ─────────────────────────────────────────── */
+
+function maskedFor(text, masked) {
+  const res = state.masker ? state.masker.apply(text) : { segments: [{ text, rule: null }] };
+  return renderMaskedHTML(res.segments, masked);
+}
+
+function beginEdit(el) {
+  if (!state.session) return;
+  if (el.getAttribute('contenteditable') === 'true') return;
+  const path = el.dataset.edit;
+  const raw = getByPath(state.session, path);
+  el.dataset.raw = raw;
+  el.innerHTML = maskedFor(raw, false);
+  el.setAttribute('contenteditable', 'true');
+  el.classList.add('editing');
+  el.focus();
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  const sel = window.getSelection();
+  if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+}
+
+function endEdit(el) {
+  if (el.getAttribute('contenteditable') !== 'true') return;
+  const path = el.dataset.edit;
+  const raw = el.textContent.replace(/\u00a0/g, ' ').replace(/\s+$/g, '');
+  setByPath(state.session, path, raw);
+  el.removeAttribute('contenteditable');
+  el.classList.remove('editing');
+  el.innerHTML = maskedFor(raw, state.masked);
+  updateStatsDom();
+  saveDraftLater();
+
+  // 발화를 고치면 위기 신호를 다시 읽습니다. 새 신호가 생기면 그때만 다시 그립니다.
+  const before = state.crisis ? `${state.crisis.level}:${state.crisis.hits.length}` : '';
+  refreshSafety();
+  if (`${state.crisis.level}:${state.crisis.hits.length}` !== before) render({ scroll: 'keep' });
+}
+
+let draftTimer = null;
+function saveDraftLater() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(persist, 500);
+}
+
+function updateStatsDom() {
+  refreshMask();
+  const el = document.querySelector('[data-stat]');
+  if (!el) return;
+  const lang = state.lang;
+  el.className = `stat ${state.masked ? 'ok' : 'warn'}`;
+  el.innerHTML = state.masked
+    ? `<svg class="ic xs" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.8 4.5 5v4.6c0 3.7 2.3 6.4 5.5 7.6 3.2-1.2 5.5-3.9 5.5-7.6V5L10 2.8Z"/></svg> ${t(lang, 'toolbar.masked')} <b>${state.maskStats.total}</b> · ${state.maskStats.kinds.length}${t(lang, 'toolbar.kinds')}`
+    : t(lang, 'toolbar.revealed');
+}
+
+/* ── 이벤트 ──────────────────────────────────────────────── */
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-action],[data-add],[data-del]');
+  if (!el) return;
+
+  if (el.dataset.del) {
+    e.preventDefault();
+    const ok = removeByPath(state.session, el.dataset.del);
+    if (ok) { persist(); render(); toast(t(state.lang, 'toast.deleted')); }
+    return;
+  }
+  if (el.dataset.add) {
+    e.preventDefault();
+    const path = el.dataset.add;
+    const item = path.includes('emotions')
+      ? { id: uid('e'), label: '', intensity: 5, note: '' }
+      : path.includes('interventions')
+        ? { id: uid('x'), t: '', name: '', note: '' }
+        : { id: uid('n'), text: '' };
+    const added = addByPath(state.session, path, () => item);
+    if (added) {
+      persist();
+      render();
+      const selector = path.includes('emotions')
+        ? `[data-edit="note/emotions/${item.id}/note"]`
+        : path.includes('interventions')
+          ? `[data-edit="note/interventions/${item.id}/note"]`
+          : `[data-edit="${path}/${item.id}/text"]`;
+      const node = document.querySelector(selector);
+      if (node) beginEdit(node);
+    }
+    return;
+  }
+
+  const action = el.dataset.action || '';
+  const [verb, p1, p2] = action.split(':');
+
+  switch (verb) {
+    case 'new':
+      state.view = 'work';
+      state.start = 'onboard';
+      state.session = null;
+      state.modal = null;
+      state.tab = 'verbatim';
+      state.coach = null;
+      state.crisisOpen = false;
+      persist();
+      render({ scroll: 'top' });
+      break;
+    case 'fs':
+      setFontScale(p1);
+      break;
+    case 'start':
+      if (p1 === 'back') { state.view = 'work'; state.start = 'onboard'; state.session = null; render({ scroll: 'top' }); }
+      if (p1 === 'advanced') { state.view = 'work'; state.start = 'input'; state.inputTab = 'file'; render({ scroll: 'top' }); }
+      if (p1 === 'file') startFromFile();
+      if (p1 === 'mic') startFromMic();
+      if (p1 === 'sample') startFromSample();
+      break;
+    case 'coach':
+      coachAction(p1, p2);
+      break;
+    case 'crisis':
+      if (p1 === 'toggle') { state.crisisOpen = !state.crisisOpen; render(); }
+      break;
+    case 'turn':
+      if (p1 === 'focus') {
+        const el = document.querySelector(`[data-turn="${p2}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('flash');
+          setTimeout(() => el.classList.remove('flash'), 1600);
+        }
+      }
+      break;
+    case 'itab':
+      state.inputTab = p1;
+      render();
+      break;
+    case 'sample':
+      openSample(p1);
+      break;
+    case 'open':
+      openSession(p1);
+      break;
+    case 'lang':
+      setLang(p1);
+      break;
+    case 'tab':
+      state.tab = p1;
+      if (p1 === 'coach') ensureCoach();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+    case 'fmt':
+      state.noteFormat = p1;
+      state.settings.noteFormat[state.session?.lang || state.lang] = p1;
+      persist();
+      render();
+      break;
+    case 'filter':
+      state.filter = p1;
+      render();
+      break;
+    case 'swap':
+      if (p1 === 'all') {
+        confirmDialog({
+          title: t(state.lang, 'toolbar.swapAll'),
+          body: t(state.lang, 'toolbar.swapAllQ'),
+          confirm: t(state.lang, 'toolbar.swapAll'),
+          onOk: () => {
+            state.session.turns.forEach((x) => { x.sp = x.sp === 'k' ? 'c' : 'k'; });
+            state.dialog = null;
+            persist();
+            render();
+            toast(t(state.lang, 'toast.swapped'), 'ok');
+          },
+        });
+      } else {
+        const turn = state.session.turns.find((x) => x.id === p1);
+        if (turn) { turn.sp = turn.sp === 'k' ? 'c' : 'k'; persist(); render(); }
+      }
+      break;
+    case 'modal':
+      if (p1 === 'close') closeModal();
+      else {
+        if (p1 === 'audit') openAudit();
+        else if (p1 === 'consent') { state.modal = 'consent'; render(); }
+        else { state.modal = p1; state.testResult = null; render(); }
+      }
+      break;
+    case 'settings':
+      if (p1 === 'save') saveSettingsForm();
+      if (p1 === 'test') testSettings();
+      break;
+    case 'set':
+      setSetting(p1, p2);
+      break;
+    case 'pii':
+      if (p1 === 'add') addPiiTerm();
+      if (p1 === 'del') removePiiTerm(Number(p2));
+      break;
+    case 'audit':
+      if (p1 === 'reveal') { state.auditReveal = !state.auditReveal; render(); }
+      if (p1 === 'send') runAnalysis();
+      if (p1 === 'skip') { state.pendingAnalysis = false; state.modal = null; render(); }
+      break;
+    case 'pin':
+      if (p1 === 'set') setPinFromForm();
+      if (p1 === 'key') pushPin(p2);
+      if (p1 === 'del') { state.pinEntry = state.pinEntry.slice(0, -1); state.lockError = ''; render(); }
+      break;
+    case 'lock':
+      requestLock();
+      break;
+    case 'panic':
+      confirmDialog({
+        title: t(state.lang, 'sec.panicTitle'),
+        body: t(state.lang, 'sec.panicBody'),
+        confirm: t(state.lang, 'sec.wipe'),
+        danger: true,
+        onOk: wipeEverything,
+      });
+      break;
+    case 'dialog':
+      if (p1 === 'ok') {
+        const fn = state.dialog?.onOk;
+        state.dialog = null;
+        if (fn) fn(); else { state.modal = null; render(); }
+      }
+      if (p1 === 'cancel') {
+        const from = state.dialog?.from;
+        state.dialog = null;
+        state.modal = from || null;
+        render();
+      }
+      break;
+    case 'export':
+      if (p1 === 'docview') { state.modal = 'docview'; render(); }
+      else if (p1 === 'print') doPrint();
+      else { state.modal = null; exportAs(p1); render(); }
+      break;
+    case 'plan':
+      toast(t(state.lang, 'plan.note'), 'info');
+      break;
+    case 'legal':
+      if (p1 === 'copy') { copyLegalDoc(); break; }
+      if (p1 && LEGAL[p1]) { state.legalDoc = p1; state.modal = 'legal'; render(); }
+      break;
+    case 'beta':
+      if (p1 === 'hideinstall') {
+        hideInstallHint();
+        state.modal = null;
+        render();
+        toast(L(state.lang, '설치 안내를 다시 띄우지 않습니다.', 'The install hint will not be shown again.'), 'ok');
+      }
+      break;
+    case 'install':
+      if (p1 === 'now') promptInstall();
+      break;
+    case 'copy':
+      if (p1 === 'select') {
+        const ta = document.getElementById('copy-area');
+        if (ta) { ta.focus(); ta.select(); }
+      } else {
+        exportAs('copy');
+      }
+      break;
+    case 'consent':
+      if (p1 === 'copy') {
+        const text = t(state.lang, 'consent.text');
+        copyText(text).then((ok) => {
+          if (ok) { toast(t(state.lang, 'toast.consent'), 'ok'); return; }
+          state.copyPayload = text;
+          state.modal = 'copy';
+          render();
+        });
+      }
+      break;
+    case 'rec':
+      if (p1 === 'start') startRecording();
+      if (p1 === 'stop') stopRecording();
+      break;
+    case 'pick':
+      document.getElementById('file-input')?.click();
+      break;
+    default:
+      break;
+  }
+});
+
+/* 체크박스 · 파일 · 입력 */
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  const action = el.dataset.action || '';
+  if (el.id === 'file-input') {
+    const f = el.files && el.files[0];
+    if (f) handleAudio(f, f.name);
+    el.value = '';
+    return;
+  }
+  if (action === 'mask') {
+    state.masked = el.checked;
+    render();
+    toast(el.checked ? t(state.lang, 'toast.maskedOn') : t(state.lang, 'toast.maskedOff'), el.checked ? 'ok' : 'warn');
+  } else if (action === 'numbering') {
+    state.numbering = el.checked;
+    render();
+  } else if (action === 'consent') {
+    state.consent = el.checked;
+  } else if (action.startsWith('safe:')) {
+    state.safetyChecks = { ...(state.safetyChecks || {}), [action.slice(5)]: el.checked };
+  } else if (action === 'set:autolock') {
+    state.settings.autoLockMin = Number(el.value) || 0;
+    persist();
+    armIdle();
+  } else if (action.startsWith('rule:')) {
+    const id = action.slice(5);
+    const off = new Set(state.settings.disabledRules || []);
+    if (el.checked) off.delete(id); else off.add(id);
+    state.settings.disabledRules = [...off];
+    persist();
+    render();
+  }
+});
+
+/* 인라인 편집 시작 */
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.ed[data-edit]');
+  if (!el) return;
+  if (el.getAttribute('contenteditable') === 'true') return;
+  beginEdit(el);
+});
+
+/* 편집 중 입력 → 상태 반영 */
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.id === 'pii-preview') {
+    updatePiiPreview(el.value);
+    return;
+  }
+  if (el.classList && el.classList.contains('ed') && el.getAttribute('contenteditable') === 'true') {
+    saveDraftLater();
+  }
+});
+
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (el.classList && el.classList.contains('ed') && el.getAttribute('contenteditable') === 'true') {
+    endEdit(el);
+  }
+});
+
+/* 드래그 앤 드롭 */
+document.addEventListener('dragover', (e) => {
+  const dz = e.target.closest('#dropzone');
+  if (!dz) return;
+  e.preventDefault();
+  dz.classList.add('over');
+});
+document.addEventListener('dragleave', (e) => {
+  const dz = e.target.closest('#dropzone');
+  if (dz) dz.classList.remove('over');
+});
+document.addEventListener('drop', (e) => {
+  const dz = e.target.closest('#dropzone');
+  if (!dz) return;
+  e.preventDefault();
+  dz.classList.remove('over');
+  const f = e.dataTransfer?.files?.[0];
+  if (f) handleAudio(f, f.name);
+});
+
+/* ── 설정 ────────────────────────────────────────────────── */
+
+function readSettingsForm() {
+  const g = (id) => document.getElementById(id);
+  const s = state.settings;
+  if (g('set-key')) s.apiKey = g('set-key').value.trim();
+  if (g('set-proxy')) s.proxyBase = g('set-proxy').value.trim() || '/api';
+  if (g('set-stt')) s.sttModel = g('set-stt').value;
+  if (g('set-llm')) s.llmModel = g('set-llm').value;
+  return s;
+}
+
+function saveSettingsForm() {
+  readSettingsForm();
+  persist();
+  state.hasKey = hasCredentials(state.settings);
+  state.mode = modeFor(state.settings);
+  preloadFreeAi();
+  closeModal();
+  toast(t(state.lang, 'settings.saved'), 'ok');
+}
+async function testSettings() {
+  readSettingsForm();
+  persist();
+  state.testing = true;
+  state.testResult = null;
+  render();
+  try {
+    await testConnection(state.settings);
+    state.testResult = { ok: true, message: t(state.lang, state.settings.transport === 'puter' ? 'settings.testOkPuter' : 'settings.testOk') };
+    state.mode = modeFor(state.settings);
+    state.hasKey = true;
+  } catch (e) {
+    state.testResult = { ok: false, message: t(state.lang, 'settings.testFail', { msg: e.code === 'network' ? L(state.lang, '네트워크 차단', 'network blocked') : e.message }) };
+  } finally {
+    state.testing = false;
+    render();
+  }
+}
+
+function setSetting(key, value) {
+  readSettingsForm();
+  const s = state.settings;
+  if (key === 'transport') { s.transport = value; state.mode = modeFor(s); preloadFreeAi(); render(); }
+  if (key === 'scope') {
+    s.keyInMemory = value === 'memory';
+    render();
+  }
+  persist();
+}
+
+/* ── 비식별화 사전 ───────────────────────────────────────── */
+
+function addPiiTerm() {
+  const lang = state.lang;
+  const term = (document.getElementById('pii-term')?.value || '').trim();
+  const label = (document.getElementById('pii-label')?.value || '').trim() || (lang === 'ko' ? '[가림]' : '[REDACTED]');
+  const kind = document.getElementById('pii-kind')?.value || 'other';
+  if (!term) { toast(t(lang, 'pii.needTerm'), 'warn'); return; }
+  const list = state.settings.customPii[lang] || [];
+  if (list.some((x) => x.term === term)) { toast(t(lang, 'pii.dup'), 'warn'); return; }
+  state.settings.customPii[lang] = [...list, { term, label, kind }];
+  persist();
+  render();
+}
+
+function removePiiTerm(i) {
+  const lang = state.lang;
+  const list = [...(state.settings.customPii[lang] || [])];
+  list.splice(i, 1);
+  state.settings.customPii[lang] = list;
+  persist();
+  render();
+}
+
+function updatePiiPreview(text) {
+  const out = document.getElementById('pii-preview-out');
+  if (!out) return;
+  const lang = state.lang;
+  const termRules = (state.settings.customPii[lang] || []).map((x, i) => ({ id: `pv${i}`, kind: x.kind || 'other', label: { ko: x.label, en: x.label }, note: x.term, re: null, term: x.term }));
+  const mk = maskerFor({ pii: termRules }, lang, [], state.settings.disabledRules);
+  const text2 = text || '';
+  if (!text2.trim()) {
+    out.innerHTML = `<span class="muted">${shell.esc(t(lang, 'pii.previewPh'))}</span>`;
+    return;
+  }
+  const res = mk.apply(text2);
+  res.segments.forEach((sg) => { if (sg.rule) sg.rule.lang = lang; });
+  const n = res.stats.total;
+  out.innerHTML = `<div class="pv-text">${renderMaskedHTML(res.segments, true)}</div><div class="pv-count">${shell.esc(t(lang, 'pii.count', { n }))}</div>`;
+}
+
+/* ── 잠금 (PIN → PBKDF2 → AES-GCM) ──────────────────────── */
+
+function requestLock() {
+  if (!state.pinSet) {
+    toast(L(state.lang, '먼저 4자리 PIN을 설정하세요.', 'Set a 4-digit PIN first.'), 'warn');
+    state.modal = 'security';
+    render();
+    return;
+  }
+  state.locked = true;
+  state.pinEntry = '';
+  state.lockError = '';
+  state.modal = null;
+  state.lockDeadline = 0;
+  state.coach = null;
+  cryptoLock();                       // 메모리의 복호화 키도 내립니다
+  clearTimeout(idleTimer);
+  render();
+}
+
+async function setPinFromForm() {
+  const lang = state.lang;
+  const a = (document.getElementById('pin-a')?.value || '').trim();
+  const b = (document.getElementById('pin-b')?.value || '').trim();
+  if (!/^\d{4}$/.test(a)) { toast(t(lang, 'sec.pinShort'), 'warn'); return; }
+  if (a !== b) { toast(t(lang, 'sec.pinMismatch'), 'warn'); return; }
+  await cryptoSetPin(a);
+  state.crypto = cryptoInfo();
+  state.pinSet = true;
+  persist();                          // 지금까지의 값도 새 키로 다시 봉인
+  armIdle();
+  render();
+  toast(t(lang, 'sec.pinSaved'), 'ok');
+}
+
+async function pushPin(d) {
+  state.pinEntry = (state.pinEntry + d).slice(0, 4);
+  state.lockError = '';
+  if (state.pinEntry.length < 4) { render(); return; }
+  const ok = await cryptoUnlock(state.pinEntry);
+  if (ok) {
+    state.locked = false;
+    state.pinEntry = '';
+    state.crypto = cryptoInfo();
+    await loadVault();
+    armIdle();
+    render({ scroll: 'keep' });
+  } else {
+    state.pinEntry = '';
+    state.lockError = t(state.lang, 'sec.pinWrong');
+    render();
+  }
+}
+
+async function wipeEverything() {
+  purge();
+  wipeAll();
+  resetRuns();
+  Object.assign(state, {
+    sessions: [], session: null, view: 'work', start: 'onboard', modal: null, dialog: null, audit: null,
+    pinSet: false, locked: false, pinEntry: '', hasKey: false, mode: 'demo', coach: null,
+    settings: { ...state.settings, apiKey: '', customPii: { ko: [], en: [] }, disabledRules: [], autoLockMin: 0, transport: 'puter' },
+  });
+  state.crypto = await secureInit();
+  render({ scroll: 'top' });
+  toast(t(state.lang, 'sec.wiped'), 'ok');
+}
+
+/* ── 자동 잠금 · 남은 시간 카운트다운 ───────────────────── */
+
+let idleTimer = null;
+let clockTimer = null;
+
+function lockLabelText() {
+  const lang = state.lang;
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 620;
+  if (!state.pinSet) return narrow ? L(lang, '잠금 꺼짐', 'Lock off') : L(lang, '잠금 꺼짐 · PIN 설정', 'Lock off · set a PIN');
+  const min = Number(state.settings.autoLockMin || 0);
+  if (!min) return narrow ? L(lang, '잠금 꺼짐', 'Lock off') : L(lang, '자동 잠금 꺼짐', 'Auto-lock off');
+  const left = Math.max(0, Math.round((state.lockDeadline - Date.now()) / 1000));
+  const m = Math.floor(left / 60);
+  const sec = String(left % 60).padStart(2, '0');
+  return narrow
+    ? L(lang, `잠금 ${m}:${sec}`, `Lock ${m}:${sec}`)
+    : L(lang, `자동 잠금까지 ${m}:${sec}`, `Auto-lock in ${m}:${sec}`);
+}
+
+function armIdle() {
+  clearTimeout(idleTimer);
+  const min = Number(state.settings.autoLockMin || 0);
+  if (!min || !state.pinSet) {
+    state.lockDeadline = 0;
+    return;
+  }
+  state.lockDeadline = Date.now() + min * 60 * 1000;
+  idleTimer = setTimeout(() => {
+    if (!state.locked) requestLock();
+  }, min * 60 * 1000);
+}
+
+/** 1초마다 보안 바의 남은 시간만 갱신합니다(전체 렌더 없이). */
+function startClock() {
+  if (clockTimer) return;
+  clockTimer = setInterval(() => {
+    const nodes = document.querySelectorAll('[data-lock-cd]');
+    if (!nodes.length) return;
+    const text = lockLabelText();
+    state.lockLabel = text;
+    nodes.forEach((n) => { if (n.textContent !== text) n.textContent = text; });
+  }, 1000);
+}
+['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => armIdle(), { passive: true }));
+
+/* ── 언어 ────────────────────────────────────────────────── */
+
+function setLang(lang) {
+  if (!['ko', 'en'].includes(lang) || lang === state.lang) return;
+  state.lang = lang;
+  state.settings.lang = lang;
+  if (state.session) {
+    state.noteFormat = state.settings.noteFormat[state.session.lang || lang] || 'soap';
+  } else {
+    state.noteFormat = state.settings.noteFormat[lang] === 'soap' ? 'soap' : state.settings.noteFormat[lang];
+  }
+  state.coach = null;
+  persist();
+  render({ scroll: 'keep' });
+}
+
+/* ── 법적 문서 · 설치 (PWA) ────────────────────────────── */
+
+function copyLegalDoc() {
+  const lang = state.lang;
+  const doc = LEGAL[state.legalDoc] ? state.legalDoc : 'privacy';
+  const text = LEGAL[doc][lang] || LEGAL[doc].ko;
+  copyText(text).then((ok) => {
+    if (ok) { toast(L(lang, '문서를 복사했습니다.', 'Document copied.'), 'ok'); return; }
+    state.copyPayload = text;
+    state.modal = 'copy';
+    render();
+  });
+}
+
+async function promptInstall() {
+  const lang = state.lang;
+  const ev = state.installPrompt;
+  if (!ev) {
+    toast(L(lang, '아래 설치 방법을 따라 주세요.', 'Follow the install steps below.'), 'info');
+    return;
+  }
+  try { ev.prompt(); } catch { /* 이미 소모된 이벤트 */ }
+  const res = await ev.userChoice.catch(() => null);
+  state.installPrompt = null;
+  render();
+  if (res && res.outcome === 'accepted') toast(L(lang, '설치를 시작했습니다.', 'Installing.'), 'ok');
+  else toast(L(lang, '나중에 설치할 수 있습니다.', 'You can install later.'), 'info');
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  state.installPrompt = e;
+});
+window.addEventListener('appinstalled', () => {
+  state.installPrompt = null;
+  state.installed = true;
+  toast(L(state.lang, '설치했습니다. 바탕화면에서 열 수 있어요.', 'Installed. Open it from your desktop.'), 'ok');
+});
+
+/** 설치형 앱(PWA) — 미니앱 화면과 file:// 에서는 서비스워커를 등록하지 않습니다. */
+if (!window.__SG_MINI__ && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* 오프라인 캐시는 없어도 동작 */ });
+  });
+}
+
+/* ── 시작 ────────────────────────────────────────────────── */
+
+boot().then(() => { if (state.pinSet && !state.locked) armIdle(); });

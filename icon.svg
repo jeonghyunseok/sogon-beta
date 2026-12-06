@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="소곤 앱 아이콘">
+  <title>소곤 · Sogon</title>
+  <rect width="512" height="512" rx="112" fill="#3182F6"/>
+  <g transform="translate(64 60) scale(6)">
+    <path d="M20 6h24a14 14 0 0 1 14 14v14a14 14 0 0 1-14 14H31.5l-11 9.4 2.1-9.7H20A14 14 0 0 1 6 34V20A14 14 0 0 1 20 6Z" fill="#FFFFFF"/>
+    <rect x="21.5" y="27" width="7" height="10" rx="3.5" fill="#3182F6"/>
+    <rect x="35.5" y="27" width="7" height="10" rx="3.5" fill="#3182F6"/>
+  </g>
+</svg>

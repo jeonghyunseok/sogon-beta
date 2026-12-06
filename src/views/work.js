@@ -1,0 +1,717 @@
+/** 작업 화면 — 대화형 시작 + 입력 카드 + 에디터 시트 (축어록 · 일지 · 개념화 · 코치) */
+import { t, L, formatDate } from '../i18n.js';
+import { icon, mark } from '../lib/icons.js';
+import { renderMaskedHTML } from '../lib/masking.js';
+import { SPEAKER, speakerStats, buildNumbering, formatSections, availableFormats } from '../model.js';
+import { esc } from './shell.js';
+import { coachPanel } from './coach.js';
+import { artShieldDoc, artSheet } from '../lib/art.js';
+import { sogonSays } from '../lib/sogon.js';
+import { HOTLINES, SAFETY_CHECKLIST } from '../lib/crisis.js';
+import { betaRow, legalFooter } from './beta.js';
+
+const mSeg = (state, text) => {
+  const res = state.masker ? state.masker.apply(text) : { segments: [{ text, rule: null }] };
+  return renderMaskedHTML(res.segments, state.masked);
+};
+
+const ed = (state, path, text, cls = '') =>
+  `<div class="ed ${cls}" data-edit="${esc(path)}">${mSeg(state, text)}</div>`;
+
+const addBtn = (lang, path) =>
+  `<button class="add" data-add="${esc(path)}">${icon('plus', 'xs')} ${esc(t(lang, 'edit.add'))}</button>`;
+
+const delBtn = (lang, path) =>
+  `<button class="del" data-del="${esc(path)}" title="${esc(t(lang, 'edit.delete'))}" aria-label="${esc(t(lang, 'edit.delete'))}">${icon('x', 'xs')}</button>`;
+
+/* ── 첫 화면: 대화형 시작 ───────────────────────────────── */
+
+export function onboarding(state) {
+  const lang = state.lang;
+  const recent = (state.sessions || []).slice(0, 3);
+  // 앱 안의 화면(미니앱)에서는 마이크가 막혀 있습니다 → 파일 올리기를 첫 카드로
+  const micOk = !!(typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
+  const primary = micOk ? 'mic' : 'file';
+
+  return `
+  <section class="start">
+    <div class="start-grid">
+    <div class="start-inner">
+      ${sogonSays({
+        name: L(lang, '소곤', 'Sogon'),
+        text: L(lang, '오늘 상담, 편하게 정리해 볼까요?', 'Shall we put today’s session in order?'),
+        size: 64,
+      })}
+      <h1>${esc(L(lang, '녹음 하나면', 'One recording is'))}<br>${esc(L(lang, '충분해요', 'all it takes'))}</h1>
+      <p class="start-sub">${esc(L(lang, 'API 키 없이 무료 AI로, 축어록부터 상담일지·기법 제안까지 한 번에 정리돼요.', 'No API key. The free AI turns the recording into a transcript, a progress note and technique suggestions.'))}</p>
+      ${betaRow(state)}
+
+      <div class="start-cards">
+        <button class="scard ${primary === 'mic' ? 'primary' : ''} ${micOk ? '' : 'off'}" data-action="start:mic">
+          <span class="sc-ic">${icon('mic', 'lg')}</span>
+          <span class="sc-t">
+            <b>${esc(L(lang, '바로 녹음하기', 'Record now'))}</b>
+            <i>${esc(micOk
+              ? L(lang, '누르면 동의 확인과 함께 녹음이 시작돼요', 'A tap checks consent and starts recording')
+              : L(lang, '이 화면에서는 마이크를 쓸 수 없어요 · 파일로 올려 주세요', 'Microphone is unavailable here — upload a file instead'))}</i>
+          </span>
+          <span class="sc-go">${icon('chevronRight', 'sm')}</span>
+        </button>
+
+        <button class="scard ${primary === 'file' ? 'primary' : ''}" data-action="start:file">
+          <span class="sc-ic">${icon('upload', 'lg')}</span>
+          <span class="sc-t">
+            <b>${esc(L(lang, '파일 올리기', 'Upload a file'))}</b>
+            <i>${esc(primary === 'file'
+              ? L(lang, 'mp3 · m4a · wav 파일을 골라 주세요', 'Choose an mp3 · m4a · wav file')
+              : L(lang, 'mp3 · m4a · wav — 끌어다 놓아도 돼요', 'mp3 · m4a · wav — drag and drop works too'))}</i>
+          </span>
+          <span class="sc-go">${icon('chevronRight', 'sm')}</span>
+        </button>
+
+        <button class="scard" data-action="start:sample">
+          <span class="sc-ic">${icon('play', 'lg')}</span>
+          <span class="sc-t">
+            <b>${esc(L(lang, '샘플로 먼저 보기', 'See a sample first'))}</b>
+            <i>${esc(L(lang, '녹음 없이 완성된 화면을 바로 볼 수 있어요', 'Open a finished note without recording'))}</i>
+          </span>
+          <span class="sc-go">${icon('chevronRight', 'sm')}</span>
+        </button>
+      </div>
+
+      <p class="start-safe">${icon('shield', 'sm')}
+        <span>${esc(L(lang, '개인정보를 먼저 가려요 · 서버에 저장하지 않아요', 'We mask personal details first · nothing is stored on a server'))}</span>
+      </p>
+      <ol class="start-steps">
+        <li><span>01</span>${esc(L(lang, '녹음 넣기', 'Add the recording'))}</li>
+        <li><span>02</span>${esc(L(lang, '가린 항목 확인', 'Check the redaction'))}</li>
+        <li><span>03</span>${esc(L(lang, '일지 확인', 'Review the note'))}</li>
+      </ol>
+
+      ${recent.length ? `<div class="start-recent">
+        <div class="rail-label"><span>${esc(t(lang, 'nav.sessions'))}</span><em>${(state.sessions || []).length}</em></div>
+        ${recent.map((s) => `<button class="r-item" data-action="open:${esc(s.id)}">
+          <span class="r-top"><b>${esc(s.client?.label || '')}</b><span class="r-no">${esc(t(lang, 'sess.no'))} ${s.sessionNo}</span></span>
+          <span class="r-meta">${esc(formatDate(s.date, lang))} · ${esc(s.durationLabel || '')}</span>
+        </button>`).join('')}
+      </div>` : ''}
+
+      <div class="start-links">
+        <button class="mini" data-action="start:advanced">${icon('panel', 'xs')} ${esc(L(lang, '직접 설정하기', 'Set up manually'))}</button>
+        <button class="mini" data-action="modal:consent">${icon('copy', 'xs')} ${esc(L(lang, '동의 안내문', 'Consent script'))}</button>
+        <button class="mini" data-action="modal:security">${icon('lock', 'xs')} ${esc(L(lang, '보안 설정', 'Security'))}</button>
+        <button class="mini" data-action="modal:beta">${icon('info', 'xs')} ${esc(L(lang, '무료 베타', 'Free beta'))}</button>
+      </div>
+
+      ${legalFooter(state)}
+    </div>
+
+    <aside class="start-preview" aria-label="${esc(L(lang, '결과물 미리보기', 'Result preview'))}">
+      <div class="sp-art">${artShieldDoc(132)}</div>
+      <div class="sp-head">
+        <span class="sp-kicker">${esc(L(lang, '이렇게 정리돼요', 'What you get'))}</span>
+        <span class="sp-badge">${esc(L(lang, '가림 적용', 'Redacted'))}</span>
+      </div>
+      <div class="sp-sheet">
+        <div class="sp-line">
+          <span class="sp-t">02:14</span><span class="sp-sp k">${esc(L(lang, '상담자', 'Clinician'))}</span>
+          <p>${esc(L(lang, '지난주에 시간이 어떻게 지나갔는지부터 들을까요?', 'Let’s start with how the week actually went.'))}</p>
+        </div>
+        <div class="sp-line">
+          <span class="sp-t">02:31</span><span class="sp-sp c">${esc(L(lang, '내담자', 'Client'))}</span>
+          <p>${esc(L(lang, '또 야근을 세 번 했어요. 집에 가면 아무것도 못 하겠어요.', 'Three late nights again. At home I can’t do anything.'))}</p>
+        </div>
+        <div class="sp-line">
+          <span class="sp-t">03:02</span><span class="sp-sp k">${esc(L(lang, '상담자', 'Clinician'))}</span>
+          <span class="sp-chip">${esc(L(lang, '내용 반영', 'Reflection'))}</span>
+          <p>${esc(L(lang, '한 주에 세 번 야근을 하면서, 지쳐 있었던 거군요.', 'Three late nights in one week — no wonder you were drained.'))}</p>
+        </div>
+        <div class="sp-mask">
+          ${esc(L(lang, '연락처', 'Phone'))} <mark class="pii">${esc(L(lang, '[연락처]', '[PHONE]'))}</mark>
+          · ${esc(L(lang, '직장', 'Employer'))} <mark class="pii">${esc(L(lang, '[직장]', '[EMPLOYER]'))}</mark>
+        </div>
+      </div>
+      <ul class="sp-out">
+        <li><b>${esc(t(lang, 'tabs.verbatim'))}</b><span>${esc(t(lang, 'wb.empty.f1'))}</span></li>
+        <li><b>${esc(t(lang, 'tabs.note'))}</b><span>${esc(t(lang, 'wb.empty.f2'))}</span></li>
+        <li><b>${esc(t(lang, 'tabs.concept'))}</b><span>${esc(t(lang, 'wb.empty.f3'))}</span></li>
+        <li><b>${esc(t(lang, 'tabs.coach'))}</b><span>${esc(L(lang, '다음 회기에 쓸 기법 제안', 'Techniques for the next session'))}</span></li>
+      </ul>
+    </aside>
+    </div>
+  </section>`;
+}
+
+/* ── 새 회기 (입력) ─────────────────────────────────────── */
+
+export function workbench(state) {
+  const lang = state.lang;
+  const tab = state.inputTab || 'file';
+  const samples = (state.samples || []).filter((s) => s.lang === lang).slice(0, 2);
+  const noKey = !state.hasKey;
+
+  const body =
+    tab === 'file'
+      ? `<div class="drop" id="dropzone" data-action="pick">
+          <span class="drop-ic">${icon('upload', 'lg')}</span>
+          <div class="drop-txt"><b>${esc(t(lang, 'wb.drop.title'))}</b><i>${esc(t(lang, 'wb.drop.hint'))}</i></div>
+          <span class="btn">${esc(t(lang, 'wb.choose'))}</span>
+          <input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg,.mp4" hidden>
+        </div>`
+      : tab === 'mic'
+        ? `<div class="mic">
+            <div class="mic-l">
+              <button class="rec ${state.rec && state.rec.active ? 'on' : ''}" data-action="${state.rec && state.rec.active ? 'rec:stop' : 'rec:start'}">
+                <span class="rec-dot">${icon(state.rec && state.rec.active ? 'stop' : 'mic', 'sm')}</span>
+                <span>${esc(state.rec && state.rec.active ? t(lang, 'wb.mic.stop') : t(lang, 'wb.mic.start'))}</span>
+              </button>
+              <span class="timer" id="rec-timer">${state.rec && state.rec.label ? esc(state.rec.label) : '00:00'}</span>
+            </div>
+            <div class="mic-r">
+              <canvas id="wave" class="wave" width="480" height="56" aria-hidden="true"></canvas>
+              <p class="hint">${esc(t(lang, 'wb.mic.hint'))}</p>
+            </div>
+            <p class="mic-warn" id="mic-warn" hidden></p>
+          </div>`
+        : `<div class="samples">
+            ${samples
+              .map(
+                (s) => `<button class="s-item" data-action="sample:${esc(s.id)}">
+                  <span class="s-l"><b>${esc(s.title)}</b><i>${esc(s.client.note)}</i></span>
+                  <span class="s-r"><em>${esc(t(lang, 'sess.no'))} ${s.sessionNo} · ${esc(s.durationLabel)}</em>${icon('chevronRight', 'sm')}</span>
+                </button>`
+              )
+              .join('')}
+            <p class="hint">${esc(t(lang, 'wb.sample.hint'))}</p>
+          </div>`;
+
+  return `
+  <section class="work">
+    <div class="work-head">
+      <button class="mini back" data-action="start:back">${icon('left', 'xs')} ${esc(L(lang, '처음으로', 'Back to start'))}</button>
+      <h1>${esc(t(lang, 'wb.title'))}</h1>
+      <p>${esc(t(lang, 'wb.subtitle'))}</p>
+    </div>
+
+    <div class="card input-card">
+      <div class="card-head">
+        <div class="seg-tab" role="tablist">
+          <button role="tab" class="${tab === 'file' ? 'on' : ''}" data-action="itab:file">${esc(t(lang, 'wb.tab.file'))}</button>
+          <button role="tab" class="${tab === 'mic' ? 'on' : ''}" data-action="itab:mic">${esc(t(lang, 'wb.tab.mic'))}</button>
+          <button role="tab" class="${tab === 'sample' ? 'on' : ''}" data-action="itab:sample">${esc(t(lang, 'wb.tab.sample'))}</button>
+        </div>
+        ${noKey ? `<button class="mini" data-action="modal:settings">${icon('key', 'xs')} ${esc(t(lang, 'nav.settings'))}</button>` : `<span class="chip on sm"><span class="dot"></span>${esc(t(lang, 'mode.live'))}</span>`}
+      </div>
+      <div class="card-body">${body}</div>
+      <div class="consent-row">
+        <label class="consent">
+          <input type="checkbox" data-action="consent" ${state.consent ? 'checked' : ''}>
+          <span class="box">${icon('check', 'xs')}</span>
+          <span class="ct"><b>${esc(t(lang, 'wb.consent.label'))}</b> <em>${esc(t(lang, 'wb.consent.strong'))}</em></span>
+        </label>
+        <button class="mini" data-action="modal:consent">${icon('copy', 'xs')} ${esc(t(lang, 'wb.consent.copy'))}</button>
+      </div>
+      ${state.busy ? `<div class="busy"><span class="spin"></span><span>${esc(state.busyLabel || '')}</span></div>` : ''}
+    </div>
+
+    <div class="sheet empty">
+      <div class="empty-mark">${artSheet(84)}</div>
+      <h2>${esc(t(lang, 'wb.empty.title'))}</h2>
+      <p>${esc(t(lang, 'wb.empty.body'))}</p>
+      <ul class="empty-list">
+        <li><span>01</span>${esc(t(lang, 'wb.empty.f1'))}</li>
+        <li><span>02</span>${esc(t(lang, 'wb.empty.f2'))}</li>
+        <li><span>03</span>${esc(t(lang, 'wb.empty.f3'))}</li>
+      </ul>
+      <p class="empty-hint">${esc(noKey ? t(lang, 'wb.empty.hint') : L(lang, '녹음을 넣으면 이 자리에 축어록이 열립니다.', 'Add a recording and the verbatim opens right here.'))}</p>
+    </div>
+  </section>`;
+}
+
+/* ── 회기 화면 ───────────────────────────────────────────── */
+
+/* ── 위기 신호 배너 · 보안 바 ────────────────────────────── */
+
+function crisisBanner(state) {
+  const lang = state.lang;
+  const c = state.crisis;
+  if (!c || c.level === 'none') return '';
+  const hot = HOTLINES[lang] || HOTLINES.ko;
+  const list = SAFETY_CHECKLIST[lang] || SAFETY_CHECKLIST.ko;
+  const checks = state.safetyChecks || {};
+  const high = c.level === 'high';
+
+  return `
+  <section class="crisis ${high ? 'high' : 'mod'}" role="alert" aria-live="polite">
+    <div class="crisis-head">
+      <span class="crisis-ic">${icon('alert', 'sm')}</span>
+      <div class="crisis-t">
+        <b>${esc(L(lang,
+          `위기 신호 ${c.hits.length}건이 감지되었습니다`,
+          `${c.hits.length} crisis signal${c.hits.length === 1 ? '' : 's'} detected`))}</b>
+        <p>${esc(L(lang,
+          `축어록에 “${c.hits[0].label}” 표현이 있습니다. 해석보다 확인이 먼저입니다. 직접 질문으로 위험도를 확인하고, 아래 프로토콜을 그대로 밟으세요.`,
+          `The transcript contains “${c.hits[0].label}”. Ask directly before interpreting, and work through the protocol below.`))}</p>
+      </div>
+      <button class="btn" data-action="crisis:toggle" aria-expanded="${!!state.crisisOpen}">
+        ${icon(state.crisisOpen ? 'chevron' : 'shield', 'sm')} ${esc(state.crisisOpen ? L(lang, '접기', 'Hide') : L(lang, '안전 프로토콜', 'Safety protocol'))}
+      </button>
+    </div>
+    <div class="crisis-hits">
+      ${c.hits.slice(0, 4).map((h) => `<button class="hit" data-action="turn:focus:${esc(h.turnId)}">
+        <span class="hit-t">${esc(h.t)}</span><span class="hit-l">${esc(h.label)}</span>
+      </button>`).join('')}
+    </div>
+    ${state.crisisOpen ? `<div class="crisis-body">
+      <div class="ccol">
+        <div class="sub"><span>${esc(L(lang, '안전 프로토콜 체크리스트', 'Safety checklist'))}</span></div>
+        <ul class="check">
+          ${list.map((x, i) => `<li><label class="chk">
+            <input type="checkbox" data-action="safe:${i}" ${checks[i] ? 'checked' : ''}>
+            <span class="box">${icon('check', 'xs')}</span><span>${esc(x)}</span>
+          </label></li>`).join('')}
+        </ul>
+      </div>
+      <div class="ccol">
+        <div class="sub"><span>${esc(L(lang, '연락처', 'Hotlines'))}</span></div>
+        <ul class="hot">
+          ${hot.map((h) => `<li><b>${esc(h.number)}</b><span>${esc(h.name)} <em>${esc(h.note)}</em></span></li>`).join('')}
+        </ul>
+        <p class="fhint">${esc(L(lang,
+          '키워드 기반 참고 표시입니다. 위험도 평가는 상담자가 직접 해야 하고, 이 배너가 없어도 안전 확인은 매 회기 필요합니다.',
+          'Keyword-based reference only. Risk assessment is yours, and safety should be checked every session with or without this banner.'))}</p>
+      </div>
+    </div>` : ''}
+  </section>`;
+}
+
+function securityBar(state) {
+  const lang = state.lang;
+  const live = state.mode === 'live';
+  const enc = state.crypto || {};
+  const label = state.lockLabel || L(lang, '자동 잠금 꺼짐', 'Auto-lock off');
+
+  return `
+  <div class="secbar">
+    <span class="sb ${live ? 'send-on' : 'send-off'}" title="${esc(L(lang, '텍스트 분석에는 마스킹된 발화만 나갑니다.', 'Only redacted turns leave for analysis.'))}">
+      ${icon(live ? 'shield' : 'eyeOff', 'xs')}
+      <span class="sb-long">${esc(live
+        ? L(lang, '외부 전송 허용 · 마스킹된 텍스트만', 'Outbound allowed · redacted text only')
+        : L(lang, '외부 전송 차단 · 샘플 모드', 'Outbound blocked · sample mode'))}</span>
+      <span class="sb-short">${esc(live ? L(lang, '전송 허용', 'Outbound on') : L(lang, '전송 차단', 'Outbound off'))}</span>
+    </span>
+    <span class="sb sb-storage ${enc.weak ? 'warn' : 'ok'}">
+      ${icon('lock', 'xs')} ${esc(enc.weak
+        ? L(lang, '보관: 난독화(구형 브라우저)', 'Storage: obfuscated (legacy browser)')
+        : L(lang, '보관: AES-GCM 암호화', 'Storage: AES-GCM encrypted'))}
+    </span>
+    <span class="sb" id="lock-cd">${icon('clock', 'xs')} <span data-lock-cd>${esc(label)}</span></span>
+    <span class="grow"></span>
+    <button class="mini sb-audit" data-action="modal:audit">${icon('search', 'xs')}<span class="lbl">${esc(t(lang, 'toolbar.audit'))}</span></button>
+    <button class="mini" data-action="lock">${icon('lock', 'xs')} ${esc(t(lang, 'sec.lockNow'))}</button>
+  </div>`;
+}
+
+export function sessionView(state) {
+  const lang = state.lang;
+  const s = state.session;
+  const st = speakerStats(s);
+  const maskStats = state.maskStats || { total: 0, kinds: [] };
+
+  return `
+  <section class="work">
+    ${crisisBanner(state)}
+    <div class="sess-head">
+      <div class="sh-l">
+        <div class="kicker">${esc(t(lang, 'sess.no'))} ${s.sessionNo} · ${esc(formatDate(s.date, lang))} ${esc(s.time || '')}</div>
+        <h1>${ed(state, 'client/label', s.client?.label || '', 'h1-ed')}</h1>
+        <div class="meta">
+          <span>${esc(s.client?.note || '')}</span>
+          <span>${esc(s.durationLabel || '')}</span>
+          <span>${esc(s.setting || '')}</span>
+          <span>${esc(t(lang, 'sess.counselor'))} ${esc(s.counselor || '')}</span>
+          <span>${st.total} ${esc(t(lang, 'sess.turns'))} · ${esc(t(lang, 'toolbar.stats', { k: st.kRatio, c: st.cRatio }))}</span>
+        </div>
+      </div>
+      <div class="sh-r">
+        <button class="btn" data-action="modal:pii">${icon('shield', 'sm')} ${esc(t(lang, 'nav.pii'))}</button>
+        <button class="btn" data-action="modal:export">${icon('download', 'sm')} ${esc(t(lang, 'nav.export'))}${icon('chevron', 'xs')}</button>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      ${tabBtn(state, 'verbatim', t(lang, 'tabs.verbatim'), `${s.turns.length} ${t(lang, 'sess.turns')}`, L(lang, '축어록', 'Verbatim'))}
+      ${tabBtn(state, 'note', t(lang, 'tabs.note'), state.noteFormat.toUpperCase(), L(lang, '일지', 'Note'))}
+      ${tabBtn(state, 'concept', t(lang, 'tabs.concept'), t(lang, 'tabs.conceptMeta'), L(lang, '개념화', 'Concept'))}
+      ${tabBtn(state, 'coach', t(lang, 'tabs.coach'), t(lang, 'tabs.coachMeta'), L(lang, '기법', 'Skills'))}
+    </div>
+
+    ${securityBar(state)}
+
+    ${state.tab === 'coach' ? '' : `<div class="toolbar">
+      <div class="tb-group">
+        <label class="sw" title="${esc(t(lang, 'toolbar.mask'))}">
+          <input type="checkbox" data-action="mask" ${state.masked ? 'checked' : ''}>
+          <span class="track"><span class="thumb"></span></span>
+          <span class="sw-txt">${esc(t(lang, 'toolbar.mask'))}</span>
+        </label>
+        <span class="stat ${state.masked ? 'ok' : 'warn'}" data-stat>
+          ${icon(state.masked ? 'shield' : 'eye', 'xs')}
+          ${state.masked
+            ? `${esc(t(lang, 'toolbar.masked'))} <b>${maskStats.total}</b> · ${maskStats.kinds.length}${esc(t(lang, 'toolbar.kinds'))}`
+            : esc(t(lang, 'toolbar.revealed'))}
+        </span>
+        <button class="mini" data-action="modal:audit">${esc(t(lang, 'toolbar.audit'))}</button>
+      </div>
+      ${state.tab === 'verbatim'
+        ? `<div class="tb-group">
+            <label class="sw sm" title="${esc(t(lang, 'toolbar.numberingHint'))}">
+              <input type="checkbox" data-action="numbering" ${state.numbering ? 'checked' : ''}>
+              <span class="track"><span class="thumb"></span></span>
+              <span class="sw-txt">${esc(t(lang, 'toolbar.numbering'))}</span>
+            </label>
+            <div class="seg" role="group" aria-label="${esc(t(lang, 'toolbar.filter'))}">
+              ${['all', 'k', 'c'].map((v) => `<button class="${state.filter === v ? 'on' : ''}" data-action="filter:${v}">${esc(t(lang, 'toolbar.' + v))}</button>`).join('')}
+            </div>
+            <button class="ibtn" data-action="swap:all" title="${esc(t(lang, 'toolbar.swapAll'))}" aria-label="${esc(t(lang, 'toolbar.swapAll'))}">${icon('swap')}</button>
+          </div>`
+        : ''}
+    </div>`}
+
+    <div class="sheet-wrap">
+      ${state.tab === 'verbatim' ? verbatim(state) : state.tab === 'note' ? notePanel(state) : state.tab === 'coach' ? coachPanel(state) : conceptPanel(state)}
+    </div>
+
+    <div class="sheet-foot">
+      <span class="foot-note">${icon('info', 'xs')} ${esc(t(lang, 'doc.aiNote'))}</span>
+      <div class="foot-btns">
+        <button class="mini" data-action="copy">${icon('copy', 'xs')} ${esc(t(lang, 'exp.copy'))}</button>
+        <button class="mini" data-action="modal:export">${icon('print', 'xs')} ${esc(t(lang, 'exp.print'))}</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+const tabBtn = (state, id, label, meta, short) => `
+  <button class="tab ${state.tab === id ? 'on' : ''}" role="tab" aria-selected="${state.tab === id}" data-action="tab:${id}">
+    <span class="tab-label"><span class="tab-long">${esc(label)}</span>${short ? `<span class="tab-short">${esc(short)}</span>` : ''}</span><em>${esc(meta)}</em>
+  </button>`;
+
+/* ── 축어록 ──────────────────────────────────────────────── */
+
+function verbatim(state) {
+  const lang = state.lang;
+  const s = state.session;
+  const sp = SPEAKER[lang] || SPEAKER.ko;
+  const num = state.numbering ? buildNumbering(s, lang) : null;
+  const turns = s.turns.filter((x) => state.filter === 'all' || x.sp === state.filter);
+  const used = [...new Set(s.turns.filter((x) => x.tech).map((x) => x.tech))];
+
+  const rows = turns
+    .map((turn) => {
+      const isK = turn.sp === 'k';
+      return `
+      <li class="turn ${isK ? 'k' : 'c'}" data-turn="${esc(turn.id)}">
+        <span class="tt">${esc(turn.t)}</span>
+        <div class="tb">
+          <div class="tw">
+            ${num ? `<span class="num">${esc(num[turn.id] || '')}</span>` : ''}
+            <button class="sp ${isK ? 'k' : 'c'}" data-action="swap:${esc(turn.id)}" title="${esc(t(lang, 'toolbar.swapOne'))}">
+              ${esc(isK ? sp.k : sp.c)}${icon('swap', 'xs')}
+            </button>
+            ${turn.tech ? `<span class="tag" title="${esc(turn.tech)}">${esc(turn.tech)}</span>` : ''}
+            ${turn.emo ? `<span class="emo">${esc(turn.emo)}</span>` : ''}
+          </div>
+          ${ed(state, `turns/${turn.id}/text`, turn.text, 'turn-txt')}
+        </div>
+        ${delBtn(lang, `turns/${turn.id}`)}
+      </li>`;
+    })
+    .join('');
+
+  return `
+  <article class="sheet" id="doc-verbatim">
+    <header class="doc-head">
+      <div>
+        <div class="doc-kicker">${esc(L(lang, '수퍼비전 제출용 축어록', 'Verbatim — for supervision'))}</div>
+        <h2>${esc(s.client?.label || '')} · ${esc(t(lang, 'sess.no'))} ${s.sessionNo}</h2>
+      </div>
+      <div class="doc-side">
+        <span>${esc(s.durationLabel || '')}</span>
+        <span>${s.turns.length} ${esc(t(lang, 'sess.turns'))}</span>
+        <span>${used.length} ${esc(L(lang, '기법', 'techniques'))}</span>
+      </div>
+    </header>
+    <p class="doc-hint">${esc(t(lang, 'toolbar.editHint'))}</p>
+    <ol class="turns">${rows}</ol>
+    <div class="doc-end">— ${esc(L(lang, '축어록 끝', 'end of transcript'))} —</div>
+  </article>`;
+}
+
+/* ── 일지 ────────────────────────────────────────────────── */
+
+function listBlock(state, lang, key, items, path) {
+  const rows = (items || [])
+    .map(
+      (it) => `<li class="it">
+        ${ed(state, `${path}/${it.id}/text`, it.text || '', 'it-txt')}
+        ${delBtn(lang, `${path}/${it.id}`)}
+      </li>`
+    )
+    .join('');
+  return `<ul class="items">${rows}</ul>${addBtn(lang, path)}`;
+}
+
+function notePanel(state) {
+  const lang = state.lang;
+  const s = state.session;
+  const n = s.note || {};
+  const formats = availableFormats(s.lang || lang);
+  const fmt = state.noteFormat || 'soap';
+
+  const fmtPicker =
+    formats.length > 1
+      ? `<div class="fmt">
+          <span class="lbl">${esc(t(lang, 'fmt.label'))}</span>
+          <div class="seg">
+            ${formats.map((f) => `<button class="${fmt === f ? 'on' : ''}" data-action="fmt:${f}" title="${esc(t(lang, 'fmt.' + f + 'Full'))}">${esc(t(lang, 'fmt.' + f))}</button>`).join('')}
+          </div>
+        </div>`
+      : `<span class="fmt-note" title="${esc(t(lang, 'fmt.' + fmt + 'Full'))}">${esc(t(lang, 'fmt.' + fmt))}</span>`;
+
+  const sections = formatSections(fmt)
+    .map((sec) => {
+      if (sec.special === 'interventions') {
+        const rows = (n.interventions || [])
+          .map(
+            (i) => `<li class="iv">
+              ${ed(state, `note/interventions/${i.id}/t`, i.t || '', 'iv-t')}
+              ${ed(state, `note/interventions/${i.id}/name`, i.name || '', 'iv-name')}
+              ${ed(state, `note/interventions/${i.id}/note`, i.note || '', 'iv-note')}
+              ${delBtn(lang, `note/interventions/${i.id}`)}
+            </li>`
+          )
+          .join('');
+        return `<section class="dsec">
+          <h3>${esc(t(lang, sec.title))}</h3>
+          <ul class="ivs">${rows}</ul>
+          ${addBtn(lang, 'note/interventions')}
+        </section>`;
+      }
+      const groups = (sec.groups || [])
+        .map((g) => {
+          const items = n[g.key] || [];
+          if (!items.length && g.sub) return '';
+          return `${g.sub ? `<div class="sub">${esc(t(lang, g.sub))}</div>` : ''}${listBlock(state, lang, g.key, items, `note/${g.key}`)}`;
+        })
+        .join('');
+      return `<section class="dsec"><h3>${esc(t(lang, sec.title))}</h3>${groups}</section>`;
+    })
+    .join('');
+
+  const emotions = (n.emotions || [])
+    .map(
+      (e) => `<li class="er">
+        ${ed(state, `note/emotions/${e.id}/label`, e.label || '', 'er-l')}
+        <span class="er-bar"><i style="width:${Math.max(0, Math.min(10, Number(e.intensity) || 0)) * 10}%"></i></span>
+        ${ed(state, `note/emotions/${e.id}/intensity`, String(e.intensity || ''), 'er-n')}
+        ${ed(state, `note/emotions/${e.id}/note`, e.note || '', 'er-note')}
+        ${delBtn(lang, `note/emotions/${e.id}`)}
+      </li>`
+    )
+    .join('');
+
+  const next = (n.next || [])
+    .map(
+      (x, i) => `<li class="nx">${i + 1}${ed(state, `note/next/${x.id}/text`, x.text || '', 'nx-t')}${delBtn(lang, `note/next/${x.id}`)}</li>`
+    )
+    .join('');
+
+  const pending = state.pendingAnalysis && !n.headline;
+  return `
+  <article class="sheet" id="doc-note">
+    ${pending ? `<div class="pending">
+      <span>${icon('info', 'sm')} ${esc(L(lang, '아직 분석하지 않았습니다. 전송 전 점검에서 마스킹을 확인하고 일지·개념화를 만들 수 있습니다.', 'Not analyzed yet. Check the redaction in the audit, then generate the note and conceptualization.'))}</span>
+      <button class="btn ink" data-action="modal:audit">${esc(t(lang, 'audit.send'))}</button>
+    </div>` : ''}
+    <header class="doc-head">
+      <div>
+        <div class="doc-kicker">${esc(L(lang, '회기 상담일지', 'Progress note'))} · ${esc(t(lang, 'fmt.' + fmt))}</div>
+        ${ed(state, 'note/headline', n.headline || '', 'doc-h2')}
+        <div class="doc-meta">${esc(s.client?.label || '')} · ${esc(formatDate(s.date, lang))} · ${esc(s.durationLabel || '')} · ${esc(t(lang, 'sess.counselor'))} ${esc(s.counselor || '')}</div>
+      </div>
+      ${fmtPicker}
+    </header>
+
+    <section class="dsec">
+      <h3>${esc(t(lang, 'note.chief'))}</h3>
+      ${ed(state, 'note/chief', n.chief || '', 'p')}
+    </section>
+
+    <section class="dsec">
+      <h3>${esc(t(lang, 'note.focus'))}</h3>
+      ${ed(state, 'note/focus', n.focus || '', 'p')}
+    </section>
+
+    ${sections}
+
+    <section class="dsec">
+      <h3>${esc(t(lang, 'note.emotions'))} <em>${esc(t(lang, 'note.intensity'))}</em></h3>
+      <ul class="ers">${emotions}</ul>
+      ${addBtn(lang, 'note/emotions')}
+    </section>
+
+    ${fmt === 'birp' ? '' : `<section class="dsec">
+      <h3>${esc(t(lang, 'note.interventions'))}</h3>
+      <ul class="ivs">${(n.interventions || [])
+        .map(
+          (i) => `<li class="iv">
+            ${ed(state, `note/interventions/${i.id}/t`, i.t || '', 'iv-t')}
+            ${ed(state, `note/interventions/${i.id}/name`, i.name || '', 'iv-name')}
+            ${ed(state, `note/interventions/${i.id}/note`, i.note || '', 'iv-note')}
+            ${delBtn(lang, `note/interventions/${i.id}`)}
+          </li>`
+        )
+        .join('')}</ul>
+    </section>`}
+
+    <section class="dsec risk">
+      <h3>${icon('shield', 'xs')} ${esc(t(lang, 'note.risk'))}</h3>
+      ${ed(state, 'note/risk', n.risk || '', 'p')}
+    </section>
+
+    <section class="dsec">
+      <h3>${esc(t(lang, 'note.next'))}</h3>
+      <ol class="nxs">${next}</ol>
+      ${addBtn(lang, 'note/next')}
+    </section>
+
+    <p class="doc-foot">${ed(state, 'note/consentNote', n.consentNote || '', 'p')}</p>
+  </article>`;
+}
+
+/* ── 사례개념화 ──────────────────────────────────────────── */
+
+function conceptPanel(state) {
+  const lang = state.lang;
+  const c = state.session.concept || { sections: [], questions: [] };
+
+  const sections = (c.sections || [])
+    .map(
+      (sec) => `<section class="dsec">
+        <h3>
+          ${ed(state, `concept/sections/${sec.id}/title`, sec.title || '', 'h3-ed')}
+          ${sec.hypothesis ? `<span class="tag hypo">${esc(t(lang, 'concept.hypothesis'))}</span>` : ''}
+          ${sec.caution ? `<span class="tag caution">${esc(t(lang, 'concept.caution'))}</span>` : ''}
+        </h3>
+        ${listBlock(state, lang, 'items', sec.items, `concept/sections/${sec.id}/items`)}
+      </section>`
+    )
+    .join('');
+
+  const qs = (c.questions || [])
+    .map((q, i) => `<li class="q">${i + 1}${ed(state, `concept/questions/${q.id}/text`, q.text || '', 'q-t')}${delBtn(lang, `concept/questions/${q.id}`)}</li>`)
+    .join('');
+
+  return `
+  <article class="sheet" id="doc-concept">
+    <header class="doc-head">
+      <div>
+        <div class="doc-kicker">${esc(L(lang, '수퍼비전용 사례개념화', 'Case conceptualization'))}</div>
+        ${ed(state, 'concept/headline', c.headline || '', 'doc-h2')}
+        <div class="doc-meta">${esc(state.session.client?.label || '')} · ${esc(t(lang, 'sess.no'))} ${state.session.sessionNo}</div>
+      </div>
+      <span class="tag draft">${esc(t(lang, 'concept.draft'))}</span>
+    </header>
+    ${sections}
+    <section class="dsec sup">
+      <h3>${esc(t(lang, 'concept.questions'))}</h3>
+      <ol class="qs">${qs}</ol>
+      ${addBtn(lang, 'concept/questions')}
+    </section>
+  </article>`;
+}
+
+/* ── 인쇄용 전체 문서 (화면에서는 숨김) ─────────────────── */
+
+export function printRoot(state) {
+  const s = state.session;
+  if (!s) return '';
+  const lang = state.lang;
+  const n = s.note || {};
+  const c = s.concept || { sections: [], questions: [] };
+  const fmt = state.noteFormat || 'soap';
+  const num = state.numbering ? buildNumbering(s, lang) : null;
+  const sp = SPEAKER[lang] || SPEAKER.ko;
+  const plain = (text) => esc(state.masker ? state.masker.maskText(text) : text);
+
+  const turns = s.turns
+    .map(
+      (x) => `<div class="pt ${x.sp}">
+        <div class="pt-h">${num ? `<span class="pn">${esc(num[x.id] || '')}</span>` : ''}<span class="ptm">${esc(x.t)}</span> ${esc(x.sp === 'k' ? sp.k : sp.c)}${x.tech ? ` · ${esc(x.tech)}` : ''}</div>
+        <div class="pt-b">${plain(x.text)}</div>
+      </div>`
+    )
+    .join('');
+
+  const sections = formatSections(fmt)
+    .map((sec) => {
+      if (sec.special === 'interventions') {
+        return `<h4>${esc(t(lang, sec.title))}</h4><ul>${(n.interventions || []).map((i) => `<li>${plain(`${i.t || ''} ${i.name || ''} — ${i.note || ''}`)}</li>`).join('')}</ul>`;
+      }
+      return `<h4>${esc(t(lang, sec.title))}</h4>` +
+        (sec.groups || [])
+          .map((g) => `${g.sub ? `<p class="psub">${esc(t(lang, g.sub))}</p>` : ''}<ul>${(n[g.key] || []).map((i) => `<li>${plain(i.text || '')}</li>`).join('')}</ul>`)
+          .join('');
+    })
+    .join('');
+
+  return `
+  <div id="printroot">
+    <section class="pdoc">
+      <div class="p-head">
+        <div class="p-brand">${esc(t(lang, 'app.brand'))} · ${esc(t(lang, 'app.brandSub'))}</div>
+        <h2>${esc(s.client?.label || '')} · ${esc(t(lang, 'sess.no'))} ${s.sessionNo}</h2>
+        <div class="p-meta">${esc(formatDate(s.date, lang))} ${esc(s.time || '')} · ${esc(s.durationLabel || '')} · ${esc(s.setting || '')} · ${esc(t(lang, 'sess.counselor'))} ${esc(s.counselor || '')}</div>
+      </div>
+      <h3>${esc(t(lang, 'tabs.verbatim'))}</h3>
+      ${turns}
+    </section>
+    <section class="pdoc">
+      <div class="p-head">
+        <h2>${esc(t(lang, 'tabs.note'))} · ${esc(t(lang, 'fmt.' + fmt))}</h2>
+        <div class="p-meta">${esc(s.client?.label || '')} · ${esc(formatDate(s.date, lang))}</div>
+      </div>
+      ${n.headline ? `<p class="p-hl">${plain(n.headline)}</p>` : ''}
+      <h4>${esc(t(lang, 'note.chief'))}</h4><p>${plain(n.chief || '')}</p>
+      <h4>${esc(t(lang, 'note.focus'))}</h4><p>${plain(n.focus || '')}</p>
+      ${sections}
+      <h4>${esc(t(lang, 'note.emotions'))}</h4>
+      <ul>${(n.emotions || []).map((e) => `<li>${plain(`${e.label} ${e.intensity}/10 — ${e.note || ''}`)}</li>`).join('')}</ul>
+      <h4>${esc(t(lang, 'note.risk'))}</h4><p>${plain(n.risk || '')}</p>
+      <h4>${esc(t(lang, 'note.next'))}</h4>
+      <ol>${(n.next || []).map((x) => `<li>${plain(x.text || '')}</li>`).join('')}</ol>
+      <p class="p-foot">${plain(n.consentNote || '')}</p>
+    </section>
+    <section class="pdoc">
+      <div class="p-head">
+        <h2>${esc(t(lang, 'tabs.concept'))}</h2>
+        <div class="p-meta">${esc(s.client?.label || '')} · ${esc(t(lang, 'sess.no'))} ${s.sessionNo}</div>
+      </div>
+      ${c.headline ? `<p class="p-hl">${plain(c.headline)}</p>` : ''}
+      ${(c.sections || [])
+        .map(
+          (sec) => `<h4>${plain(sec.title)}</h4><ul>${(sec.items || []).map((i) => `<li>${plain(i.text || '')}</li>`).join('')}</ul>`
+        )
+        .join('')}
+      <h4>${esc(t(lang, 'concept.questions'))}</h4>
+      <ol>${(c.questions || []).map((q) => `<li>${plain(q.text || '')}</li>`).join('')}</ol>
+    </section>
+    <p class="p-note">${esc(t(lang, 'doc.aiNote'))} · ${esc(t(lang, 'doc.redacted'))}</p>
+  </div>`;
+}
+
+/* 문서 보기 (A4 모달용) — printRoot 와 같은 내용을 화면에 A4 비율로 */
+export function documentView(state) {
+  return `<div class="a4">${printRoot(state).replace('id="printroot"', 'id="docview"')}</div>`;
+}

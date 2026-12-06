@@ -1,0 +1,12 @@
+# 비밀값은 절대 올리지 않습니다
+.env
+.env.local
+
+# 개발 산출물
+shots/
+legacy-v1/
+.probe/
+dist/
+__pycache__/
+*.pyc
+.DS_Store
