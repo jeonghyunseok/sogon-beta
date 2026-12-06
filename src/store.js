@@ -6,6 +6,8 @@
  * - localStorage 에는 언어·모델 같은 비민감 설정만 남깁니다.
  */
 
+import { parseJSON } from './lib/safe.js';
+
 const NS = 'mg.v2.';
 const KEY_SETTINGS = NS + 'settings';
 const KEY_PIN = NS + 'pin';
@@ -22,12 +24,14 @@ const safe = {
   json(store, k, fallback) {
     const raw = this.get(store, k);
     if (!raw) return fallback;
-    try { return JSON.parse(raw); } catch { return fallback; }
+    return parseJSON(raw, fallback);
   },
 };
 
 export const DEFAULT_SETTINGS = {
   lang: 'ko',
+  // 기록 모드: counseling | research | legal | hr | edu
+  mode: 'counseling',
   // 1순위: 무료 AI(Puter, 키 입력 없음) → 2순위: 내 키(BYOK) → 3순위: 자체 서버
   transport: 'puter',
   proxyBase: '/api',
@@ -39,6 +43,11 @@ export const DEFAULT_SETTINGS = {
   autoLockMin: 0,
   noteFormat: { ko: 'soap', en: 'soap' },
   fontScale: 'n',
+  // 화면 테마 — 기본은 항상 라이트(토스 스타일). 다크는 사용자가 고를 때만.
+  theme: 'light',
+  character: 'sparrow',
+  maskedDefault: true,
+  numberingDefault: true,
 };
 
 /**

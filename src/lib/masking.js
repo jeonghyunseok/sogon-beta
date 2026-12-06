@@ -56,8 +56,11 @@ export function sessionRules(session, lang) {
 export function termToRe(term) {
   const core = escapeRe(String(term).trim());
   if (!core) return null;
-  // 한글·영문 모두 단어 경계가 없으므로 앞뒤 문자를 직접 확인합니다.
-  return `(?<![0-9A-Za-z가-힣])${core}(?![0-9A-Za-z가-힣])`;
+  // 한글은 조사가 붙어도 같은 인물을 가리킵니다("홍길동도", "엄마한테").
+  // 두 글자 이상 한글 고유명사는 뒤에 한글이 와도 매칭하고, 영문·숫자는 단어 경계를 지킵니다.
+  const hangul = /[가-힣]/.test(String(term));
+  const right = hangul && String(term).trim().length >= 2 ? '(?![0-9A-Za-z])' : '(?![0-9A-Za-z가-힣])';
+  return `(?<![0-9A-Za-z가-힣])${core}${right}`;
 }
 
 export function customRules(terms, lang) {

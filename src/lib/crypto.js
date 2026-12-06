@@ -1,3 +1,4 @@
+import { parseJSON } from './safe.js';
 /**
  * Web Crypto 보관소 — AES-GCM 256
  * ------------------------------------------------------------------
@@ -280,7 +281,7 @@ export async function get(name, fallback = null, which = 'session') {
 export function getJSON(name, fallback, which = 'session') {
   return get(name, null, which).then((raw) => {
     if (raw == null) return fallback;
-    try { return JSON.parse(raw); } catch { return fallback; }
+    return parseJSON(raw, fallback);
   });
 }
 

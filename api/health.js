@@ -27,7 +27,7 @@ export async function GET() {
       llm: process.env.LLM_MODEL || 'gpt-4o-mini',
     },
     beta: {
-      version: '0.9.0-beta.1',
+      version: '0.9.0-beta.2',
       freeRuns: 3,
       price: 0,
       channel: 'open-beta',
@@ -46,9 +46,10 @@ export async function OPTIONS() {
     status: 204,
     headers: {
       allow: 'GET, OPTIONS',
-      'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET, OPTIONS',
       'access-control-allow-headers': 'content-type',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
     },
   });
 }

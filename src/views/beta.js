@@ -33,7 +33,7 @@ export function betaPill(lang, compact = false) {
 
 export function betaRow(state) {
   const lang = state.lang;
-  const snap = snapshot({ mode: state.mode, hasKey: state.hasKey, transport: state.settings?.transport });
+  const snap = snapshot({ mode: state.link, hasKey: state.hasKey, transport: state.settings?.transport });
   return `<div class="beta-row">
     <span class="beta-tag">${esc(BETA.label)}</span>
     <span class="beta-note">${esc(statusLine(lang, snap))}</span>
@@ -43,7 +43,7 @@ export function betaRow(state) {
 
 export function betaModal(state) {
   const lang = state.lang;
-  const snap = snapshot({ mode: state.mode, hasKey: state.hasKey, transport: state.settings?.transport });
+  const snap = snapshot({ mode: state.link, hasKey: state.hasKey, transport: state.settings?.transport });
   const dots = Array.from({ length: snap.freeRuns }, (_, i) =>
     `<span class="bcr-dot ${i < snap.used ? 'used' : 'free'}"></span>`
   ).join('');

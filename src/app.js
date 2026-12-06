@@ -7,14 +7,17 @@ import { SAMPLES_KO } from './data/samples-ko.js';
 import { SAMPLES_EN } from './data/samples-en.js';
 import { loadSettings, saveSettings, wipeAll, uid, clone, todayISO, nowHM } from './store.js';
 import { maskerFor, auditTexts, renderMaskedHTML } from './lib/masking.js';
-import { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER } from './model.js';
-import { toMarkdown, toText, toWordHTML, downloadFile, copyText, fileName } from './lib/export.js';
-import { transcribe, analyze, coach as coachApi, testConnection, hasCredentials, ApiError } from './lib/pipeline.js';
+import { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER, normalizeResearch, emptyStructured } from './model.js';
+import { toMarkdown, toText, toWordHTML, toResearchMarkdown, toStructuredMarkdown, toCodingCSV, toStructuredCSV, toJSON, downloadFile, copyText, fileName } from './lib/export.js';
+import { transcribe, analyze, coach as coachApi, probeSuggest, testConnection, hasCredentials, ApiError } from './lib/pipeline.js';
+import { MODE_IDS, modeConfig, isMode } from './lib/modes.js';
+import { buildInquiry, issueUrl, mailtoUrl, sendToForm } from './lib/contact.js';
 import { secureInit, info as cryptoInfo, hasPin, setPin as cryptoSetPin, unlock as cryptoUnlock, lockNow as cryptoLock, put, putJSON, get, getJSON, drop, purge, isUnlocked } from './lib/crypto.js';
 import { deidentifyFilename, looksIdentifying } from './lib/hygiene.js';
 import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
+import { setCharacter as applyCharacter, currentCharacter, CHARACTERS } from './lib/sogon.js';
 import { LEGAL } from './lib/legal-text.js';
 import { preload as puterPreload, available as puterAvailable, isSignedIn as puterSignedIn } from './services/puter.js';
 import * as views from './views/work.js';
@@ -27,6 +30,7 @@ const ALL_SAMPLES = [...SAMPLES_KO, ...SAMPLES_EN];
 
 const state = {
   lang: 'ko',
+  mode: 'counseling',
   view: 'work',
   sessions: [],
   session: null,
@@ -38,7 +42,7 @@ const state = {
   inputTab: 'file',
   consent: false,
   settings: null,
-  mode: 'demo',
+  link: 'demo',
   modal: null,
   toast: null,
   dialog: null,
@@ -66,6 +70,7 @@ const state = {
   crisisOpen: false,
   safetyChecks: {},
   coach: null,
+  probes: null,
   lockDeadline: 0,
   lockLabel: '',
   idleLeft: 0,
@@ -74,6 +79,7 @@ const state = {
   installPrompt: null,
   installed: false,
   pendingAudio: null,
+  contact: { type: 'pilot', status: '', statusKind: '' },
 };
 
 /* ── 초기화 ───────────────────────────────────────────────── */
@@ -90,7 +96,10 @@ async function boot() {
   state.crypto = await secureInit();
   state.settings = loadSettings();
   state.lang = state.settings.lang || 'ko';
+  state.mode = isMode(state.settings.mode) ? state.settings.mode : 'counseling';
   state.fontScale = state.settings.fontScale || 'n';
+  applyCharacter(state.settings.character || 'sparrow');
+  applyTheme();
   state.consent = false;
   state.pinSet = hasPin();
   state.locked = state.pinSet;
@@ -123,7 +132,7 @@ async function loadVault() {
   const custom = await getJSON('pii', null);
   state.settings.customPii = custom || { ko: [], en: [] };
   state.hasKey = hasCredentials(state.settings);
-  state.mode = modeFor(state.settings);
+  state.link = modeFor(state.settings);
 
   const draft = await getJSON('draft', null);
   if (draft) {
@@ -131,9 +140,29 @@ async function loadVault() {
     state.sessions = draft.sessions || (state.session ? [state.session] : []);
     state.view = draft.session ? 'session' : 'work';
     state.start = draft.session ? 'session' : 'onboard';
-    if (state.session) state.noteFormat = state.settings.noteFormat[state.session.lang || state.lang] || 'soap';
+    if (state.session) {
+      if (isMode(state.session.mode)) state.mode = state.session.mode;
+      state.noteFormat = state.settings.noteFormat[state.session.lang || state.lang] || 'soap';
+    }
   }
   refreshMask();
+}
+
+function applyTheme() {
+  const theme = state.settings && state.settings.theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+}
+
+function setTheme(next) {
+  const theme = next === 'toggle'
+    ? (state.settings.theme === 'dark' ? 'light' : 'dark')
+    : next === 'dark' ? 'dark' : 'light';
+  state.settings.theme = theme;
+  applyTheme();
+  persist();
+  render();
+  toast(L(state.lang, theme === 'dark' ? '다크 모드로 봅니다.' : '라이트 모드로 봅니다.', theme === 'dark' ? 'Dark mode on.' : 'Light mode on.'), 'ok');
 }
 
 function applyFontScale() {
@@ -191,7 +220,7 @@ function render({ scroll = 'keep' } = {}) {
     ${state.busy ? `<div class="busy-strip"><span class="spin"></span><span>${shell.esc(state.busyLabel || '')}</span></div>` : ''}
     ${modals.modal(state)}
     ${modals.lockScreen(state)}
-    ${shell.toast(state)}
+    <div id="toast-root">${shell.toast(state)}</div>
   `;
   if (scroll === 'top') window.scrollTo(0, 0);
   else if (scroll === 'keep') window.scrollTo(0, y);
@@ -216,11 +245,22 @@ function attachHooks() {
 /* ── 토스트 / 다이얼로그 ──────────────────────────────────── */
 
 let toastTimer = null;
+/** 토스트만 다시 그립니다 — 모달 입력 중에 전체 렌더가 일어나 입력이 날아가지 않도록. */
+function paintToast() {
+  const el = document.getElementById('toast-root');
+  if (!el) return false;
+  el.innerHTML = shell.toast(state);
+  return true;
+}
+
 function toast(message, kind = 'info') {
   state.toast = { message, kind };
-  render();
+  if (!paintToast()) render();
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { state.toast = null; render(); }, 3600);
+  toastTimer = setTimeout(() => {
+    state.toast = null;
+    if (!paintToast()) render();
+  }, 3600);
 }
 
 function confirmDialog({ title, body, confirm, cancel, danger, onOk }) {
@@ -244,6 +284,8 @@ function openSample(id) {
   if (!raw) return;
   const session = fromSample(raw);
   session.sampleId = raw.id;
+  state.mode = isMode(session.mode) ? session.mode : 'counseling';
+  state.settings.mode = state.mode;
   state.session = session;
   state.sessions = [session, ...state.sessions.filter((s) => s.sampleId !== raw.id)].slice(0, 8);
   state.view = 'session';
@@ -252,9 +294,11 @@ function openSample(id) {
   state.filter = 'all';
   state.pendingAnalysis = false;
   state.coach = null;
+  state.probes = null;
   state.crisisOpen = false;
   state.noteFormat = state.settings.noteFormat[session.lang] || 'soap';
-  state.numbering = session.lang === 'ko';
+  state.numbering = state.settings.numberingDefault !== false;
+  state.masked = state.settings.maskedDefault !== false;
   persist();
   render({ scroll: 'top' });
   toast(t(state.lang, 'toast.sample'), 'ok');
@@ -263,14 +307,19 @@ function openSample(id) {
 function openSession(id) {
   const s = state.sessions.find((x) => x.id === id);
   if (!s) return;
+  state.mode = isMode(s.mode) ? s.mode : 'counseling';
+  state.settings.mode = state.mode;
   state.session = s;
   state.view = 'session';
   state.start = 'session';
   state.tab = 'verbatim';
   state.pendingAnalysis = false;
   state.coach = null;
+  state.probes = null;
   state.crisisOpen = false;
   state.noteFormat = state.settings.noteFormat[s.lang || state.lang] || 'soap';
+  state.numbering = state.settings.numberingDefault !== false;
+  state.masked = state.settings.maskedDefault !== false;
   persist();
   render({ scroll: 'top' });
 }
@@ -289,6 +338,31 @@ function setFontScale(v) {
     xl: L(state.lang, '글자를 아주 크게 키웠습니다 (20px).', 'Text enlarged to 20px.'),
   }[v];
   toast(msg, 'ok');
+}
+
+/* ── 모드 전환 ───────────────────────────────────────────── */
+
+function setMode(mode) {
+  if (!isMode(mode)) return;
+  if (mode === state.mode) {
+    state.modal = null;
+    render();
+    return;
+  }
+  state.mode = mode;
+  state.settings.mode = mode;
+  if (state.session) state.session.mode = mode;
+  state.tab = 'verbatim';
+  state.coach = null;
+  state.probes = null;
+  state.crisisOpen = false;
+  state.modal = null;
+  state.noteFormat = state.settings.noteFormat[state.lang] || 'soap';
+  persist();
+  render({ scroll: 'top' });
+  toast(L(state.lang,
+    `${modeConfig(mode).name.ko} 모드로 바꿨습니다.`,
+    `Switched to ${modeConfig(mode).name.en}.`), 'ok');
 }
 
 function startFromMic() {
@@ -311,7 +385,8 @@ function startFromFile() {
 }
 
 function startFromSample() {
-  const id = state.lang === 'en' ? 'en-burnout' : 'ko-career';
+  const m = modeConfig(state.mode);
+  const id = m.samples[state.lang] || m.samples.ko;
   openSample(id);
 }
 
@@ -406,7 +481,7 @@ async function askCoach(text) {
   ensureCoach({ angle, note: text });
   render();
 
-  if (state.mode === 'live' && canProcess()) {
+  if (state.link === 'live' && canProcess()) {
     state.coach.loading = true;
     render();
     try {
@@ -514,7 +589,7 @@ async function processAudio(blob, safeName, risky) {
         if (stage === 'transcribed') state.busyLabel = L(state.lang, `${n}개 발화 · 개인정보를 확인하세요`, `${n} turns · check for identifiers`);
       },
     });
-    const s = blankSession(state.lang);
+    const s = blankSession(state.lang, state.mode);
     s.source = 'live';
     s.title = safeName;
     s.fileLabel = safeName;
@@ -526,6 +601,7 @@ async function processAudio(blob, safeName, risky) {
       t: fmtTime(seg.start),
       sp: seg.speaker,
       text: seg.text,
+      codes: [],
     }));
     s.summary = '';
     state.session = s;
@@ -714,6 +790,7 @@ async function runAnalysis() {
   const lang = state.lang;
   const s = state.session;
   if (!s) return;
+  const mode = s.mode || state.mode;
   state.modal = null;
   state.pendingAnalysis = false;
   state.busy = true;
@@ -722,6 +799,7 @@ async function runAnalysis() {
 
   try {
     const data = await analyze({
+      mode,
       turns: s.turns,
       session: s,
       settings: state.settings,
@@ -729,17 +807,130 @@ async function runAnalysis() {
       format: state.noteFormat,
       maskText: (x) => state.masker.maskText(x),
     });
-    mergeAnalysis(s, data);
+    if (mode === 'research') mergeResearch(s, data);
+    else if (mode === 'legal' || mode === 'hr' || mode === 'edu') mergeStructured(s, data);
+    else mergeAnalysis(s, data);
+    s.analysis = { done: true, source: state.settings.transport === 'puter' ? 'free' : 'model' };
     if (state.settings.transport === 'proxy') markRun();   // 무료 베타: 서버 키로 한 번 돌았습니다
     state.busy = false;
     persist();
     render({ scroll: 'top' });
-    toast(L(lang, '일지와 사례개념화를 만들었습니다.', 'Progress note and conceptualization are ready.'), 'ok');
+    toast(modeToast(lang, mode), 'ok');
   } catch (e) {
     state.busy = false;
     render();
     toast(errMessage(e), 'warn');
   }
+}
+
+function modeToast(lang, mode) {
+  if (mode === 'research') return L(lang, '코딩·테마·탐침 질문을 만들었습니다.', 'Codes, themes and probing questions are ready.');
+  if (mode === 'legal') return L(lang, '사건 요지·쟁점·증거 체크리스트를 만들었습니다.', 'Case brief, issues and evidence checklist are ready.');
+  if (mode === 'hr') return L(lang, '사실 타임라인과 조서 초안을 만들었습니다.', 'Fact timeline and statement draft are ready.');
+  if (mode === 'edu') return L(lang, '강약점 진단과 학부모 안내문·커리큘럼을 만들었습니다.', 'Diagnosis, parent note and curriculum are ready.');
+  return L(lang, '일지와 사례개념화를 만들었습니다.', 'Progress note and conceptualization are ready.');
+}
+
+/* ── 연구 모드 병합 ─────────────────────────────────────── */
+
+function turnTime(s, i) {
+  const turn = (s.turns || [])[Number(i)];
+  return turn ? turn.t || '' : '';
+}
+
+function mergeResearch(s, data) {
+  const themes = (data.themes || []).slice(0, 5).map((t) => ({
+    title: t.title || '',
+    definition: t.definition || '',
+    codes: Array.isArray(t.codes) ? t.codes.map(String).slice(0, 8) : [],
+    quotes: (Array.isArray(t.quotes) ? t.quotes : []).slice(0, 6).map((q) => ({
+      i: Number(q.i) || 0,
+      text: String(q.text || ''),
+      t: turnTime(s, q.i),
+    })),
+  }));
+  const probeItems = (data.probes || []).slice(0, 8).map((p) => ({
+    text: String(p.text || ''),
+    why: String(p.why || ''),
+    theme: String(p.theme || ''),
+  }));
+  s.research = normalizeResearch({
+    summary: data.summary,
+    profile: data.profile,
+    themes,
+    categories: data.categories,
+    probes: probeItems,
+  });
+  (data.coding || []).forEach((c) => {
+    const turn = (s.turns || [])[Number(c.i)];
+    if (turn && Array.isArray(c.codes)) turn.codes = c.codes.map((x) => String(x)).filter(Boolean).slice(0, 4);
+  });
+  state.probes = null;
+}
+
+function mergeStructured(s, data) {
+  s.structured = normalizeStructured(data);
+  s.structured.issues = (data.issues || []).map((x) => ({ id: uid('n'), text: String(x && x.text != null ? x.text : x || ''), kind: String((x && x.kind) || '') }));
+  s.summary = data.summary || s.summary;
+}
+
+/* ── 탐침 질문 다시 만들기 ───────────────────────────────── */
+
+async function askProbes(text) {
+  const s = state.session;
+  if (!s || !s.research) return;
+  const lang = s.lang || state.lang;
+  const focus = String(text || '').trim();
+  state.probes = { ...(state.probes || {}), loading: true, error: '', focus };
+  render();
+  try {
+    if (state.link === 'live' && canProcess()) {
+      const res = await probeSuggest({
+        turns: s.turns,
+        session: s,
+        settings: state.settings,
+        lang,
+        focus,
+        themes: s.research.themes,
+        maskText: (x) => state.masker.maskText(x),
+      });
+      s.research.probes = (res.probes || []).slice(0, 8).map((p) => ({ id: uid('pr'), text: String(p.text || ''), why: String(p.why || ''), theme: String(p.theme || '') }));
+      state.probes = { ...state.probes, loading: false, source: 'live' };
+    } else {
+      s.research.probes = localProbes(s.research, lang, focus);
+      state.probes = { ...state.probes, loading: false, source: 'local' };
+    }
+    persist();
+    render();
+  } catch (e) {
+    state.probes = { ...state.probes, loading: false, error: errMessage(e) };
+    render();
+  }
+}
+
+/** 연결 전·샘플 모드에서 쓰는 탐침 질문 초안 — 테마에서 기계적으로 만듭니다. */
+function localProbes(r, lang, focus) {
+  const out = (r.probes || []).map((p) => ({ ...p }));
+  const themes = (r.themes || []).slice(0, 3);
+  themes.forEach((th) => {
+    out.push({
+      id: uid('pr'),
+      text: L(lang,
+        `‘${th.title}’이 처음 시작된 때를 조금 더 듣고 싶어요. 그 무렵 하루는 어땠나요?`,
+        `I’d like to hear more about when “${th.title}” first began. What were your days like around then?`),
+      why: L(lang, '테마의 시작 조건과 맥락을 확인합니다.', 'Checks the conditions and context where the theme began.'),
+      theme: th.title,
+    });
+  });
+  if (focus) {
+    out.push({
+      id: uid('pr'),
+      text: L(lang, `${focus} — 그 상황을 구체적인 한 장면으로 말해 주시겠어요?`, `${focus} — could you give me one concrete scene of that?`),
+      why: L(lang, '연구자가 적은 초점을 장면으로 구체화합니다.', 'Turns the researcher’s focus into a concrete scene.'),
+      theme: focus,
+    });
+  }
+  return out;
 }
 
 function toItems(list) {
@@ -778,27 +969,124 @@ function mergeAnalysis(s, data) {
   });
 }
 
+/* ── 도입 · 제휴 문의 ───────────────────────────────────── */
+
+/** 새 탭으로 엽니다. window.open 에 noopener 를 주면 null 이 돌아와 현재 창이 이동하므로 앵커를 씁니다. */
+function openExternal(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function readInquiry() {
+  const g = (id) => document.getElementById(id);
+  const c = state.contact || {};
+  return {
+    type: c.type || 'pilot',
+    org: (g('inq-org')?.value || '').trim(),
+    scale: (g('inq-scale')?.value || '').trim(),
+    contact: (g('inq-contact')?.value || '').trim(),
+    body: (g('inq-body')?.value || '').trim(),
+  };
+}
+
+function contactStatus(message, kind = 'ok') {
+  state.contact = { ...(state.contact || {}), status: message, statusKind: kind };
+  render();
+}
+
+async function contactAction(verb) {
+  const lang = state.lang;
+  if (verb.startsWith('type:')) {
+    state.contact = { ...(state.contact || {}), type: verb.slice(5), status: '', statusKind: '' };
+    render();
+    return;
+  }
+  const inquiry = readInquiry();
+  if (!inquiry.body && !inquiry.org && !inquiry.contact) {
+    contactStatus(L(lang, '내용이나 연락처를 한 줄이라도 적어 주세요.', 'Add at least a line of message or a contact.'), 'bad');
+    return;
+  }
+  state.contact = { ...(state.contact || {}), ...inquiry };
+
+  if (verb === 'send') {
+    const endpoint = state.settings.contactFormUrl || '';
+    if (!endpoint) {
+      const text = buildInquiry(inquiry, lang);
+      const ok = await copyText(text);
+      contactStatus(ok
+        ? L(lang, '폼 주소가 아직 설정되지 않아 내용을 복사했습니다. 이메일이나 GitHub 이슈로 보내 주세요.', 'No form endpoint is set yet, so the text was copied. Send it by email or a GitHub issue.')
+        : L(lang, '복사하지 못했습니다. 아래 GitHub 이슈나 이메일로 보내 주세요.', 'Could not copy. Use the GitHub issue or email below.'), ok ? 'ok' : 'bad');
+      return;
+    }
+    contactStatus(L(lang, '보내는 중…', 'Sending…'), 'ok');
+    const res = await sendToForm(endpoint, inquiry, lang);
+    contactStatus(res.ok
+      ? L(lang, '문의를 보냈습니다. 회신까지 조금 기다려 주세요.', 'Inquiry sent. We will reply soon.')
+      : L(lang, `전송하지 못했습니다(${res.code}). 내용을 복사해 이메일이나 이슈로 보내 주세요.`, `Could not send (${res.code}). Copy the text and use email or an issue.`), res.ok ? 'ok' : 'bad');
+    return;
+  }
+
+  if (verb === 'copy') {
+    const text = buildInquiry(inquiry, lang);
+    const ok = await copyText(text);
+    if (!ok) {
+      state.copyPayload = text;
+      state.modal = 'copy';
+      render();
+      return;
+    }
+    contactStatus(L(lang, '내용을 복사했습니다.', 'Copied.'), 'ok');
+    return;
+  }
+
+  if (verb === 'github') {
+    openExternal(issueUrl(inquiry, lang));
+    contactStatus(L(lang, 'GitHub 이슈 작성 화면을 새 탭으로 열었습니다. 공개 게시이니 연락처는 복사한 내용으로 따로 보내 주세요.', 'Opened a GitHub issue draft in a new tab. It is public, so send contact details separately.'), 'ok');
+    return;
+  }
+
+  if (verb === 'mail') {
+    const url = mailtoUrl(inquiry, lang, state.settings.operatorEmail || '');
+    if (url) openExternal(url);
+    return;
+  }
+}
+
 /* ── 내보내기 ────────────────────────────────────────────── */
 
 function exportAs(kind) {
   const s = state.session;
   if (!s) return;
   const lang = state.lang;
+  const mode = s.mode || state.mode;
   const mask = (x) => state.masker.maskText(x);
-  const opts = { lang, mask, format: state.noteFormat, numbering: state.numbering, scope: 'all' };
+  const opts = { lang, mask, format: state.noteFormat, numbering: state.numbering, scope: 'all', mode };
   const part = L(lang, '전체', 'all');
+  const md = () => (mode === 'research' ? toResearchMarkdown(s, opts) : mode === 'counseling' ? toMarkdown(s, opts) : toStructuredMarkdown(s, opts));
 
   if (kind === 'md') {
-    downloadFile(`${fileName(s, part, lang)}.md`, toMarkdown(s, opts), 'text/markdown;charset=utf-8');
+    downloadFile(`${fileName(s, part, lang)}.md`, md(), 'text/markdown;charset=utf-8');
     toast(t(lang, 'toast.exported'), 'ok');
   } else if (kind === 'txt') {
-    downloadFile(`${fileName(s, part, lang)}.txt`, toText(s, opts), 'text/plain;charset=utf-8');
+    downloadFile(`${fileName(s, part, lang)}.txt`, toText(s, { ...opts, markdown: md() }), 'text/plain;charset=utf-8');
     toast(t(lang, 'toast.exported'), 'ok');
   } else if (kind === 'doc') {
-    downloadFile(`${fileName(s, part, lang)}.doc`, toWordHTML(s, opts), 'application/msword;charset=utf-8');
+    downloadFile(`${fileName(s, part, lang)}.doc`, toWordHTML(s, { ...opts, markdown: md() }), 'application/msword;charset=utf-8');
+    toast(t(lang, 'toast.exported'), 'ok');
+  } else if (kind === 'csv') {
+    const csv = mode === 'research' ? toCodingCSV(s, { lang, mask }) : toStructuredCSV(s, { lang, mask, mode });
+    downloadFile(`${fileName(s, mode === 'research' ? L(lang, '코딩표', 'codebook') : L(lang, '표', 'table'), lang)}.csv`, csv, 'text/csv;charset=utf-8');
+    toast(t(lang, 'toast.exported'), 'ok');
+  } else if (kind === 'json') {
+    downloadFile(`${fileName(s, L(lang, '데이터', 'data'), lang)}.json`, toJSON(s, { lang, mask }), 'application/json;charset=utf-8');
     toast(t(lang, 'toast.exported'), 'ok');
   } else if (kind === 'copy') {
-    const text = toText(s, opts);
+    const text = toText(s, { ...opts, markdown: md() });
     copyText(text).then((ok) => {
       if (ok) { toast(t(lang, 'toast.copied'), 'ok'); return; }
       state.copyPayload = text;
@@ -877,8 +1165,28 @@ function updateStatsDom() {
 /* ── 이벤트 ──────────────────────────────────────────────── */
 
 document.addEventListener('click', (e) => {
+  const char = e.target.closest('.sogon[data-character]');
+  if (char && !char.classList.contains('sogon-mark')) {
+    char.classList.remove('boing');
+    void char.offsetWidth;
+    char.classList.add('boing');
+    setTimeout(() => char.classList.remove('boing'), 700);
+    const says = char.closest('.says');
+    const line = says && says.querySelector('.says-b p');
+    if (line) {
+      const raw = state.lang === 'en' ? says.dataset.sayLinesEn : says.dataset.sayLines;
+      const lines = (raw || '').split('|').filter(Boolean);
+      if (lines.length) {
+        state.sayIndex = ((state.sayIndex || 0) + 1) % lines.length;
+        line.textContent = lines[state.sayIndex];
+      }
+    }
+  }
   const el = e.target.closest('[data-action],[data-add],[data-del]');
   if (!el) return;
+
+  // 오버레이의 닫기 액션은 바깥(오버레이 자체)을 눌렀을 때만 — 모달 안 입력·문장 클릭으로 닫히지 않게.
+  if (el.classList.contains('overlay') && el.dataset.action === 'modal:close' && e.target !== el) return;
 
   if (el.dataset.del) {
     e.preventDefault();
@@ -934,6 +1242,26 @@ document.addEventListener('click', (e) => {
       if (p1 === 'mic') startFromMic();
       if (p1 === 'sample') startFromSample();
       break;
+    case 'mode':
+      setMode(p1);
+      break;
+    case 'theme':
+      setTheme(p1);
+      break;
+    case 'char':
+      setSetting('character', p1);
+      persist();
+      toast(L(state.lang, `${CHARACTERS[p1]?.name.ko || ''}로 바꿨습니다.`, `Switched to ${CHARACTERS[p1]?.name.en || ''}.`), 'ok');
+      break;
+    case 'contact':
+      contactAction(p1);
+      break;
+    case 'probe':
+      if (p1 === 'ask' || p1 === 'more') {
+        const input = document.getElementById('probe-input');
+        askProbes(p1 === 'ask' ? input?.value || '' : '');
+      }
+      break;
     case 'coach':
       coachAction(p1, p2);
       break;
@@ -965,11 +1293,12 @@ document.addEventListener('click', (e) => {
       break;
     case 'tab':
       state.tab = p1;
-      if (p1 === 'coach') ensureCoach();
+      if (p1 === 'coach' && state.mode === 'counseling') ensureCoach();
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       break;
     case 'fmt':
+      if (state.mode !== 'counseling') break;
       state.noteFormat = p1;
       state.settings.noteFormat[state.session?.lang || state.lang] = p1;
       persist();
@@ -1076,6 +1405,13 @@ document.addEventListener('click', (e) => {
       if (p1 === 'now') promptInstall();
       break;
     case 'copy':
+      if (p1 === 'letter') {
+        const body = state.masker.maskText(state.session?.structured?.letter || '');
+        copyText(body).then((ok) => {
+          toast(ok ? L(state.lang, '학부모에게 보낼 문구를 복사했습니다.', 'Parent note copied.') : L(state.lang, '복사하지 못했습니다. 길게 눌러 선택해 주세요.', 'Could not copy. Select the text instead.'), ok ? 'ok' : 'warn');
+        });
+        break;
+      }
       if (p1 === 'select') {
         const ta = document.getElementById('copy-area');
         if (ta) { ta.focus(); ta.select(); }
@@ -1127,6 +1463,8 @@ document.addEventListener('change', (e) => {
     state.consent = el.checked;
   } else if (action.startsWith('safe:')) {
     state.safetyChecks = { ...(state.safetyChecks || {}), [action.slice(5)]: el.checked };
+  } else if (action === 'set:defaultMode') {
+    setSetting('defaultMode', el.value);
   } else if (action === 'set:autolock') {
     state.settings.autoLockMin = Number(el.value) || 0;
     persist();
@@ -1197,6 +1535,8 @@ function readSettingsForm() {
   if (g('set-proxy')) s.proxyBase = g('set-proxy').value.trim() || '/api';
   if (g('set-stt')) s.sttModel = g('set-stt').value;
   if (g('set-llm')) s.llmModel = g('set-llm').value;
+  if (g('set-contact-form')) s.contactFormUrl = g('set-contact-form').value.trim();
+  if (g('set-operator-email')) s.operatorEmail = g('set-operator-email').value.trim();
   return s;
 }
 
@@ -1204,7 +1544,7 @@ function saveSettingsForm() {
   readSettingsForm();
   persist();
   state.hasKey = hasCredentials(state.settings);
-  state.mode = modeFor(state.settings);
+  state.link = modeFor(state.settings);
   preloadFreeAi();
   closeModal();
   toast(t(state.lang, 'settings.saved'), 'ok');
@@ -1218,7 +1558,7 @@ async function testSettings() {
   try {
     await testConnection(state.settings);
     state.testResult = { ok: true, message: t(state.lang, state.settings.transport === 'puter' ? 'settings.testOkPuter' : 'settings.testOk') };
-    state.mode = modeFor(state.settings);
+    state.link = modeFor(state.settings);
     state.hasKey = true;
   } catch (e) {
     state.testResult = { ok: false, message: t(state.lang, 'settings.testFail', { msg: e.code === 'network' ? L(state.lang, '네트워크 차단', 'network blocked') : e.message }) };
@@ -1231,11 +1571,20 @@ async function testSettings() {
 function setSetting(key, value) {
   readSettingsForm();
   const s = state.settings;
-  if (key === 'transport') { s.transport = value; state.mode = modeFor(s); preloadFreeAi(); render(); }
+  if (key === 'transport') { s.transport = value; state.link = modeFor(s); preloadFreeAi(); render(); }
   if (key === 'scope') {
     s.keyInMemory = value === 'memory';
     render();
   }
+  if (key === 'maskedDefault') { s.maskedDefault = value === 'on'; state.masked = s.maskedDefault; render(); }
+  if (key === 'numberingDefault') { s.numberingDefault = value === 'on'; state.numbering = s.numberingDefault; render(); }
+  if (key === 'defaultMode' && isMode(value)) {
+    s.mode = value;
+    if (!state.session) { state.mode = value; state.tab = 'verbatim'; }
+    render();
+  }
+  if (key === 'noteFormat') { s.noteFormat[s.lang] = value; state.noteFormat = value; render(); }
+  if (key === 'character' && CHARACTERS[value]) { s.character = value; applyCharacter(value); render(); }
   persist();
 }
 
@@ -1244,7 +1593,16 @@ function setSetting(key, value) {
 function addPiiTerm() {
   const lang = state.lang;
   const term = (document.getElementById('pii-term')?.value || '').trim();
-  const label = (document.getElementById('pii-label')?.value || '').trim() || (lang === 'ko' ? '[가림]' : '[REDACTED]');
+  const fallback = state.mode === 'research'
+    ? L(lang, '[참여자]', '[PARTICIPANT]')
+    : state.mode === 'legal'
+      ? L(lang, '[의뢰인]', '[CLIENT]')
+      : state.mode === 'hr'
+        ? L(lang, '[대상자]', '[EMPLOYEE]')
+        : state.mode === 'edu'
+          ? L(lang, '[학생]', '[STUDENT]')
+          : L(lang, '[가림]', '[REDACTED]');
+  const label = (document.getElementById('pii-label')?.value || '').trim() || fallback;
   const kind = document.getElementById('pii-kind')?.value || 'other';
   if (!term) { toast(t(lang, 'pii.needTerm'), 'warn'); return; }
   const list = state.settings.customPii[lang] || [];
@@ -1340,7 +1698,7 @@ async function wipeEverything() {
   resetRuns();
   Object.assign(state, {
     sessions: [], session: null, view: 'work', start: 'onboard', modal: null, dialog: null, audit: null,
-    pinSet: false, locked: false, pinEntry: '', hasKey: false, mode: 'demo', coach: null,
+    pinSet: false, locked: false, pinEntry: '', hasKey: false, link: 'demo', coach: null,
     settings: { ...state.settings, apiKey: '', customPii: { ko: [], en: [] }, disabledRules: [], autoLockMin: 0, transport: 'puter' },
   });
   state.crypto = await secureInit();

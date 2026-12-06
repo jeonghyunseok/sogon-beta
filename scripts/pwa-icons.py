@@ -2,7 +2,9 @@
 """icon.svg → PWA PNG 아이콘 (192 · 512 · maskable 512 · apple-touch 180)
 
 헤드리스 Chromium으로 SVG를 그대로 렌더해 PNG로 저장합니다(외부 도구 설치 없음).
+일반 아이콘은 모서리가 투명한 스퀴클로, maskable/apple-touch 는 꽉 찬 배경으로 저장합니다.
 
+  LD_LIBRARY_PATH 필요 시: playwright 실행 환경에 맞추세요.
   python3 scripts/pwa-icons.py
 """
 import asyncio
@@ -26,7 +28,7 @@ def variant(maskable: bool) -> str:
     with open(SVG, encoding="utf-8") as fp:
         svg = fp.read()
     if maskable:
-        svg = svg.replace('rx="112"', 'rx="0"')
+        svg = svg.replace('rx="118"', 'rx="0"').replace('rx="113"', 'rx="0"')
     return svg.strip()
 
 
@@ -37,11 +39,16 @@ async def main():
             page = await browser.new_page(viewport={"width": size, "height": size}, device_scale_factor=1)
             svg = variant(maskable)
             svg = svg.replace('width="512" height="512"', f'width="{size}" height="{size}"')
+            bg = "#0F172A" if maskable else "transparent"
             await page.set_content(
-                f"<!doctype html><html><body style='margin:0;background:#3182F6'>{svg}</body></html>"
+                f"<!doctype html><html><body style='margin:0;background:{bg}'>{svg}</body></html>"
             )
             out = os.path.join(ROOT, name)
-            await page.screenshot(path=out, clip={"x": 0, "y": 0, "width": size, "height": size})
+            await page.screenshot(
+                path=out,
+                clip={"x": 0, "y": 0, "width": size, "height": size},
+                omit_background=not maskable,
+            )
             print(f"✓ {name}  ({size}x{size}, {os.path.getsize(out) / 1024:.1f} KB)")
             await page.close()
         await browser.close()

@@ -2,46 +2,47 @@
  * POST /api/audio/transcriptions — 음성 → 화자분리 전사 (Vercel 서버리스)
  *
  * 무보관: 업로드를 디스크에 쓰지 않고 메모리에서 OpenAI로 전달한 뒤 응답만 돌려줍니다.
- * 함수가 끝나면 남는 것이 없습니다.
- *
- * 플랜 한도(Vercel Hobby): 요청 본문 4.5MB, 실행 60초.
- * 50분 회기는 보통 이보다 큽니다. 그때는 앱에서 BYOK(브라우저 → OpenAI 직접)로 바꾸세요.
+ * - 본문 크기·확장자/MIME·모델·언어 화이트리스트
+ * - 내부 오류 원문을 그대로 노출하지 않음
+ * - CORS 는 ALLOWED_ORIGIN 을 설정했을 때만 그 출처를 허용(기본 same-origin)
  */
 
 const OPENAI = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
 const BODY_LIMIT = 4.5 * 1024 * 1024;
 
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-    },
-  });
+const STT_MODELS = new Set(
+  String(process.env.ALLOWED_STT_MODELS || 'gpt-4o-transcribe-diarize,gpt-4o-transcribe,gpt-4o-mini-transcribe,whisper-1')
+    .split(',').map((m) => m.trim()).filter(Boolean)
+);
+const EXTS = new Set(['mp3', 'm4a', 'wav', 'webm', 'ogg', 'oga', 'mp4', 'mpeg', 'mpga', 'flac']);
+const LANGS = new Set(['ko', 'en']);
+
+const SEC = {
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+};
+
+function originOf(request) {
+  const allowed = String(process.env.ALLOWED_ORIGIN || '').trim();
+  const origin = request && request.headers.get('origin');
+  if (allowed && origin && origin === allowed) return allowed;
+  return null;
+}
+
+const json = (data, status = 200, request) => {
+  const headers = { 'content-type': 'application/json; charset=utf-8', ...SEC };
+  const allow = originOf(request);
+  if (allow) {
+    headers['access-control-allow-origin'] = allow;
+    headers.vary = 'Origin';
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+};
 
 export const config = { maxDuration: 60 };
 
-function upstreamError(payload, status) {
-  const message =
-    (payload && payload.error && (payload.error.message || payload.error)) ||
-    (payload && payload.message) ||
-    `OpenAI 오류 (${status})`;
-  return String(message);
-}
-
 export async function POST(request) {
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) {
-    return json(
-      {
-        error: '서버에 OPENAI_API_KEY가 없습니다. Vercel 환경변수에 키를 넣거나, 앱에서 BYOK로 전환하세요.',
-        code: 'no_key',
-      },
-      503
-    );
-  }
-
   const declared = Number(request.headers.get('content-length') || 0);
   if (declared && declared > BODY_LIMIT) {
     return json(
@@ -50,7 +51,20 @@ export async function POST(request) {
           '파일이 4.5MB를 넘어 이 배포로는 받을 수 없습니다. 연결 설정에서 BYOK(내 키로 직접)로 바꾸거나 파일을 나눠 주세요.',
         code: 'too_large',
       },
-      413
+      413,
+      request
+    );
+  }
+
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) {
+    return json(
+      {
+        error: '서버에 OPENAI_API_KEY가 없습니다. Vercel 환경변수에 키를 넣거나, 앱에서 BYOK로 전환하세요.',
+        code: 'no_key',
+      },
+      503,
+      request
     );
   }
 
@@ -58,18 +72,32 @@ export async function POST(request) {
   try {
     form = await request.formData();
   } catch {
-    return json({ error: '업로드 형식을 읽지 못했습니다(multipart/form-data).', code: 'bad_form' }, 400);
+    return json({ error: '업로드 형식을 읽지 못했습니다(multipart/form-data).', code: 'bad_form' }, 400, request);
   }
 
   const file = form.get('file');
   if (!file || typeof file === 'string') {
-    return json({ error: '음성 파일이 없습니다.', code: 'no_file' }, 400);
+    return json({ error: '음성 파일이 없습니다.', code: 'no_file' }, 400, request);
+  }
+
+  const rawName = String(file.name || 'session.m4a');
+  const ext = (rawName.split('.').pop() || '').toLowerCase();
+  const mime = String(file.type || '');
+  if (!EXTS.has(ext) || (mime && !/^audio\//.test(mime))) {
+    return json({ error: '지원하지 않는 파일 형식입니다.', code: 'bad_type' }, 415, request);
   }
 
   const model = String(form.get('model') || process.env.STT_MODEL || 'gpt-4o-transcribe-diarize');
+  if (!STT_MODELS.has(model)) {
+    return json({ error: '허용되지 않은 전사 모델입니다.', code: 'model_not_allowed' }, 400, request);
+  }
   const language = String(form.get('language') || 'ko');
+  if (!LANGS.has(language)) {
+    return json({ error: '허용되지 않은 언어입니다.', code: 'bad_language' }, 400, request);
+  }
+
   const diarize = model.includes('diarize');
-  const name = (file.name && String(file.name)) || 'session.m4a';
+  const name = rawName.replace(/[^\w.\-가-힣]/g, '_').slice(0, 80) || 'session.m4a';
 
   const out = new FormData();
   const buf = await file.arrayBuffer();
@@ -79,10 +107,11 @@ export async function POST(request) {
         error: '파일이 4.5MB를 넘어 이 배포로는 받을 수 없습니다. BYOK로 바꾸거나 파일을 나눠 주세요.',
         code: 'too_large',
       },
-      413
+      413,
+      request
     );
   }
-  out.append('file', new Blob([buf], { type: file.type || 'audio/m4a' }), name);
+  out.append('file', new Blob([buf], { type: mime || 'audio/m4a' }), name);
   out.append('model', model);
   out.append('language', language);
   if (diarize) {
@@ -109,10 +138,11 @@ export async function POST(request) {
       {
         error: aborted
           ? '전사가 60초를 넘겨 중단되었습니다. 파일을 나누거나 BYOK로 실행하세요.'
-          : `OpenAI 연결 실패: ${e && e.message ? e.message : e}`,
+          : 'AI 서비스에 연결하지 못했습니다.',
         code: aborted ? 'timeout' : 'upstream',
       },
-      504
+      504,
+      request
     );
   } finally {
     clearTimeout(timer);
@@ -123,7 +153,7 @@ export async function POST(request) {
   try { payload = await res.json(); } catch { payload = {}; }
 
   if (!res.ok) {
-    return json({ error: upstreamError(payload, res.status), code: 'stt_failed' }, res.status === 401 ? 401 : 502);
+    return json({ error: `AI 서비스 오류 (${res.status})`, code: 'stt_failed' }, res.status === 401 ? 401 : 502, request);
   }
 
   const segments = Array.isArray(payload.segments) ? payload.segments : [];
@@ -137,28 +167,36 @@ export async function POST(request) {
     turns.push({
       start: Number(seg.start || 0),
       end: Number(seg.end || 0),
-      speaker: label === first ? 'k' : 'c',   // 첫 화자를 상담자로 가정 — 화면에서 뒤집을 수 있음
+      // 첫 화자를 기록자로 가정하고, 세 번째 이후 화자는 '그 밖의 등장인물'(x)로 둡니다.
+      speaker: label === first ? 'k' : ['C', 'D', 'other'].includes(label) ? 'x' : 'c',
       text,
     });
   }
 
   const duration = Number(payload.duration || (turns.length ? turns[turns.length - 1].end : 0));
-  return json({
-    segments: turns,
-    durationSec: duration,
-    retention: 'zero',
-    meta: { model, language, diarized: diarize },
-  });
+  return json(
+    {
+      segments: turns,
+      durationSec: duration,
+      retention: 'zero',
+      meta: { model, language, diarized: diarize },
+    },
+    200,
+    request
+  );
 }
 
-export async function OPTIONS() {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      allow: 'POST, OPTIONS',
-      'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'POST, OPTIONS',
-      'access-control-allow-headers': 'content-type, authorization',
-    },
-  });
+export async function OPTIONS(request) {
+  const allow = originOf(request);
+  const headers = {
+    allow: 'POST, OPTIONS',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-headers': 'content-type, authorization',
+    ...SEC,
+  };
+  if (allow) {
+    headers['access-control-allow-origin'] = allow;
+    headers.vary = 'Origin';
+  }
+  return new Response(null, { status: 204, headers });
 }

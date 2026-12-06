@@ -1,65 +1,137 @@
 /**
  * POST /api/chat/completions — 비식별화된 발화 → 일지·개념화·기법 제안 (Vercel 서버리스)
  *
- * 받은 본문을 OpenAI로 그대로 전달하고 응답만 돌려줍니다. 저장하지 않습니다.
- * ALLOWED_MODELS 를 설정하면 그 모델만 통과시킵니다(공개 베타에서 남용 방지).
+ * 받은 본문을 검증한 뒤 OpenAI로 전달하고 응답만 돌려줍니다. 저장하지 않습니다.
+ * - 모델 화이트리스트, 본문 크기·메시지 수·문자 수 제한
+ * - __proto__ / constructor / prototype 키 제거
+ * - 오류 메시지에 내부 스택·키·업스트림 원문을 그대로 노출하지 않음
+ * - CORS 는 ALLOWED_ORIGIN 을 설정했을 때만 그 출처를 허용(기본 same-origin)
  */
 
 const OPENAI = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
 const DEFAULT_MODEL = process.env.LLM_MODEL || 'gpt-4o-mini';
 const MAX_BODY = 1.5 * 1024 * 1024;
+const MAX_MESSAGES = 40;
+const MAX_MESSAGE_CHARS = 60000;
+const MAX_TOTAL_CHARS = 160000;
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-    },
-  });
+const ALLOWED = new Set(
+  String(process.env.ALLOWED_MODELS || 'gpt-4o-mini,gpt-4.1-mini,gpt-4o')
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean)
+);
+
+const SEC = {
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+};
+
+function originOf(request) {
+  const allowed = String(process.env.ALLOWED_ORIGIN || '').trim();
+  const origin = request && request.headers.get('origin');
+  if (allowed && origin && origin === allowed) return allowed;
+  return null;
+}
+
+const json = (data, status = 200, request) => {
+  const headers = { 'content-type': 'application/json; charset=utf-8', ...SEC };
+  const allow = originOf(request);
+  if (allow) {
+    headers['access-control-allow-origin'] = allow;
+    headers.vary = 'Origin';
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+};
+
+function clean(value, depth = 0) {
+  if (depth > 8 || value == null) return value;
+  if (Array.isArray(value)) return value.map((v) => clean(v, depth + 1));
+  if (typeof value !== 'object') return value;
+  const out = {};
+  for (const k of Object.keys(value)) {
+    if (BAD_KEYS.has(k)) continue;
+    out[k] = clean(value[k], depth + 1);
+  }
+  return out;
+}
+
+function safeMessage(text) {
+  return String(text == null ? '' : text)
+    .replace(/sk-[A-Za-z0-9_-]{8,}/g, 'sk-***')
+    .slice(0, 240);
+}
 
 export const config = { maxDuration: 60 };
 
 export async function POST(request) {
+  const declared = Number(request.headers.get('content-length') || 0);
+  if (declared && declared > MAX_BODY) {
+    return json({ error: '요청 본문이 너무 큽니다.', code: 'too_large' }, 413, request);
+  }
+
   const key = process.env.OPENAI_API_KEY;
   if (!key) {
     return json(
       {
-        error: '서버에 OPENAI_API_KEY가 없습니다. Vercel 환경변수에 키를 넣거나, 앱에서 BYOK로 전환하세요.',
+        error: '서버에 OPENAI_API_KEY가 없습니다. Vercel 환경변수에 키를 넣거나 앱에서 BYOK로 전환하세요.',
         code: 'no_key',
       },
-      503
+      503,
+      request
     );
   }
 
   const raw = await request.text();
   if (raw.length > MAX_BODY) {
-    return json({ error: '요청 본문이 너무 큽니다(1.5MB). 회기를 나눠 주세요.', code: 'too_large' }, 413);
+    return json({ error: '요청 본문이 너무 큽니다(1.5MB). 회기를 나눠 주세요.', code: 'too_large' }, 413, request);
   }
 
-  let body;
+  let parsed;
   try {
-    body = JSON.parse(raw || '{}');
+    parsed = clean(JSON.parse(raw || '{}'));
   } catch {
-    return json({ error: 'JSON 본문을 읽지 못했습니다.', code: 'bad_json' }, 400);
+    return json({ error: 'JSON 본문을 읽지 못했습니다.', code: 'bad_json' }, 400, request);
   }
 
-  if (!Array.isArray(body.messages) || !body.messages.length) {
-    return json({ error: 'messages 가 필요합니다.', code: 'bad_request' }, 400);
+  const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
+  if (!messages.length || messages.length > MAX_MESSAGES) {
+    return json({ error: 'messages 가 필요합니다.', code: 'bad_request' }, 400, request);
   }
 
-  const allowed = String(process.env.ALLOWED_MODELS || '')
-    .split(',')
-    .map((m) => m.trim())
-    .filter(Boolean);
-  if (allowed.length && !allowed.includes(body.model)) {
-    return json({ error: `허용되지 않은 모델입니다: ${body.model}`, code: 'model_not_allowed' }, 400);
+  let total = 0;
+  const safeMessages = [];
+  for (const m of messages) {
+    const role = m && m.role;
+    const content = m && typeof m.content === 'string' ? m.content : '';
+    if (!['system', 'user', 'assistant'].includes(role)) {
+      return json({ error: '허용되지 않은 메시지 역할입니다.', code: 'bad_request' }, 400, request);
+    }
+    if (content.length > MAX_MESSAGE_CHARS) {
+      return json({ error: '메시지가 너무 깁니다.', code: 'too_large' }, 413, request);
+    }
+    total += content.length;
+    safeMessages.push({ role, content });
   }
-  body.model = body.model || DEFAULT_MODEL;
+  if (total > MAX_TOTAL_CHARS) {
+    return json({ error: '전체 메시지가 너무 깁니다. 회기를 나눠 주세요.', code: 'too_large' }, 413, request);
+  }
 
-  // 응답 길이를 제한해 비용 폭주를 막습니다(필요하면 환경변수로 조정).
-  if (!body.max_tokens && !body.max_completion_tokens) {
-    body.max_tokens = Number(process.env.MAX_OUTPUT_TOKENS || 4000);
+  const model = typeof parsed.model === 'string' && parsed.model ? parsed.model : DEFAULT_MODEL;
+  if (!ALLOWED.has(model)) {
+    return json({ error: '허용되지 않은 모델입니다.', code: 'model_not_allowed' }, 400, request);
+  }
+
+  const body = {
+    model,
+    messages: safeMessages,
+    temperature: Math.min(1, Math.max(0, Number(parsed.temperature) || 0.3)),
+    max_tokens: Math.min(4000, Math.max(64, Number(parsed.max_tokens || parsed.max_completion_tokens) || Number(process.env.MAX_OUTPUT_TOKENS || 4000))),
+  };
+  if (parsed.response_format && parsed.response_format.type === 'json_object') {
+    body.response_format = { type: 'json_object' };
   }
 
   const controller = new AbortController();
@@ -76,10 +148,11 @@ export async function POST(request) {
     const aborted = e && e.name === 'AbortError';
     return json(
       {
-        error: aborted ? '분석이 60초를 넘겨 중단되었습니다. 다시 시도하세요.' : `OpenAI 연결 실패: ${e && e.message ? e.message : e}`,
+        error: aborted ? '분석이 60초를 넘겨 중단되었습니다. 다시 시도하세요.' : 'AI 서비스에 연결하지 못했습니다.',
         code: aborted ? 'timeout' : 'upstream',
       },
-      504
+      504,
+      request
     );
   } finally {
     clearTimeout(timer);
@@ -89,23 +162,31 @@ export async function POST(request) {
   try { payload = await res.json(); } catch { payload = {}; }
 
   if (!res.ok) {
-    const message =
-      (payload && payload.error && (payload.error.message || payload.error)) ||
-      `OpenAI 오류 (${res.status})`;
-    return json({ error: String(message), code: 'llm_failed' }, res.status === 401 ? 401 : 502);
+    return json(
+      {
+        error: `AI 서비스 오류 (${res.status})`,
+        detail: safeMessage(payload?.error?.message || payload?.message || ''),
+        code: 'llm_failed',
+      },
+      res.status === 401 ? 401 : 502,
+      request
+    );
   }
 
-  return json(payload);
+  return json(payload, 200, request);
 }
 
-export async function OPTIONS() {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      allow: 'POST, OPTIONS',
-      'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'POST, OPTIONS',
-      'access-control-allow-headers': 'content-type, authorization',
-    },
-  });
+export async function OPTIONS(request) {
+  const allow = originOf(request);
+  const headers = {
+    allow: 'POST, OPTIONS',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-headers': 'content-type, authorization',
+    ...SEC,
+  };
+  if (allow) {
+    headers['access-control-allow-origin'] = allow;
+    headers.vary = 'Origin';
+  }
+  return new Response(null, { status: 204, headers });
 }

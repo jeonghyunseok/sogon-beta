@@ -1,6 +1,12 @@
 # 소곤 · Sogon
 
 > 상담 회기 녹음 하나를 넣으면 → **개인정보를 먼저 가린** 축어록 · 상담일지(SOAP/DAP/BIRP) · 사례개념화 초안이 수퍼비전 형식으로 나오는 웹앱.
+
+> **v0.9.0-beta.2** — 하나의 앱, 다섯 가지 기록 방식:
+> 임상 상담 · 연구 인터뷰(IRB 코딩/테마/인용구) · 법률·노무(쟁점/타임라인/증거) · HR 고충·퇴직 면담(사실/조서/조치) · 입시·학원(강약점/학부모 안내/커리큘럼).
+> 캐릭터 3종(참새·두더지·티라노), 라이트 기본 + 다크 토글, 글자 크기 16/18/20px, CSP·CSV 인젝션·프로토타입 오염 방어, 보안 5회전 감사 0 vulnerabilities.
+
+
 > 한국어 / 영어. **API 키 없이 무료 AI로 바로 시작**하고, 로컬 우선 · 서버 저장 없음. 기획·가격·경쟁 분석은 [`PLAN.md`](./PLAN.md), 배포는 [`BETA-GUIDE.md`](./BETA-GUIDE.md).
 
 ### 무료 AI (기본 엔진, 0원)
@@ -20,6 +26,7 @@
 | 기법 제안 (글자 크게 18px) | 영어 UI (BIRP) | 모바일 |
 |---|---|---|
 | ![Coach](./preview-coach.png) | ![English](./preview-en.png) | ![Mobile](./preview-mobile.png) |
+| ![Research](./preview-research.png) | ![Legal](./preview-legal.png) | ![Settings](./preview-settings.png) |
 
 > **v3** — 브랜드 **소곤(Sogon)** 과 미니멀 2D 캐릭터 · 토스 디자인 시스템(라운드 카드 20px, 토스 블루 `#3182F6`, CTA 48~52px) · 이모지 0개, Lucide 아이콘 · 본문 16px(18/20px 토글) · 첫 화면 대화형 시작 · 상담 기법 제안 · AES-GCM 암호화 저장 · 업로드 파일명 비식별화 · 위기 신호 배너.
 
@@ -186,7 +193,9 @@ python3 -m http.server 8799 &          # 테스트용 정적 서버
 python3 scripts/e2e-v3.py              # v3 전 항목: 가독성·시작 화면·기법 제안·암호화·PIN·파일명·위기·KR/EN·콘솔 0건 (59 checks)
 python3 scripts/e2e.py                 # v2 회귀: 편집·스왑·마스킹·감사·내보내기·인쇄·와이프·모바일
 python3 scripts/live-test.py           # 가짜 프록시로 업로드→전사→감사→분석→내보내기
-python3 scripts/preview.py             # preview.png · preview-coach.png · preview-mobile.png · preview-en.png 재생성
+python3 scripts/preview.py             # preview*.png 7종 재생성
+python3 scripts/e2e-modes.py           # 5모드·설정·PII·보안·내보내기·문의 136항목
+python3 scripts/security-audit.py      # 공격 페이로드 5회전 (0 vulnerabilities)
 ```
 `scripts/e2e.py`, `preview.py`는 Playwright + Chromium이 필요합니다. `scripts/mock_openai.py`는 키 없이 라이브 경로를 검증하는 목 서버입니다.
 

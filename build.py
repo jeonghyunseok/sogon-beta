@@ -9,6 +9,8 @@ dist/mini.html 은 미니앱용 사본(짧은 제목)입니다.
   python3 build.py
 """
 
+import base64
+import hashlib
 import os
 import re
 import shutil
@@ -99,6 +101,44 @@ def transform(path, order, seen):
     return prelude + f"__mods[{mod_id!r}] = (function() {{\n{code}\nreturn {{ {ret} }};\n}})();\n"
 
 
+
+def csp_meta(html):
+    """인라인 번들 내용의 SHA-256 해시로 CSP를 만듭니다(unsafe-inline 없이)."""
+    scripts = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", html, re.S)
+    styles = re.findall(r"<style[^>]*>(.*?)</style>", html, re.S)
+    sh = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode() for s in scripts]
+    st = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode() for s in styles]
+    script_src = " ".join(["'self'"] + sh + ["https://js.puter.com"])
+    style_src = " ".join(["'self'"] + st)
+    return (
+        '<meta http-equiv="Content-Security-Policy" content="'
+        "default-src 'self'; "
+        f"script-src {script_src}; "
+        f"style-src {style_src}; "
+        "style-src-attr 'unsafe-inline'; "
+        "img-src 'self' data: blob:; "
+        "font-src 'self' data:; "
+        "connect-src 'self' https://api.openai.com https://js.puter.com https://puter.com https://*.puter.com "
+        "https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so "
+        "https://docs.google.com https://script.google.com https://api.web3forms.com; "
+        "media-src 'self' blob:; "
+        "worker-src 'self'; "
+        "frame-src 'self' https://js.puter.com https://*.puter.com; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'"
+        '">'
+    )
+
+
+def with_csp(html):
+    meta = csp_meta(html)
+    if "<!-- csp:begin -->" in html:
+        return html.replace("<!-- csp:begin -->", "<!-- csp:begin -->\n  " + meta, 1)
+    for marker in ('<meta charset="utf-8" />', '<meta charset="utf-8">'):
+        if marker in html:
+            return html.split(marker, 1)[0] + marker + "\n  " + meta + html.split(marker, 1)[1]
+    return html
+
+
 def main():
     with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as fp:
         html = fp.read()
@@ -129,6 +169,7 @@ def main():
         html,
     )
 
+    html = with_csp(html)
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as fp:
         fp.write(html)
@@ -158,6 +199,7 @@ def main():
     )
     mini = re.sub(r"<!-- pwa:begin -->.*?<!-- pwa:end -->", "", mini, flags=re.S)
     mini = mini.replace("window.__SG_MINI__ = false;", "window.__SG_MINI__ = true;")
+    mini = with_csp(mini)
     os.makedirs(MINI_DIR, exist_ok=True)
     with open(MINI, "w", encoding="utf-8") as fp:
         fp.write(mini)

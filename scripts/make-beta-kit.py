@@ -32,7 +32,7 @@ EXCLUDE_SUFFIX = (".pyc", ".log")
 PKG = {
     "name": "sogon-free-beta",
     "private": True,
-    "version": "0.9.0-beta.1",
+    "version": "0.9.0-beta.2",
     "type": "module",
     "description": "소곤 · Sogon — 무료 베타 (정적 앱 + Vercel 서버리스 함수)",
     "engines": {"node": ">=20"},

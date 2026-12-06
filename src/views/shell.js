@@ -1,13 +1,15 @@
 /** 상단 바 · 좌측 레일 · 토스트 */
-import { t, formatDate } from '../i18n.js';
+import { t, L, formatDate } from '../i18n.js';
 import { icon, mark } from '../lib/icons.js';
 import { SPEAKER } from '../model.js';
+import { modeConfig } from '../lib/modes.js';
 import { esc } from '../lib/html.js';
 import { betaPill, legalFooter } from './beta.js';
 
 export function topbar(state) {
   const lang = state.lang;
-  const live = state.mode === 'live';
+  const m = modeConfig(state.mode);
+  const live = state.link === 'live';
   const freeAi = live && state.settings?.transport === 'puter';
   const chipLabel = freeAi ? t(lang, 'mode.puter') : live ? t(lang, 'mode.live') : t(lang, 'mode.demo');
   const chipTitle = freeAi ? t(lang, 'settings.puterNote') : live ? t(lang, 'mode.live') : t(lang, 'mode.demoHint');
@@ -30,6 +32,9 @@ export function topbar(state) {
       ${betaPill(lang)}
     </div>
     <div class="top-r">
+      <button class="mode-chip" data-action="modal:modes" title="${esc(L(lang, '기록 모드 바꾸기', 'Change record mode'))}">
+        ${icon(m.icon, 'sm')}<span class="mc-t">${esc(m.label[lang])}</span>${icon('chevron', 'xs')}
+      </button>
       <div class="fs" role="group" aria-label="${esc(t(lang, 'fs.label'))}">
         ${sizes.map(([id, px, title], i) => `<button data-action="fs:${id}" class="${fs === id ? 'on' : ''}" aria-pressed="${fs === id}" title="${esc(title)}" style="font-size:${px}">${esc(lang === 'ko' ? '가' : ['M', 'L', 'XL'][i])}</button>`).join('')}
       </div>
@@ -40,6 +45,7 @@ export function topbar(state) {
         <button data-action="lang:ko" class="${lang === 'ko' ? 'on' : ''}" aria-pressed="${lang === 'ko'}">KR</button>
         <button data-action="lang:en" class="${lang === 'en' ? 'on' : ''}" aria-pressed="${lang === 'en'}">EN</button>
       </div>
+      <button class="ibtn" data-action="theme:toggle" title="${esc(state.settings?.theme === 'dark' ? L(lang, '라이트 모드로', 'Light mode') : L(lang, '다크 모드로', 'Dark mode'))}">${icon(state.settings?.theme === 'dark' ? 'sun' : 'moon')}</button>
       <button class="ibtn hide-sm" data-action="modal:settings" title="${esc(t(lang, 'nav.settings'))}">${icon('gear')}</button>
       <button class="ibtn hide-sm" data-action="lock" title="${esc(t(lang, 'nav.lock'))}">${icon('lock')}</button>
       <button class="ibtn only-sm" data-action="modal:menu" title="${esc(t(lang, 'nav.more'))}">${icon('more')}</button>
@@ -61,7 +67,7 @@ export function rail(state) {
           <button class="r-item ${active ? 'on' : ''}" data-action="open:${esc(s.id)}">
             <span class="r-top">
               <b>${esc(s.client?.label || '')}</b>
-              <span class="r-no">${esc(t(lang, 'sess.no'))} ${s.sessionNo}</span>
+              <span class="r-no">${esc(modeConfig(s.mode).unit[lang])} ${s.sessionNo}</span>
             </span>
             <span class="r-meta">${esc(formatDate(s.date, lang))} · ${esc(s.durationLabel || '')}</span>
           </button>
@@ -83,6 +89,7 @@ export function rail(state) {
     <button class="r-link" data-action="modal:settings">${icon('key', 'sm')} ${esc(t(lang, 'nav.settings'))}</button>
     <button class="r-link" data-action="modal:security">${icon('lock', 'sm')} ${esc(t(lang, 'nav.security'))}</button>
     <button class="r-link" data-action="modal:pricing">${icon('doc', 'sm')} ${esc(t(lang, 'nav.pricing'))}</button>
+    <button class="r-link" data-action="modal:contact">${icon('message', 'sm')} ${esc(L(lang, '도입 · 제휴 문의', 'Pilot & partnership'))}</button>
 
     <div class="rail-foot">
       ${icon('shield', 'xs')}

@@ -10,6 +10,9 @@
 
 const OPENAI = 'https://api.openai.com/v1';
 
+import { systemPrompt as modeSystemPrompt, probesPrompt, modeConfig, speakerTag } from './modes.js';
+import { parseJSON } from './safe.js';
+
 import {
   transcribe as puterTranscribe,
   chat as puterChat,
@@ -139,7 +142,7 @@ export async function transcribe({ blob, filename, settings, lang, signal, onSta
     .map((s) => ({
       start: Number(s.start || 0),
       end: Number(s.end || 0),
-      speaker: s.speaker === 'counselor' || s.speaker === 'A' ? 'k' : s.speaker === 'client' || s.speaker === 'B' ? 'c' : s.speaker === 'k' || s.speaker === 'c' ? s.speaker : 'c',
+      speaker: s.speaker === 'counselor' || s.speaker === 'A' ? 'k' : s.speaker === 'client' || s.speaker === 'B' ? 'c' : s.speaker === 'C' || s.speaker === 'D' || s.speaker === 'other' ? 'x' : s.speaker === 'k' || s.speaker === 'c' || s.speaker === 'x' ? s.speaker : 'c',
       text: String(s.text || '').trim(),
     }))
     .filter((s) => s.text);
@@ -151,87 +154,54 @@ export async function transcribe({ blob, filename, settings, lang, signal, onSta
 
 /* ── 분석 ─────────────────────────────────────────────────── */
 
-const SCHEMA = {
-  techniques: [{ i: 'turn index (int)', technique: 'one label from the allowed list' }],
-  note: {
-    headline: 'one-line session title',
-    chief: 'presenting concern, 2-3 sentences',
-    focus: 'session focus, 2-3 sentences',
-    s: ['client-reported content, quote where possible'],
-    o: ['clinician observation, affect, process'],
-    a: ['assessment / hypothesis — never a definitive diagnosis'],
-    p: ['plan'],
-    response: ['how the client responded in session'],
-    emotions: [{ label: 'affect', intensity: '1-10', note: 'evidence' }],
-    interventions: [{ t: 'timestamp', name: 'technique', note: 'intent' }],
-    risk: 'risk screening result',
-    next: ['next session plan'],
-    consentNote: 'consent and use note',
-  },
-  concept: {
-    headline: 'conceptualization title',
-    sections: [{ title: 'section title', items: ['...'], hypothesis: 'boolean (optional)', caution: 'boolean (optional)' }],
-    questions: ['3 supervision questions'],
-  },
-};
-
-function systemPrompt(lang, format) {
-  if (lang === 'ko') {
-    return [
-      '너는 한국 상담 수련·수퍼비전을 돕는 기록 보조자다.',
-      '한국상담심리학회·한국상담학회 수련 형식에 맞추되, 진단을 단정하지 않고 가설로만 쓴다.',
-      `일지 형식은 ${format.toUpperCase()}이며, s/o/a/p 는 형식과 무관하게 사실에 따라 채운다.`,
-      '입력은 이미 비식별화된 축어록이다. 새로운 고유명사를 만들어내지 말 것.',
-      '축어록에 없는 내용을 지어내지 말고, 근거가 약하면 "확인 필요"라고 쓴다.',
-      '아래 JSON 스키마로만 답한다:',
-      JSON.stringify(SCHEMA),
-    ].join('\n');
-  }
-  return [
-    'You are a documentation assistant for clinical trainees and supervisors.',
-    'Write in the register of an English-language clinical progress note. Do not give a definitive diagnosis; use hypothesis language.',
-    `The requested progress-note format is ${format.toUpperCase()}. Fill s/o/a/p with facts regardless of format.`,
-    'The input is already de-identified. Do not invent new proper nouns.',
-    'Do not invent content that is not supported by the transcript; write "needs verification" when evidence is thin.',
-    'Answer only with JSON matching this schema:',
-    JSON.stringify(SCHEMA),
-  ].join('\n');
-}
-
 function parseModelJson(content, lang) {
-  let parsed;
-  try {
-    parsed = JSON.parse(content || '{}');
-  } catch {
+  const parsed = parseJSON(content || '{}', null);
+  if (!parsed || typeof parsed !== 'object') {
     throw new ApiError(lang === 'ko' ? '모델 응답을 JSON으로 읽지 못했습니다.' : 'The model response was not valid JSON.', 'parse');
   }
   return parsed;
 }
 
-export async function analyze({ turns, session, settings, lang, format, signal, onStage, maskText }) {
+export async function analyze({ mode = 'counseling', turns, session, settings, lang, format, signal, onStage, maskText }) {
   const M = maskText || ((x) => x);
-  const lines = turns.map((t, i) => `[${i}] ${t.t} ${t.sp === 'k' ? (lang === 'ko' ? '상담자' : 'Clinician') : lang === 'ko' ? '내담자' : 'Client'}: ${M(t.text)}`);
+  const m = modeConfig(mode);
+  const who = (sp) => speakerTag(mode, lang, sp, session);
+  const lines = turns.map((t, i) => `[${i}] ${t.t} ${who(t.sp)}: ${M(t.text)}`);
 
   const meta = {
+    mode,
+    unit: m.unit[lang],
     sessionNo: session.sessionNo,
     date: session.date,
     duration: session.durationLabel,
     setting: session.setting,
     lang,
   };
+  const hint = mode === 'research'
+    ? (lang === 'ko'
+      ? `참여자 코드는 ${session.client?.code || 'P01'}이다. coding 의 i 와 themes[].quotes[].i 는 0~${turns.length - 1} 범위만 쓴다.`
+      : `The participant code is ${session.client?.code || 'P01'}. Use only indices 0-${turns.length - 1} in coding and quotes.`)
+    : mode === 'counseling'
+      ? (lang === 'ko'
+        ? `발화 수는 ${turns.length}개다. techniques 의 i 는 0~${turns.length - 1} 범위만 쓴다.`
+        : `There are ${turns.length} turns. Use only indices 0-${turns.length - 1} in techniques.`)
+      : (lang === 'ko'
+        ? `발화 수는 ${turns.length}개다. timeline 의 time 은 발화에 나온 시각·날짜만 쓰고, 없으면 "확인 필요"로 둔다.`
+        : `There are ${turns.length} turns. In the timeline, use only times or dates spoken in the transcript; otherwise write "needs verification".`);
+
   const userContent =
-    (lang === 'ko' ? '회기 정보: ' : 'Session: ') +
+    (lang === 'ko' ? `${m.name.ko} 정보: ` : `${m.name.en}: `) +
     JSON.stringify(meta) +
     '\n\n' +
     (lang === 'ko' ? '축어록(비식별화됨):' : 'Transcript (de-identified):') +
     '\n' +
     lines.join('\n') +
     '\n\n' +
-    (lang === 'ko'
-      ? `발화 수는 ${turns.length}개다. techniques 의 i 는 0~${turns.length - 1} 범위만 쓴다.`
-      : `There are ${turns.length} turns. Use only indices 0-${turns.length - 1} in techniques.`);
+    hint;
 
   if (onStage) onStage('analyze');
+
+  const system = modeSystemPrompt(mode, lang, format);
 
   // 1순위 — 무료 AI (Puter). 키도 서버도 없이 바로.
   if (settings.transport === 'puter') {
@@ -239,11 +209,11 @@ export async function analyze({ turns, session, settings, lang, format, signal, 
     try {
       content = await puterChat({
         messages: [
-          { role: 'system', content: systemPrompt(lang, format) },
+          { role: 'system', content: system },
           { role: 'user', content: userContent },
         ],
         model: settings.llmModel || PUTER_MODELS.chat,
-        temperature: 0.3,
+        temperature: mode === 'research' || mode !== 'counseling' ? 0.25 : 0.3,
         json: true,
       });
     } catch (e) {
@@ -261,10 +231,10 @@ export async function analyze({ turns, session, settings, lang, format, signal, 
       headers: { ...headersOf(settings), 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: settings.llmModel || 'gpt-4o-mini',
-        temperature: 0.3,
+        temperature: mode === 'research' ? 0.25 : 0.3,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: systemPrompt(lang, format) },
+          { role: 'system', content: system },
           { role: 'user', content: userContent },
         ],
       }),
@@ -280,6 +250,59 @@ export async function analyze({ turns, session, settings, lang, format, signal, 
   const parsed = parseModelJson(content, lang);
   if (onStage) onStage('analyzed');
   return parsed;
+}
+
+/* ── 연구 모드: 탐침 질문 다시 만들기 ─────────────────────── */
+
+export async function probeSuggest({ turns, session, settings, lang, focus, themes, signal, maskText }) {
+  const M = maskText || ((x) => x);
+  const lines = turns.map((t, i) => `[${i}] ${t.t} ${speakerTag('research', lang, t.sp, session)}: ${M(t.text)}`);
+  const themeLines = (themes || []).map((th, i) => `${i + 1}. ${th.title} — ${th.definition || ''} (${(th.codes || []).join(', ')})`);
+  const userContent = [
+    (lang === 'ko' ? '이미 뽑은 테마:' : 'Themes already drawn:'),
+    themeLines.join('\n') || (lang === 'ko' ? '없음' : 'none'),
+    '',
+    (lang === 'ko' ? '축어록(비식별화됨):' : 'Transcript (de-identified):'),
+    lines.join('\n'),
+  ].join('\n');
+  const system = probesPrompt(lang, focus);
+
+  if (settings.transport === 'puter') {
+    let content;
+    try {
+      content = await puterChat({
+        messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
+        model: settings.llmModel || PUTER_MODELS.chat,
+        temperature: 0.4,
+        json: true,
+      });
+    } catch (e) {
+      throw e instanceof PuterError ? new ApiError(e.message, e.code) : e;
+    }
+    return parseModelJson(content, lang);
+  }
+
+  let res;
+  try {
+    res = await fetch(`${baseOf(settings)}/chat/completions`, {
+      method: 'POST',
+      headers: { ...headersOf(settings), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: settings.llmModel || 'gpt-4o-mini',
+        temperature: 0.4,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
+      }),
+      signal,
+    });
+  } catch (e) {
+    if (e.name === 'AbortError') throw new ApiError('aborted', 'abort');
+    throw networkError(e);
+  }
+  if (!res.ok) throw await readError(res);
+  const data = await res.json();
+  const content = data?.choices?.[0]?.message?.content || '{}';
+  return parseModelJson(content, lang);
 }
 
 /* ── 상담 기법 코치 ─────────────────────────────────────────── */

@@ -50,7 +50,30 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "gpt-4o-mini")
 PORT = int(os.environ.get("PORT", "8765"))
 
 app = Flask(__name__, static_folder=None)
-app.config["MAX_CONTENT_LENGTH"] = 500 * 1024 * 1024  # 500MB
+MAX_API_BYTES = 5 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 500 * 1024 * 1024  # 정적 앱 업로드용 상한(로컬 개발)
+STT_MODELS = {
+    m.strip()
+    for m in os.environ.get(
+        "ALLOWED_STT_MODELS",
+        "gpt-4o-transcribe-diarize,gpt-4o-transcribe,gpt-4o-mini-transcribe,whisper-1",
+    ).split(",")
+    if m.strip()
+}
+LLM_MODELS = {
+    m.strip()
+    for m in os.environ.get("ALLOWED_MODELS", "gpt-4o-mini,gpt-4.1-mini,gpt-4o").split(",")
+    if m.strip()
+}
+AUDIO_EXTS = {"mp3", "m4a", "wav", "webm", "ogg", "oga", "mp4", "mpeg", "mpga", "flac"}
+
+
+@app.after_request
+def _security_headers(res):
+    res.headers.setdefault("X-Content-Type-Options", "nosniff")
+    res.headers.setdefault("Referrer-Policy", "no-referrer")
+    res.headers.setdefault("Cache-Control", "no-store")
+    return res
 
 
 # ── 정적 파일 ────────────────────────────────────────────────────────────
@@ -78,11 +101,8 @@ def health():
 
 
 def _openai_error(res):
-    try:
-        err = res.json().get("error", {})
-        return err.get("message") or f"OpenAI 오류 ({res.status_code})"
-    except Exception:
-        return f"OpenAI 오류 ({res.status_code})"
+    """업스트림 원문은 로그로만 남기고 화면에는 상태 코드만 돌려줍니다."""
+    return f"AI 서비스 오류 ({res.status_code})"
 
 
 # ── 1) 음성 → 화자분리 전사 ──────────────────────────────────────────────
@@ -91,12 +111,22 @@ def transcriptions():
     if not API_KEY:
         return jsonify(error="서버에 OPENAI_API_KEY가 없습니다. .env를 확인하세요.", code="no_key"), 503
 
+    if request.content_length and request.content_length > MAX_API_BYTES:
+        return jsonify(error="파일이 너무 큽니다. 나누거나 내 키(BYOK)로 실행하세요.", code="too_large"), 413
+
     audio = request.files.get("file")
     if not audio:
         return jsonify(error="음성 파일이 없습니다."), 400
+    suffix_chk = os.path.splitext(audio.filename or "")[1].lstrip(".").lower()
+    if suffix_chk and suffix_chk not in AUDIO_EXTS:
+        return jsonify(error="지원하지 않는 파일 형식입니다.", code="bad_type"), 415
 
     model = request.form.get("model", STT_MODEL)
+    if model not in STT_MODELS:
+        return jsonify(error="허용되지 않은 전사 모델입니다.", code="model_not_allowed"), 400
     language = request.form.get("language", "ko")
+    if language not in ("ko", "en"):
+        return jsonify(error="허용되지 않은 언어입니다.", code="bad_language"), 400
     diarize = "diarize" in model
 
     suffix = os.path.splitext(audio.filename or "audio.m4a")[1] or ".m4a"

@@ -128,7 +128,7 @@ function toSegments(payload) {
       .map((s) => ({
         start: Number(s.start || s.start_time || 0),
         end: Number(s.end || s.end_time || 0),
-        speaker: s.speaker === 'k' || s.speaker === 'c' ? s.speaker : s.speaker === 'A' || s.speaker === 'counselor' ? 'k' : 'c',
+        speaker: s.speaker === 'k' || s.speaker === 'c' || s.speaker === 'x' ? s.speaker : s.speaker === 'A' || s.speaker === 'counselor' ? 'k' : s.speaker === 'C' || s.speaker === 'D' || s.speaker === 'other' ? 'x' : 'c',
         text: String(s.text || s.content || '').trim(),
       }))
       .filter((s) => s.text);

@@ -1,3 +1,5 @@
+import { MODE_SAMPLES_KO } from './samples-modes-ko.js';
+
 /**
  * 샘플 회기 — 한국어
  * 실제 상담이 아닌 시연용 가상 시나리오입니다. 구조는 STT(화자분리) 결과가 그대로 채웁니다.
@@ -376,3 +378,6 @@ export const SAMPLES_KO = [
     },
   },
 ];
+
+/* 모드별 샘플을 뒤에 붙입니다 — 파일을 나눠 두어 본문이 길어지지 않게. */
+MODE_SAMPLES_KO.forEach((x) => SAMPLES_KO.push(x));

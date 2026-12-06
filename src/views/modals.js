@@ -4,6 +4,10 @@ import { icon, mark } from '../lib/icons.js';
 import { esc } from './shell.js';
 import { BUILTIN, labelOf } from '../lib/masking.js';
 import { documentView } from './work.js';
+import { MODES, MODE_IDS, modeConfig } from '../lib/modes.js';
+import { availableFormats } from '../model.js';
+import { sogon, CHARACTERS } from '../lib/sogon.js';
+import { CONTACT_TYPES, SCALES, typeLabel, buildInquiry, issueUrl, mailtoUrl } from '../lib/contact.js';
 import { betaModal, installModal, legalModal, legalFooter } from './beta.js';
 
 const backdrop = (inner, cls = '') => `<div class="overlay ${cls}" data-action="modal:close">${inner}</div>`;
@@ -21,6 +25,8 @@ export function modal(state) {
   const lang = state.lang;
   switch (state.modal) {
     case 'settings': return settingsModal(state, lang);
+    case 'modes': return modesModal(state, lang);
+    case 'contact': return contactModal(state, lang);
     case 'pii': return piiModal(state, lang);
     case 'audit': return auditModal(state, lang);
     case 'security': return securityModal(state, lang);
@@ -38,16 +44,106 @@ export function modal(state) {
   }
 }
 
+/* ── 모드 선택 ─────────────────────────────────────────── */
+
+function modesModal(state, lang) {
+  const rows = MODE_IDS.map((id) => {
+    const m = MODES[id];
+    const on = state.mode === id;
+    const roles = m.roleOrder.map((sp) => m.roles[sp].label[lang]).join(' · ');
+    return `
+    <button class="mode-row ${on ? 'on' : ''}" data-action="mode:${id}" role="radio" aria-checked="${on}">
+      <span class="mr-ic">${icon(m.icon, 'sm')}</span>
+      <span class="mr-t">
+        <b>${esc(m.name[lang])}</b>
+        <i>${esc(m.tagline[lang])}</i>
+        <em>${esc(roles)}</em>
+      </span>
+      <span class="mr-go">${on ? icon('check', 'sm') : icon('chevronRight', 'xs')}</span>
+    </button>`;
+  }).join('');
+
+  const body = `
+    ${head(lang, L(lang, '기록 모드', 'Record mode'), L(lang, '하는 일에 맞는 모드로 바꾸면, 첫 화면·샘플·결과 탭·AI 프롬프트가 함께 바뀝니다.', 'Switch to the mode that fits the work: the start screen, samples, result tabs and AI prompt all change with it.'))}
+    <div class="m-body">
+      <div class="mode-list" role="radiogroup" aria-label="${esc(L(lang, '기록 모드', 'Record mode'))}">${rows}</div>
+      <p class="fhint">${esc(L(lang, '진행 중인 기록도 선택한 모드의 결과 구조로 바뀝니다. 상담 모드의 일지 데이터는 지워지지 않고 그대로 보관됩니다.', 'An open record switches to the chosen structure. Data from other modes is kept, not deleted.'))}</p>
+    </div>`;
+  return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);
+}
+
 /* ── 설정 ───────────────────────────────────────────────── */
 
 function settingsModal(state, lang) {
   const s = state.settings;
   const hint = s.transport === 'puter' ? t(lang, 'settings.puterNote') : s.transport === 'byok' ? t(lang, 'settings.keyHint2') : t(lang, 'settings.proxyHint');
+  const fmts = availableFormats(lang);
+  const themeDark = s.theme === 'dark';
+  const charCard = (id) => {
+    const c = CHARACTERS[id];
+    return `<button class="char-card ${s.character === id || (!s.character && id === 'sparrow') ? 'on' : ''}" data-action="char:${id}" role="radio" aria-checked="${s.character === id}">
+      ${sogon(54, 'blue', '', id)}
+      <span class="cc-name">${esc(c.name[lang])}</span>
+      <span class="cc-desc">${esc(c.desc[lang])}</span>
+    </button>`;
+  };
+
   const body = `
     ${head(lang, t(lang, 'settings.title'), t(lang, 'settings.sub'))}
     <div class="m-body">
+      <div class="sub"><span>${esc(L(lang, '캐릭터', 'Character'))}</span></div>
+      <div class="char-grid">${['sparrow', 'mole', 'trex'].map(charCard).join('')}</div>
+      <p class="fhint">${esc(L(lang, '기록 화면·말풍선·아바타가 함께 바뀝니다. 캐릭터를 누르면 반응합니다.', 'The record screen, speech bubble and avatars all change. Tap the character for a reaction.'))}</p>
+
+      <div class="sub"><span>${esc(L(lang, '화면', 'Appearance'))}</span></div>
+      <div class="two">
+        <div class="field">
+          <label>${esc(L(lang, '테마', 'Theme'))}</label>
+          <div class="seg wide">
+            <button class="${themeDark ? '' : 'on'}" data-action="theme:light">${icon('sun', 'xs')} ${esc(L(lang, '라이트', 'Light'))}</button>
+            <button class="${themeDark ? 'on' : ''}" data-action="theme:dark">${icon('moon', 'xs')} ${esc(L(lang, '다크', 'Dark'))}</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>${esc(t(lang, 'fs.label'))}</label>
+          <div class="seg wide three">
+            ${['n', 'l', 'xl'].map((v) => `<button class="${(state.fontScale || 'n') === v ? 'on' : ''}" data-action="fs:${v}">${esc({ n: L(lang, '보통', 'M'), l: L(lang, '크게', 'L'), xl: L(lang, '아주 크게', 'XL') }[v])}</button>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="sub"><span>${esc(L(lang, '기록 기본값', 'Record defaults'))}</span></div>
       <div class="field">
-        <label>${esc(t(lang, 'settings.transport'))}</label>
+        <label for="set-mode">${esc(L(lang, '기본 모드', 'Default mode'))}</label>
+        <select id="set-mode" data-action="set:defaultMode">
+          ${MODE_IDS.map((id) => `<option value="${id}" ${(s.mode || 'counseling') === id ? 'selected' : ''}>${esc(MODES[id].name[lang])}</option>`).join('')}
+        </select>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label>${esc(L(lang, '비식별화 기본값', 'Redaction on start'))}</label>
+          <div class="seg wide">
+            <button class="${s.maskedDefault !== false ? 'on' : ''}" data-action="set:maskedDefault:on">${esc(L(lang, '켜짐', 'On'))}</button>
+            <button class="${s.maskedDefault === false ? 'on' : ''}" data-action="set:maskedDefault:off">${esc(L(lang, '꺼짐', 'Off'))}</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>${esc(L(lang, '수련용 순번', 'Turn numbering'))}</label>
+          <div class="seg wide">
+            <button class="${s.numberingDefault !== false ? 'on' : ''}" data-action="set:numberingDefault:on">${esc(L(lang, '켜짐', 'On'))}</button>
+            <button class="${s.numberingDefault === false ? 'on' : ''}" data-action="set:numberingDefault:off">${esc(L(lang, '꺼짐', 'Off'))}</button>
+          </div>
+        </div>
+      </div>
+      ${fmts.length > 1 ? `<div class="field">
+        <label>${esc(t(lang, 'fmt.label'))}</label>
+        <div class="seg wide three">
+          ${fmts.map((f) => `<button class="${(state.noteFormat || 'soap') === f ? 'on' : ''}" data-action="set:noteFormat:${f}" title="${esc(t(lang, 'fmt.' + f + 'Full'))}">${esc(t(lang, 'fmt.' + f))}</button>`).join('')}
+        </div>
+      </div>` : `<p class="fhint">${esc(L(lang, '한국어 임상 모드는 SOAP 형식을 씁니다.', 'The Korean clinical mode uses SOAP.'))}</p>`}
+
+      <div class="sub"><span>${esc(t(lang, 'settings.transport'))}</span></div>
+      <div class="field">
         <div class="seg wide three">
           <button class="${s.transport === 'puter' ? 'on' : ''}" data-action="set:transport:puter">${esc(t(lang, 'settings.puter'))}</button>
           <button class="${s.transport === 'byok' ? 'on' : ''}" data-action="set:transport:byok">${esc(t(lang, 'settings.byok'))}</button>
@@ -93,6 +189,26 @@ function settingsModal(state, lang) {
         <p class="fhint">${esc(t(lang, 'settings.scopeHint'))}</p>
       </div>` : ''}
 
+      <div class="sub"><span>${esc(L(lang, '보안', 'Security'))}</span></div>
+      <div class="field row">
+        <label for="set-autolock">${esc(t(lang, 'sec.autoLock'))}</label>
+        <select id="set-autolock" data-action="set:autolock">
+          ${[0, 1, 3, 5, 10].map((m) => `<option value="${m}" ${Number(s.autoLockMin) === m ? 'selected' : ''}>${m ? m + ' ' + t(lang, 'common.minutes') : t(lang, 'sec.idleOff')}</option>`).join('')}
+        </select>
+      </div>
+      <button class="mini" data-action="modal:security">${icon('lock', 'xs')} ${esc(L(lang, 'PIN · 자동 잠금 · 전체 삭제', 'PIN, auto-lock, erase all'))}</button>
+
+      <div class="sub"><span>${esc(L(lang, '문의 수신', 'Inquiry delivery'))}</span></div>
+      <div class="field">
+        <label for="set-contact-form">${esc(L(lang, '폼 주소 (선택)', 'Form endpoint (optional)'))}</label>
+        <input id="set-contact-form" type="url" value="${esc(s.contactFormUrl || '')}" placeholder="https://formspree.io/f/..." spellcheck="false" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="set-operator-email">${esc(L(lang, '운영자 이메일 (선택)', 'Operator email (optional)'))}</label>
+        <input id="set-operator-email" type="email" value="${esc(s.operatorEmail || '')}" placeholder="you@example.com" spellcheck="false" autocomplete="off">
+      </div>
+      <p class="fhint">${esc(L(lang, '비워 두면 앱은 GitHub 이슈와 복사만 제공합니다. 이 값은 이 브라우저에만 저장되고 소스 코드에는 들어가지 않습니다.', 'Left empty, the app offers only a GitHub issue and copy. These values stay in this browser and never enter the source code.'))}</p>
+
       <div class="note-box">
         <b>${icon('shield', 'xs')} ${esc(t(lang, 'mode.local'))}</b>
         <p>${esc(t(lang, 'settings.dataNote'))}</p>
@@ -107,6 +223,7 @@ function settingsModal(state, lang) {
       <div class="beta-docs">
         <button class="beta-doc" data-action="modal:beta"><span>${esc(L(lang, '무료 베타 안내 · 버전', 'Free beta and version'))}</span>${icon('chevronRight', 'xs')}</button>
         <button class="beta-doc" data-action="modal:install"><span>${esc(L(lang, '앱으로 설치', 'Install as an app'))}</span>${icon('chevronRight', 'xs')}</button>
+        <button class="beta-doc" data-action="modal:contact"><span>${esc(L(lang, '기관 도입 · 제휴 · Pro 문의', 'Pilot, partnership, Pro inquiry'))}</span>${icon('chevronRight', 'xs')}</button>
       </div>
       ${legalFooter(state)}
     </div>
@@ -119,9 +236,74 @@ function settingsModal(state, lang) {
   return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);
 }
 
+/* ── 도입 · 제휴 · Pro 문의 ───────────────────────────── */
+
+function contactModal(state, lang) {
+  const c = state.contact || {};
+  const type = c.type || 'pilot';
+  const formUrl = state.settings.contactFormUrl || '';
+  const mail = state.settings.operatorEmail || '';
+  const row = CONTACT_TYPES.map((x) => `<button class="chip-btn ${type === x.id ? 'on' : ''}" data-action="contact:type:${x.id}">${esc(x[lang] || x.ko)}</button>`).join('');
+
+  const body = `
+    ${head(lang, L(lang, '기관 도입 · 사업 제휴 · Pro 문의', 'Pilot, partnership and Pro'), L(lang, '필요한 것만 적어 주세요. 연락처는 문의 응답에만 씁니다.', 'Fill in only what you need. Contact details are used only to reply.'))}
+    <div class="m-body">
+      <div class="sub"><span>${esc(L(lang, '문의 유형', 'Type of inquiry'))}</span></div>
+      <div class="chips">${row}</div>
+
+      <div class="grid-form contact-grid">
+        <div class="field">
+          <label for="inq-org">${esc(L(lang, '소속 · 기관명', 'Organization'))}</label>
+          <input id="inq-org" type="text" value="${esc(c.org || '')}" placeholder="${esc(L(lang, '예: ○○상담센터, ○○고등학교', 'e.g. a counseling center or school'))}" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="inq-scale">${esc(L(lang, '월 회기 규모', 'Sessions per month'))}</label>
+          <select id="inq-scale">
+            ${SCALES.map((x) => `<option value="${x}" ${c.scale === x ? 'selected' : ''}>${x}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="inq-contact">${esc(L(lang, '회신 연락처', 'Contact for reply'))}</label>
+          <input id="inq-contact" type="text" value="${esc(c.contact || '')}" placeholder="${esc(L(lang, '이메일 또는 메신저 ID', 'Email or messenger ID'))}" spellcheck="false" autocomplete="off">
+        </div>
+      </div>
+      <div class="field">
+        <label for="inq-body">${esc(L(lang, '내용', 'Message'))}</label>
+        <textarea id="inq-body" rows="5" placeholder="${esc(L(lang, '도입 규모, 필요한 기능, 일정 등을 적어 주세요.', 'Scale, features you need, timeline.'))}">${esc(c.body || '')}</textarea>
+      </div>
+
+      <div class="note-box soft">
+        <b>${icon('shield', 'xs')} ${esc(L(lang, '보내는 곳', 'Where it goes'))}</b>
+        <p>${esc(L(lang, '설정에 폼 주소가 등록되어 있으면 바로 전송됩니다. 등록이 없으면 내용을 복사해 이메일이나 GitHub 이슈로 보낼 수 있습니다. GitHub 이슈는 공개되므로 연락처는 복사한 내용으로 따로 보내 주세요.', 'If a form endpoint is set, it is sent immediately. Otherwise copy the text and send it by email or a GitHub issue. GitHub issues are public, so send contact details separately with the copied text.'))}</p>
+      </div>
+      ${c.status ? `<p class="test ${c.statusKind === 'bad' ? 'bad' : 'ok'}">${esc(c.status)}</p>` : ''}
+    </div>
+    <div class="m-foot">
+      <span class="grow"></span>
+      <button class="btn" data-action="contact:copy">${icon('copy', 'sm')} ${esc(L(lang, '복사', 'Copy'))}</button>
+      ${mail ? `<button class="btn" data-action="contact:mail">${icon('mail', 'sm')} ${esc(L(lang, '이메일로', 'Email'))}</button>` : ''}
+      <button class="btn" data-action="contact:github">${icon('github', 'sm')} ${esc(L(lang, 'GitHub 이슈로', 'GitHub issue'))}</button>
+      <button class="btn ink" data-action="contact:send">${icon('arrowRight', 'sm')} ${esc(formUrl ? L(lang, '문의 보내기', 'Send') : L(lang, '보내기', 'Send'))}</button>
+    </div>`;
+  return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);
+}
+
 /* ── 비식별화 사전 ──────────────────────────────────────── */
 
 function piiModal(state, lang) {
+  const mode = state.session?.mode || state.mode;
+  const labelPh = {
+    research: L(lang, '[참여자]', '[PARTICIPANT]'),
+    legal: L(lang, '[의뢰인]', '[CLIENT]'),
+    hr: L(lang, '[대상자]', '[EMPLOYEE]'),
+    edu: L(lang, '[학생]', '[STUDENT]'),
+  }[mode] || L(lang, '[가림]', '[REDACTED]');
+  const irbNote = {
+    research: L(lang, 'IRB 기준: 소속기관·지역·직책을 먼저 가립니다. 이름은 [참여자], 소속은 [소속기관], 지역은 [지역], 직책은 [직책]으로 적으세요.', 'IRB: hide institution, location and job title first. Use [PARTICIPANT], [INSTITUTION], [LOCATION] and [ROLE].'),
+    legal: L(lang, '이름·연락처·회사명·상대방 정보를 가립니다. 의뢰인은 [의뢰인], 상대방은 [상대방]으로 적으세요.', 'Hide names, contacts, employers and details of the other party: [CLIENT], [OPPOSING PARTY].'),
+    hr: L(lang, '이름·부서·직책을 가립니다. 대상자는 [대상자]로 적으세요.', 'Hide names, teams and titles. Use [EMPLOYEE].'),
+    edu: L(lang, '학생·학부모 이름, 학교·학원·지역을 가립니다. 학생은 [학생], 학부모는 [학부모]로 적으세요.', 'Hide student and parent names, schools, academies and districts: [STUDENT], [PARENT].'),
+  }[mode];
   const custom = state.settings.customPii?.[lang] || [];
   const sessionPii = state.session?.pii || [];
   const off = state.settings.disabledRules || [];
@@ -163,6 +345,7 @@ function piiModal(state, lang) {
   const body = `
     ${head(lang, t(lang, 'pii.title'), t(lang, 'pii.sub'))}
     <div class="m-body">
+      ${irbNote ? `<div class="note-box"><b>${icon('shield', 'xs')} ${esc(L(lang, '이 모드의 가림 기준', 'Redaction for this mode'))}</b><p>${esc(irbNote)}</p></div>` : ''}
       <div class="grid-form">
         <div class="field">
           <label for="pii-term">${esc(t(lang, 'pii.term'))}</label>
@@ -170,7 +353,7 @@ function piiModal(state, lang) {
         </div>
         <div class="field">
           <label for="pii-label">${esc(t(lang, 'pii.label'))}</label>
-          <input id="pii-label" type="text" placeholder="${esc(t(lang, 'pii.labelPh'))}" spellcheck="false">
+          <input id="pii-label" type="text" placeholder="${esc(labelPh)}" spellcheck="false">
         </div>
         <div class="field">
           <label for="pii-kind">${esc(t(lang, 'pii.kind'))}</label>
@@ -178,8 +361,7 @@ function piiModal(state, lang) {
             ${['name', 'family', 'person', 'work', 'place', 'other'].map((k) => `<option value="${k}">${esc(L(lang, { name: '이름', family: '가족', person: '인물', work: '직장', place: '지역·기관', other: '기타' }[k], { name: 'Name', family: 'Family', person: 'Person', work: 'Employer', place: 'Place', other: 'Other' }[k]))}</option>`).join('')}
           </select>
         </div>
-        <div class="field">
-          <label>&nbsp;</label>
+        <div class="field pii-add">
           <button class="btn ink" data-action="pii:add">${icon('plus', 'sm')} ${esc(t(lang, 'pii.addBtn'))}</button>
         </div>
       </div>
@@ -347,6 +529,7 @@ function pricingModal(state, lang) {
     <div class="m-body">
       <div class="plans">${cards}</div>
       <p class="fhint">${esc(t(lang, 'plan.note'))}</p>
+      <button class="btn ink block" data-action="modal:contact">${icon('message', 'sm')} ${esc(L(lang, '기관 도입 · 제휴 · Pro 사전신청', 'Pilot, partnership, Pro early access'))}</button>
     </div>`;
   return backdrop(`<div class="modal wide" role="dialog" aria-modal="true">${body}</div>`);
 }
@@ -354,6 +537,7 @@ function pricingModal(state, lang) {
 /* ── 내보내기 ───────────────────────────────────────────── */
 
 function exportModal(state, lang) {
+  const mode = state.session?.mode || state.mode;
   const body = `
     ${head(lang, t(lang, 'exp.title'), '')}
     <div class="m-body">
@@ -363,6 +547,8 @@ function exportModal(state, lang) {
         <button class="exp-item" data-action="export:doc">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.word'))}</span></button>
         <button class="exp-item" data-action="export:md">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.md'))}</span></button>
         <button class="exp-item" data-action="export:txt">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.txt'))}</span></button>
+        ${mode !== 'counseling' ? `<button class="exp-item" data-action="export:csv">${icon('table', 'sm')}<span>${esc(mode === 'research' ? L(lang, 'CSV 코딩표', 'CSV codebook') : L(lang, 'CSV 표', 'CSV table'))}</span></button>` : ''}
+        <button class="exp-item" data-action="export:json">${icon('doc', 'sm')}<span>${esc(L(lang, 'JSON (.json)', 'JSON (.json)'))}</span></button>
         <button class="exp-item" data-action="export:copy">${icon('copy', 'sm')}<span>${esc(t(lang, 'exp.copy'))}</span></button>
       </div>
       <p class="fhint">${esc(t(lang, 'exp.printHint'))}</p>
@@ -384,10 +570,17 @@ function docModal(state, lang) {
 }
 
 function consentModal(state, lang) {
+  const mode = state.session?.mode || state.mode;
+  const m = modeConfig(mode);
+  const who = mode === 'research' ? L(lang, '연구 참여 동의 안내문', 'Research consent script')
+    : mode === 'legal' ? L(lang, '의뢰인 동의 안내문', 'Client consent script')
+      : mode === 'hr' ? L(lang, '면담 기록 동의 안내문', 'Meeting consent script')
+        : mode === 'edu' ? L(lang, '학생·학부모 동의 안내문', 'Student and parent consent script')
+          : L(lang, '내담자 동의 안내문', 'Client consent script');
   const body = `
-    ${head(lang, L(lang, '내담자 동의 안내문', 'Client consent script'), L(lang, '그대로 읽거나 복사해 사용하세요.', 'Read it as written, or copy it.'))}
+    ${head(lang, who, L(lang, '그대로 읽거나 복사해 사용하세요.', 'Read it as written, or copy it.'))}
     <div class="m-body">
-      <pre class="consent-text" id="consent-text">${esc(t(lang, 'consent.text'))}</pre>
+      <pre class="consent-text" id="consent-text">${esc(m.consent[lang])}</pre>
     </div>
     <div class="m-foot">
       <span class="grow"></span>

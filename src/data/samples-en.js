@@ -1,3 +1,5 @@
+import { MODE_SAMPLES_EN } from './samples-modes-en.js';
+
 /**
  * Sample sessions — English
  * Fictional demo scenarios written for the app. The structure is what a diarized
@@ -385,3 +387,6 @@ export const SAMPLES_EN = [
     },
   },
 ];
+
+/* 모드별 샘플을 뒤에 붙입니다 — 파일을 나눠 두어 본문이 길어지지 않게. */
+MODE_SAMPLES_EN.forEach((x) => SAMPLES_EN.push(x));
