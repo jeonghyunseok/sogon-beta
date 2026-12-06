@@ -9,7 +9,7 @@ import { loadSettings, saveSettings, wipeAll, uid, clone, todayISO, nowHM } from
 import { maskerFor, auditTexts, renderMaskedHTML } from './lib/masking.js';
 import { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER, normalizeResearch, emptyStructured } from './model.js';
 import { toMarkdown, toText, toWordHTML, toResearchMarkdown, toStructuredMarkdown, toCodingCSV, toStructuredCSV, toJSON, downloadFile, copyText, fileName } from './lib/export.js';
-import { transcribe, analyze, coach as coachApi, probeSuggest, testConnection, hasCredentials, ApiError } from './lib/pipeline.js';
+import { transcribe, analyze, coach as coachApi, probeSuggest, testConnection, hasCredentials, ApiError, proxyBlocked, isStaticHostname } from './lib/pipeline.js';
 import { MODE_IDS, modeConfig, isMode } from './lib/modes.js';
 import { buildInquiry, issueUrl, mailtoUrl, sendToForm } from './lib/contact.js';
 import { secureInit, info as cryptoInfo, hasPin, setPin as cryptoSetPin, unlock as cryptoUnlock, lockNow as cryptoLock, put, putJSON, get, getJSON, drop, purge, isUnlocked } from './lib/crypto.js';
@@ -89,12 +89,20 @@ function modeFor(settings) {
   if (!settings) return 'demo';
   if (settings.transport === 'puter') return 'live';
   if (settings.transport === 'proxy') return 'live';
-  return settings.apiKey && settings.apiKey.trim() ? 'live' : 'demo';
+  return hasCredentials(settings) ? 'live' : 'demo';
 }
 
 async function boot() {
   state.crypto = await secureInit();
   state.settings = loadSettings();
+  state.staticHost = (globalThis.__SG_STATIC_HOST__ === true) || isStaticHostname(globalThis.location && globalThis.location.hostname);
+  // 정적 호스팅(GitHub Pages)에 남아 있던 '서버 프록시' 설정은 절대 /api 로 나가 405가 됩니다.
+  // 그런 설정을 만나면 무료 AI로 자동 복구합니다(사용자 데이터·다른 설정은 그대로).
+  if (proxyBlocked(state.settings)) {
+    state.settings.transport = 'puter';
+    state.proxyAutoFallback = true;
+    saveSettings(state.settings);
+  }
   state.lang = state.settings.lang || 'ko';
   state.mode = isMode(state.settings.mode) ? state.settings.mode : 'counseling';
   state.fontScale = state.settings.fontScale || 'n';
@@ -116,6 +124,12 @@ async function boot() {
   await loadVault();
   preloadFreeAi();
   render({ scroll: 'top' });
+  if (state.proxyAutoFallback) {
+    state.proxyAutoFallback = false;
+    toast(L(state.lang,
+      '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없어 무료 AI로 바꿨습니다.',
+      'This is a static host, so server proxy is unavailable. Switched to the free AI.'), 'warn');
+  }
 }
 
 /** 무료 AI(Puter) 스크립트를 미리 받아 둡니다 — 첫 처리 때 로그인 창이 바로 뜨도록. */
@@ -129,6 +143,9 @@ function preloadFreeAi() {
 async function loadVault() {
   const scope = state.settings.keyInMemory ? 'session' : 'local';
   state.settings.apiKey = (await get('apikey', '', scope)) || '';
+  state.settings.deepgramKey = (await get('deepgram', '', scope)) || '';
+  state.settings.cfAccountId = (await get('cfaccount', '', scope)) || '';
+  state.settings.cfToken = (await get('cftoken', '', scope)) || '';
   const custom = await getJSON('pii', null);
   state.settings.customPii = custom || { ko: [], en: [] };
   state.hasKey = hasCredentials(state.settings);
@@ -191,6 +208,12 @@ function persist() {
   const scope = state.settings.keyInMemory ? 'session' : 'local';
   if (state.settings.apiKey) put('apikey', state.settings.apiKey, scope);
   else drop('apikey');
+  if (state.settings.deepgramKey) put('deepgram', state.settings.deepgramKey, scope);
+  else drop('deepgram');
+  if (state.settings.cfAccountId) put('cfaccount', state.settings.cfAccountId, scope);
+  else drop('cfaccount');
+  if (state.settings.cfToken) put('cftoken', state.settings.cfToken, scope);
+  else drop('cftoken');
   putJSON('pii', state.settings.customPii || { ko: [], en: [] });
   putJSON('draft', { session: state.session, sessions: state.sessions, savedAt: new Date().toISOString() });
 }
@@ -541,6 +564,28 @@ async function handleAudio(blob, filename) {
     return;
   }
 
+  // 정적 호스팅에서 프록시가 남아 있으면 POST 대신 무료 AI로 안내합니다(405 방지).
+  if (proxyBlocked(state.settings)) {
+    state.dialog = {
+      title: L(state.lang, '이 주소에서는 서버 프록시를 쓸 수 없습니다', 'Server proxy is unavailable on this host'),
+      body: L(state.lang,
+        'GitHub Pages 같은 정적 호스팅에는 /api 서버가 없습니다. 무료 AI로 이 녹음을 전사할까요?',
+        'Static hosting such as GitHub Pages has no /api server. Transcribe this recording with the free AI?'),
+      confirm: L(state.lang, '무료 AI로 실행', 'Use the free AI'),
+      cancel: t(state.lang, 'common.cancel'),
+      onOk: () => {
+        state.settings.transport = 'puter';
+        state.dialog = null;
+        persist();
+        state.link = modeFor(state.settings);
+        render();
+        processAudio(blob, safeName, risky);
+      },
+    };
+    render();
+    return;
+  }
+
   // 무료 AI: 처음 한 번은 사용자 클릭에서 이어져야 로그인 창이 뜽니다(팝업 차단 방지).
   if (state.settings.transport === 'puter') {
     let signed = false;
@@ -574,7 +619,7 @@ async function handleAudio(blob, filename) {
   processAudio(blob, safeName, risky);
 }
 
-async function processAudio(blob, safeName, risky) {
+async function processAudio(blob, safeName, risky, resumeState) {
   state.busy = true;
   state.busyLabel = L(state.lang, '음성을 전사하는 중…', 'Transcribing the audio…');
   render({ scroll: 'keep' });
@@ -585,8 +630,17 @@ async function processAudio(blob, safeName, risky) {
       filename: safeName,
       settings: state.settings,
       lang: state.lang,
-      onStage: (stage, n) => {
-        if (stage === 'transcribed') state.busyLabel = L(state.lang, `${n}개 발화 · 개인정보를 확인하세요`, `${n} turns · check for identifiers`);
+      resumeState,
+      onStage: (stage, info) => {
+        if (stage === 'chunk' && info) {
+          state.busyLabel = L(state.lang, `${info.index + 1}/${info.total} 구간 전사 중…`, `Transcribing part ${info.index + 1}/${info.total}…`);
+          render({ scroll: 'keep' });
+        }
+        if (stage === 'chunk_plan' && info && info.total > 1) {
+          state.busyLabel = L(state.lang, `${info.total}개 구간으로 나눠 전사합니다…`, `Splitting into ${info.total} parts…`);
+          render({ scroll: 'keep' });
+        }
+        if (stage === 'transcribed') state.busyLabel = L(state.lang, `${info}개 발화 · 개인정보를 확인하세요`, `${info} turns · check for identifiers`);
       },
     });
     const s = blankSession(state.lang, state.mode);
@@ -594,6 +648,9 @@ async function processAudio(blob, safeName, risky) {
     s.title = safeName;
     s.fileLabel = safeName;
     s.filenameRedacted = risky;
+    s.engine = res.engine;
+    s.chunkCount = res.chunkCount;
+    s.unlabeled = !!res.unlabeled;
     s.durationMin = Math.round((res.durationSec || 0) / 60);
     s.durationLabel = s.durationMin ? `${s.durationMin}${L(state.lang, '분', ' min')}` : '—';
     s.turns = res.segments.map((seg) => ({
@@ -614,17 +671,41 @@ async function processAudio(blob, safeName, risky) {
     state.pendingAnalysis = true;
     persist();
     render({ scroll: 'top' });
+    if (s.unlabeled) {
+      toast(L(state.lang,
+        '빠른정리 엔진은 화자를 나누지 않습니다. 축어록에는 화자 라벨이 없습니다.',
+        'The fast engine does not separate speakers; the verbatim has no speaker labels.'), 'warn');
+    }
     openAudit();
   } catch (e) {
     state.busy = false;
     render({ scroll: 'keep' });
+    if (e && e.code === 'partial' && e.partial) {
+      const { done, total, state: resume } = e.partial;
+      state.dialog = {
+        title: L(state.lang, '일부 구간을 전사하지 못했습니다', 'Some parts were not transcribed'),
+        body: L(state.lang,
+          `${done}/${total} 구간까지 완료했습니다. 실패한 구간부터 이어서 다시 시도할 수 있어요.`,
+          `${done}/${total} parts are done. You can resume from the part that failed.`),
+        confirm: L(state.lang, '이어서 전사', 'Resume'),
+        cancel: t(state.lang, 'common.cancel'),
+        onOk: () => {
+          state.dialog = null;
+          render();
+          processAudio(blob, safeName, risky, resume);
+        },
+      };
+      render();
+      return;
+    }
     toast(errMessage(e), 'warn');
   }
 }
 
 function canProcess() {
   if (state.settings.transport === 'puter') return true;   // 키 없이 무료 AI
-  return state.settings.transport === 'proxy' || !!(state.settings.apiKey && state.settings.apiKey.trim());
+  if (state.settings.transport === 'proxy') return true;
+  return hasCredentials(state.settings);
 }
 
 function errMessage(e) {
@@ -632,6 +713,9 @@ function errMessage(e) {
   if (e instanceof ApiError || e.code) {
     if (e.code === 'network') return t(lang, 'err.sandbox');
     if (e.code === 'auth') return L(lang, 'API 키가 거부되었습니다. 연결 설정에서 확인하세요.', 'The API key was rejected. Check your connection settings.');
+    if (e.code === 'no_key') return L(lang, '선택한 전사 엔진의 키가 없습니다. 연결 설정에서 키를 넣거나 다른 엔진을 고르세요.', 'The selected transcription engine has no key. Add one in Connection settings or choose another engine.');
+    if (e.code === 'proxy_unavailable') return L(lang, '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없습니다. 무료 AI나 내 키(BYOK)로 실행하세요.', 'This is a static host; the server proxy cannot work here. Use the free AI or your own key.');
+    if (e.code === 'decode') return e.message || L(lang, '이 녹음을 나누지 못했습니다.', 'This recording could not be split.');
     if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
     if (e.code === 'unavailable') {
       return L(lang,
@@ -1465,6 +1549,8 @@ document.addEventListener('change', (e) => {
     state.safetyChecks = { ...(state.safetyChecks || {}), [action.slice(5)]: el.checked };
   } else if (action === 'set:defaultMode') {
     setSetting('defaultMode', el.value);
+  } else if (action === 'set:engine') {
+    setSetting('engine', el.value);
   } else if (action === 'set:autolock') {
     state.settings.autoLockMin = Number(el.value) || 0;
     persist();
@@ -1532,6 +1618,10 @@ function readSettingsForm() {
   const g = (id) => document.getElementById(id);
   const s = state.settings;
   if (g('set-key')) s.apiKey = g('set-key').value.trim();
+  if (g('set-deepgram')) s.deepgramKey = g('set-deepgram').value.trim();
+  if (g('set-cf-account')) s.cfAccountId = g('set-cf-account').value.trim();
+  if (g('set-cf-token')) s.cfToken = g('set-cf-token').value.trim();
+  if (g('set-engine')) s.sttEngine = g('set-engine').value;
   if (g('set-proxy')) s.proxyBase = g('set-proxy').value.trim() || '/api';
   if (g('set-stt')) s.sttModel = g('set-stt').value;
   if (g('set-llm')) s.llmModel = g('set-llm').value;
@@ -1572,6 +1662,7 @@ function setSetting(key, value) {
   readSettingsForm();
   const s = state.settings;
   if (key === 'transport') { s.transport = value; state.link = modeFor(s); preloadFreeAi(); render(); }
+  if (key === 'engine') { s.sttEngine = value; state.hasKey = hasCredentials(s); state.link = modeFor(s); render(); }
   if (key === 'scope') {
     s.keyInMemory = value === 'memory';
     render();
@@ -1699,7 +1790,7 @@ async function wipeEverything() {
   Object.assign(state, {
     sessions: [], session: null, view: 'work', start: 'onboard', modal: null, dialog: null, audit: null,
     pinSet: false, locked: false, pinEntry: '', hasKey: false, link: 'demo', coach: null,
-    settings: { ...state.settings, apiKey: '', customPii: { ko: [], en: [] }, disabledRules: [], autoLockMin: 0, transport: 'puter' },
+    settings: { ...state.settings, apiKey: '', deepgramKey: '', cfAccountId: '', cfToken: '', customPii: { ko: [], en: [] }, disabledRules: [], autoLockMin: 0, transport: 'puter' },
   });
   state.crypto = await secureInit();
   render({ scroll: 'top' });

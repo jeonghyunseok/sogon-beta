@@ -2,7 +2,7 @@
 import { t, L, formatDate } from '../i18n.js';
 import { icon, mark } from '../lib/icons.js';
 import { renderMaskedHTML } from '../lib/masking.js';
-import { SPEAKER, speakerStats, buildNumbering, formatSections, availableFormats } from '../model.js';
+import { speakerStats, buildNumbering, formatSections, availableFormats } from '../model.js';
 import { modeConfig, roleLabel, speakerTag, modeTabs, MODE_IDS } from '../lib/modes.js';
 import { esc } from './shell.js';
 import { coachPanel } from './coach.js';
@@ -14,6 +14,9 @@ import { sogonSays, currentCharacter } from '../lib/sogon.js';
 import { HOTLINES, SAFETY_CHECKLIST } from '../lib/crisis.js';
 import { betaRow, legalFooter } from './beta.js';
 
+
+/* 화면 클래스용 화자 키 — k/c/u 만 그대로, 그 밖의 등장인물은 x */
+const speakerKey = (sp) => (sp === 'k' || sp === 'c' || sp === 'u' ? sp : 'x');
 
 /* ── 첫 화면: 대화형 시작 ───────────────────────────────── */
 
@@ -63,7 +66,7 @@ export function onboarding(state) {
             <b>${esc(L(lang, '파일 올리기', 'Upload a file'))}</b>
             <i>${esc(primary === 'file'
               ? L(lang, 'mp3 · m4a · wav 파일을 골라 주세요', 'Choose an mp3 · m4a · wav file')
-              : L(lang, 'mp3 · m4a · wav — 끌어다 놓아도 돼요', 'mp3 · m4a · wav — drag and drop works too'))}</i>
+              : L(lang, 'mp3 · m4a · wav · 50분까지 자동 분할', 'mp3 · m4a · wav · split automatically up to 50 min'))}</i>
           </span>
           <span class="sc-go">${icon('chevronRight', 'sm')}</span>
         </button>
@@ -459,7 +462,7 @@ function verbatim(state) {
 
   const rows = turns
     .map((turn) => {
-      const sp = turn.sp === 'x' ? 'x' : turn.sp === 'k' ? 'k' : 'c';
+      const sp = speakerKey(turn.sp);
       return `
       <li class="turn ${sp}" data-turn="${esc(turn.id)}">
         <span class="tt">${esc(turn.t)}</span>
@@ -696,13 +699,12 @@ export function printRoot(state) {
   const c = s.concept || { sections: [], questions: [] };
   const fmt = state.noteFormat || 'soap';
   const num = state.numbering ? buildNumbering(s, lang) : null;
-  const sp = SPEAKER[lang] || SPEAKER.ko;
   const plain = (text) => esc(state.masker ? state.masker.maskText(text) : text);
 
   const turns = s.turns
     .map(
-      (x) => `<div class="pt ${x.sp}">
-        <div class="pt-h">${num ? `<span class="pn">${esc(num[x.id] || '')}</span>` : ''}<span class="ptm">${esc(x.t)}</span> ${esc(x.sp === 'k' ? sp.k : sp.c)}${x.tech ? ` · ${esc(x.tech)}` : ''}</div>
+      (x) => `<div class="pt ${speakerKey(x.sp)}">
+        <div class="pt-h">${num ? `<span class="pn">${esc(num[x.id] || '')}</span>` : ''}<span class="ptm">${esc(x.t)}</span> ${esc(speakerTag(mode, lang, x.sp, s))}${x.tech ? ` · ${esc(x.tech)}` : ''}</div>
         <div class="pt-b">${plain(x.text)}</div>
       </div>`
     )

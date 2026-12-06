@@ -75,7 +75,10 @@
 
 - Vercel 프로젝트 → **Settings → Environment Variables**
   - `OPENAI_API_KEY` = `sk-...` (Production)
-  - 선택: `STT_MODEL`, `LLM_MODEL`, `ALLOWED_MODELS`(예: `gpt-4o-mini`), `MAX_OUTPUT_TOKENS`
+  - 축어록(화자분리): `DEEPGRAM_API_KEY`
+  - 빠른 정리(화자 미분리): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`
+  - 선택: `STT_ENGINE`(auto/deepgram/cloudflare/openai), `STT_MODEL`, `LLM_MODEL`, `ALLOWED_MODELS`, `MAX_OUTPUT_TOKENS`
+  - `auto`는 위 키 중 있는 것을 deepgram > cloudflare > openai 순으로 고릅니다.
 - 저장 후 **Deployments → Redeploy**
 
 ### 4) 앱에서 엔진 확인
@@ -91,7 +94,8 @@
 | 경로 | 한도 | 그래서 |
 |---|---|---|
 | **무료 AI (Puter)** | 파일 25MB, 브라우저에서 직접 호출 | 50분 회기 대부분은 이 안에 들어갑니다. 서버·키·비용 없음 |
-| Vercel 프록시 (Hobby) | 요청 본문 **4.5MB**, 함수 **60초** | 긴 회기는 프록시로 못 올립니다 → 무료 AI 또는 BYOK |
+| Vercel 프록시 (Hobby) | 요청 본문 **4.5MB**, 함수 **60초** | 앱이 10분/3.5MB 단위로 나눠 보내므로 50분 회기도 통과합니다 |
+| GitHub Pages (정적) | **API 없음** — `/api` POST는 405 | 무료 AI 또는 BYOK만. 프록시는 Vercel 배포에서만 |
 | BYOK (브라우저 → OpenAI) | 사실상 없음(이용자 키) | 실제 회기를 많이 돌릴 때 |
 
 - **무료 AI가 기본값**입니다. 운영자가 키를 넣지 않아도 베타 전체가 동작합니다.
@@ -173,7 +177,7 @@ python3 scripts/e2e-v3.py         # 브라우저 검증 (Playwright 필요)
 
 빌드 후에는 `dist/`의 `index.html`을 이 폴더 루트로 복사하거나, 다시 압축해 배포하세요.
 
-## 5가지 기록 모드 (v0.9.0-beta.2)
+## 5가지 기록 모드 (v0.9.0-beta.3)
 
 | 모드 | 역할 표기 | 결과 탭 |
 |---|---|---|

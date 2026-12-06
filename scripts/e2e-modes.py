@@ -150,13 +150,15 @@ async def main():
         await page.wait_for_timeout(300)
         ok(await page.evaluate("document.documentElement.dataset.theme") == "light", "default theme is light")
         ok(await page.evaluate("getComputedStyle(document.body).backgroundColor") in ("rgb(242, 244, 246)",), "light background #F2F4F6")
-        await page.click('[data-action="theme:toggle"]')
+        # 테마·글자 크기는 헤더가 아니라 설정 모달에 있습니다.
+        await open_settings(page)
+        await page.click('[data-action="theme:dark"]')
         await page.wait_for_timeout(300)
-        ok(await page.evaluate("document.documentElement.dataset.theme") == "dark", "header toggles dark")
+        ok(await page.evaluate("document.documentElement.dataset.theme") == "dark", "settings switches to dark")
         await page.screenshot(path=f"{OUT}/82-dark.png")
-        await page.click('[data-action="theme:toggle"]')
+        await page.click('[data-action="theme:light"]')
         await page.wait_for_timeout(250)
-        ok(await page.evaluate("document.documentElement.dataset.theme") == "light", "header toggles back to light")
+        ok(await page.evaluate("document.documentElement.dataset.theme") == "light", "settings switches back to light")
 
         await page.click('[data-action="fs:l"]')
         await page.wait_for_timeout(250)
@@ -166,6 +168,9 @@ async def main():
         ok(await page.evaluate("getComputedStyle(document.documentElement).fontSize") == "20px", "font scale 20px")
         await page.click('[data-action="fs:n"]')
         await page.wait_for_timeout(250)
+
+        await page.click('.modal [data-action="modal:close"]')
+        await page.wait_for_timeout(300)
 
         await open_settings(page)
         await page.click('[data-action="set:defaultMode"]')
@@ -457,7 +462,7 @@ async def main():
         mf = await page.evaluate("async () => (await fetch('./manifest.webmanifest')).json()")
         ok(len(mf.get("icons", [])) == 4, "manifest has four icons")
         icon = await page.evaluate("async () => (await fetch('./icon.svg')).text()")
-        ok("sg-bg" in icon and ("sg-body" in icon or "sg-clay" in icon), "new 3D icon svg with gradients")
+        ok("sg-bg" in icon and "sg-glow" in icon and "rect" in icon, "new minimalist sound-wave icon svg")
         ok(await page.locator(".brand .sogon-mark svg").count() == 1, "header brand mark renders character svg")
         png = await page.evaluate("async () => [...new Uint8Array(await (await fetch('./icon-512.png')).arrayBuffer())].slice(0,8)")
         ok(png[:4] == [137, 80, 78, 71], "512 png generated", str(png))

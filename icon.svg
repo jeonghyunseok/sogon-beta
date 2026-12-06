@@ -1,75 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="소곤 앱 아이콘 — 참새">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="소곤 앱 아이콘 — 사운드 웨이브">
   <title>소곤 · Sogon</title>
   <defs>
-    <linearGradient id="sg-bg" x1="0.08" y1="0" x2="0.92" y2="1">
-      <stop offset="0" stop-color="#0F172A"/>
-      <stop offset="0.52" stop-color="#1E3A8A"/>
-      <stop offset="1" stop-color="#3182F6"/>
+    <linearGradient id="sg-bg" x1="0.12" y1="0" x2="0.88" y2="1">
+      <stop offset="0" stop-color="#1D4ED8"/>
+      <stop offset="0.55" stop-color="#2563EB"/>
+      <stop offset="1" stop-color="#60A5FA"/>
     </linearGradient>
-    <radialGradient id="sg-glow" cx="26%" cy="16%" r="72%">
-      <stop offset="0" stop-color="#9FCBFF" stop-opacity="0.5"/>
-      <stop offset="0.55" stop-color="#4E97FF" stop-opacity="0.14"/>
-      <stop offset="1" stop-color="#4E97FF" stop-opacity="0"/>
+    <radialGradient id="sg-glow" cx="26%" cy="14%" r="72%">
+      <stop offset="0" stop-color="#DBEAFF" stop-opacity="0.34"/>
+      <stop offset="0.6" stop-color="#93C5FD" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#60A5FA" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="sg-body" cx="34%" cy="20%" r="80%">
-      <stop offset="0" stop-color="#F0C79E"/>
-      <stop offset="0.5" stop-color="#C08353"/>
-      <stop offset="1" stop-color="#7C4A2A"/>
-    </radialGradient>
-    <radialGradient id="sg-belly" cx="46%" cy="28%" r="80%">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="0.6" stop-color="#F8E9CE"/>
-      <stop offset="1" stop-color="#E2C49C"/>
-    </radialGradient>
-    <linearGradient id="sg-beak" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FFC14D"/>
-      <stop offset="1" stop-color="#E0761A"/>
+    <linearGradient id="sg-rim" x1="0.1" y1="1" x2="0.9" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.06"/>
     </linearGradient>
-    <linearGradient id="sg-rim" x1="0.2" y1="1" x2="0.8" y2="0">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.8"/>
-      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.45"/>
-    </linearGradient>
-    <filter id="sg-soft" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="11"/>
-    </filter>
   </defs>
 
+  <!-- 바탕: 일렉트릭 블루 스퀴클 -->
   <rect width="512" height="512" rx="118" fill="url(#sg-bg)"/>
   <rect width="512" height="512" rx="118" fill="url(#sg-glow)"/>
-  <rect x="6" y="6" width="500" height="500" rx="113" fill="none" stroke="url(#sg-rim)" stroke-opacity="0.3" stroke-width="3"/>
+  <rect x="5" y="5" width="502" height="502" rx="114" fill="none" stroke="url(#sg-rim)" stroke-width="3"/>
 
-  <g fill="none" stroke="#9BD2FF" stroke-linecap="round">
-    <path d="M382 190c30 18 46 44 46 70s-16 52-46 70" stroke-width="11" stroke-opacity="0.5"/>
-    <path d="M408 158c44 26 66 62 66 100s-22 74-66 100" stroke-width="8" stroke-opacity="0.3"/>
-    <path d="M432 128c58 34 88 80 88 130s-30 96-88 130" stroke-width="6" stroke-opacity="0.16"/>
+  <!-- 사운드 웨이브: 세 개의 둥근 바 (가운데가 가장 길고 좌우가 짧게) -->
+  <g fill="#FFFFFF" stroke-linecap="round">
+    <rect x="152" y="196" width="52" height="150" rx="26" opacity="0.82"/>
+    <rect x="230" y="122" width="52" height="268" rx="26"/>
+    <rect x="308" y="174" width="52" height="196" rx="26" opacity="0.9"/>
   </g>
-
-  <ellipse cx="248" cy="414" rx="126" ry="22" fill="#050B18" opacity="0.4" filter="url(#sg-soft)"/>
-
-  <g transform="translate(110 92) scale(4.2)">
-    <path d="M18 46c-7 1-12 5-15 11 5 2 11 1 15-3z" fill="#6B3F24"/>
-    <ellipse cx="36" cy="43" rx="20" ry="18.5" fill="url(#sg-body)"/>
-    <circle cx="36" cy="27" r="15.2" fill="url(#sg-body)"/>
-    <ellipse cx="36" cy="47" rx="13" ry="12" fill="url(#sg-belly)"/>
-    <path d="M21 35c-5.5 2-8.5 8-7.5 13.5 3 2.6 8 1.6 11-1.6 3-3.2 2.8-8.6-3.5-11.9z" fill="#6B3F24" opacity="0.95"/>
-    <path d="M51 35c5.5 2 8.5 8 7.5 13.5-3 2.6-8 1.6-11-1.6-3-3.2-2.8-8.6 3.5-11.9z" fill="#6B3F24" opacity="0.95"/>
-    <path d="M23 41c2 3 4 5 7 6" stroke="#D9A778" stroke-width="1.1" stroke-linecap="round" opacity="0.5" fill="none"/>
-    <path d="M49 41c-2 3-4 5-7 6" stroke="#D9A778" stroke-width="1.1" stroke-linecap="round" opacity="0.5" fill="none"/>
-    <path d="M50.5 27.5 62 31.6 50.5 36z" fill="url(#sg-beak)"/>
-    <path d="M50.5 31.2 58 31.6l-7.5 4.4z" fill="#C96513" opacity="0.55"/>
-    <ellipse cx="25.5" cy="34" rx="2.6" ry="1.9" fill="#FF9AA2" opacity="0.5"/>
-    <ellipse cx="46.5" cy="34" rx="2.6" ry="1.9" fill="#FF9AA2" opacity="0.5"/>
-    <circle cx="30.5" cy="27.5" r="3" fill="#2A1A12"/>
-    <circle cx="41.5" cy="27.5" r="3" fill="#2A1A12"/>
-    <circle cx="29.5" cy="26.4" r="1.1" fill="#fff"/>
-    <circle cx="40.5" cy="26.4" r="1.1" fill="#fff"/>
-    <path d="M32.5 57.5c0 3-1 5-2 6.5" stroke="#C96513" stroke-width="1.8" stroke-linecap="round"/>
-    <path d="M39.5 57.5c0 3 1 5 2 6.5" stroke="#C96513" stroke-width="1.8" stroke-linecap="round"/>
-    <ellipse cx="27" cy="20" rx="7" ry="4.2" fill="#FFFFFF" opacity="0.45"/>
-    <ellipse cx="36" cy="59" rx="13" ry="2.2" fill="#FFFFFF" opacity="0.3"/>
-  </g>
-
-  <circle cx="122" cy="126" r="6" fill="#CFE6FF" opacity="0.5"/>
-  <circle cx="96" cy="330" r="3.5" fill="#9BD2FF" opacity="0.4"/>
 </svg>

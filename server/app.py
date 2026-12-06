@@ -47,6 +47,11 @@ API_KEY = os.environ.get("OPENAI_API_KEY", "")
 BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
 STT_MODEL = os.environ.get("STT_MODEL", "gpt-4o-transcribe-diarize")
 LLM_MODEL = os.environ.get("LLM_MODEL", "gpt-4o-mini")
+DEEPGRAM_API_KEY = os.environ.get("DEEPGRAM_API_KEY", "")
+CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+DEEPGRAM_URL = "https://api.deepgram.com/v1/listen"
+CF_MODEL = "@cf/openai/whisper-large-v3-turbo"
 PORT = int(os.environ.get("PORT", "8765"))
 
 app = Flask(__name__, static_folder=None)
@@ -92,11 +97,18 @@ def static_files(path):
 # ── 상태 ────────────────────────────────────────────────────────────────
 @app.get("/api/health")
 def health():
+    engines = {
+        "deepgram": bool(DEEPGRAM_API_KEY),
+        "cloudflare": bool(CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN),
+        "openai": bool(API_KEY),
+    }
     return jsonify(
         ok=True,
-        hasKey=bool(API_KEY),
-        mode="live" if API_KEY else "missing-key",
-        models={"stt": STT_MODEL, "llm": LLM_MODEL},
+        hasKey=any(engines.values()),
+        mode="live" if any(engines.values()) else "missing-key",
+        models={"stt": STT_MODEL, "llm": LLM_MODEL, "deepgram": "nova-3", "cloudflare": CF_MODEL},
+        engines=engines,
+        engine="deepgram" if engines["deepgram"] else "cloudflare" if engines["cloudflare"] else "openai",
     )
 
 
@@ -105,14 +117,11 @@ def _openai_error(res):
     return f"AI 서비스 오류 ({res.status_code})"
 
 
-# ── 1) 음성 → 화자분리 전사 ──────────────────────────────────────────────
+# ── 1) 음성 → 전사 (Deepgram / Cloudflare / OpenAI) ───────────────────
 @app.post("/api/audio/transcriptions")
 def transcriptions():
-    if not API_KEY:
-        return jsonify(error="서버에 OPENAI_API_KEY가 없습니다. .env를 확인하세요.", code="no_key"), 503
-
     if request.content_length and request.content_length > MAX_API_BYTES:
-        return jsonify(error="파일이 너무 큽니다. 나누거나 내 키(BYOK)로 실행하세요.", code="too_large"), 413
+        return jsonify(error="파일이 너무 큽니다. 앱이 10분 구간으로 나눠 보내야 합니다.", code="too_large"), 413
 
     audio = request.files.get("file")
     if not audio:
@@ -127,18 +136,106 @@ def transcriptions():
     language = request.form.get("language", "ko")
     if language not in ("ko", "en"):
         return jsonify(error="허용되지 않은 언어입니다.", code="bad_language"), 400
-    diarize = "diarize" in model
+
+    wanted = request.form.get("engine", "auto")
+    if wanted not in ("auto", "openai", "deepgram", "cloudflare"):
+        wanted = "auto"
+    if wanted == "auto":
+        engine = "deepgram" if DEEPGRAM_API_KEY else "cloudflare" if (
+            CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN
+        ) else "openai"
+    else:
+        engine = wanted
+
+    raw = audio.read()
+    if len(raw) > MAX_API_BYTES:
+        return jsonify(error="파일이 너무 큽니다. 나누거나 내 키(BYOK)로 실행하세요.", code="too_large"), 413
+    mime = audio.mimetype or "audio/wav"
+
+    if engine == "deepgram":
+        if not DEEPGRAM_API_KEY:
+            return jsonify(error="서버에 DEEPGRAM_API_KEY가 없습니다. .env를 확인하세요.", code="no_key"), 503
+        try:
+            res = requests.post(
+                DEEPGRAM_URL,
+                params={
+                    "model": "nova-3",
+                    "language": "ko" if language == "ko" else "en",
+                    "diarize": "true",
+                    "utterances": "true",
+                    "smart_format": "true",
+                    "punctuate": "true",
+                },
+                headers={"Authorization": f"Token {DEEPGRAM_API_KEY}", "Content-Type": mime},
+                data=raw,
+                timeout=600,
+            )
+        except requests.RequestException as exc:
+            return jsonify(error=f"Deepgram 연결 실패: {exc}", code="stt_failed"), 502
+        if not res.ok:
+            return jsonify(error=_openai_error(res), code="stt_failed"), res.status_code
+        payload = res.json()
+        results = payload.get("results") or {}
+        utterances = results.get("utterances") or []
+        segments = [
+            {
+                "start": u.get("start", 0),
+                "end": u.get("end", 0),
+                "speaker": str(u.get("speaker", 0)),
+                "text": (u.get("transcript") or "").strip(),
+            }
+            for u in utterances
+            if (u.get("transcript") or "").strip()
+        ]
+        duration = results.get("duration") or (segments[-1]["end"] if segments else 0)
+        return jsonify(segments=segments, durationSec=duration, diarized=True,
+                       meta={"engine": "deepgram", "model": "nova-3", "language": language})
+
+    if engine == "cloudflare":
+        if not (CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN):
+            return jsonify(error="서버에 CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN이 없습니다.", code="no_key"), 503
+        url = f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/run/{CF_MODEL}"
+        try:
+            res = requests.post(
+                url,
+                headers={"Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}", "Content-Type": mime},
+                data=raw,
+                timeout=600,
+            )
+        except requests.RequestException as exc:
+            return jsonify(error=f"Cloudflare 연결 실패: {exc}", code="stt_failed"), 502
+        if not res.ok:
+            return jsonify(error=_openai_error(res), code="stt_failed"), res.status_code
+        result = (res.json() or {}).get("result") or {}
+        segments = [
+            {
+                "start": s.get("start", 0),
+                "end": s.get("end", 0),
+                "speaker": "u",
+                "text": (s.get("text") or "").strip(),
+            }
+            for s in (result.get("segments") or [])
+            if (s.get("text") or "").strip()
+        ]
+        if not segments and result.get("text"):
+            segments = [{"start": 0, "end": 0, "speaker": "u", "text": result["text"].strip()}]
+        duration = segments[-1]["end"] if segments else 0
+        return jsonify(segments=segments, durationSec=duration, diarized=False,
+                       meta={"engine": "cloudflare", "model": CF_MODEL, "language": language})
+
+    if not API_KEY:
+        return jsonify(error="서버에 OPENAI_API_KEY가 없습니다. .env를 확인하세요.", code="no_key"), 503
 
     suffix = os.path.splitext(audio.filename or "audio.m4a")[1] or ".m4a"
     fd, tmp_path = tempfile.mkstemp(suffix=suffix)
     os.close(fd)
-
     try:
-        audio.save(tmp_path)
+        with open(tmp_path, "wb") as fp:
+            fp.write(raw)
         with open(tmp_path, "rb") as fp:
-            files = {"file": (os.path.basename(tmp_path), fp, audio.mimetype or "audio/mp4")}
+            files = {"file": (os.path.basename(tmp_path), fp, mime)}
             data = {"model": model, "language": language}
-            if diarize:
+            if "diarize" in model:
                 data["response_format"] = "diarized_json"
                 data["chunking_strategy"] = "auto"
             else:
@@ -155,7 +252,6 @@ def transcriptions():
     except requests.RequestException as exc:
         return jsonify(error=f"OpenAI 연결 실패: {exc}", code="stt_failed"), 502
     finally:
-        # 원본 음성은 여기서 끝. 실패해도 지운다.
         try:
             os.remove(tmp_path)
         except OSError:
@@ -176,14 +272,14 @@ def transcriptions():
             {
                 "start": seg.get("start", 0),
                 "end": seg.get("end", 0),
-                # 첫 화자를 상담자로 가정 (화면에서 원클릭으로 뒤집을 수 있음)
-                "speaker": "k" if label == first else "c",
+                "speaker": "k" if label == first else ("x" if label in ("C", "D", "other") else "c"),
                 "text": (seg.get("text") or "").strip(),
             }
         )
 
     duration = payload.get("duration") or (out[-1]["end"] if out else 0)
-    return jsonify(segments=[s for s in out if s["text"]], durationSec=duration)
+    return jsonify(segments=[s for s in out if s["text"]], durationSec=duration,
+                   diarized="diarize" in model, meta={"engine": "openai", "model": model})
 
 
 # ── 2) 마스킹된 발화 → 일지·개념화 (일반 chat/completions 프록시) ────────

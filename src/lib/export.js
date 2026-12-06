@@ -4,8 +4,8 @@
  * 모든 셀은 CSV 수식 인젝션·마크다운 표 깨짐을 막도록 safe.js 를 거칩니다.
  */
 import { t, L, formatDate } from '../i18n.js';
-import { SPEAKER, formatSections, buildNumbering } from '../model.js';
-import { modeConfig, roleLabel, speakerTag } from './modes.js';
+import { formatSections, buildNumbering } from '../model.js';
+import { modeConfig, roleLabel, speakerTag, buildSpeakerLabels } from './modes.js';
 import { csvRow, mdCell, mdText } from './safe.js';
 
 const BOM = '\ufeff';
@@ -36,7 +36,7 @@ function header(session, lang, kind) {
 /* ── 임상 상담 ──────────────────────────────────────────── */
 
 export function toMarkdown(session, { lang = 'ko', mask = (x) => x, format = 'soap', numbering = false, scope = 'all' } = {}) {
-  const sp = SPEAKER[lang] || SPEAKER.ko;
+  const mode = session.mode || 'counseling';
   const num = numbering ? buildNumbering(session, lang) : {};
   const out = [];
   const M = (x) => mdText(x == null ? '' : mask(String(x)));
@@ -44,7 +44,7 @@ export function toMarkdown(session, { lang = 'ko', mask = (x) => x, format = 'so
   if (scope === 'all' || scope === 'verbatim') {
     out.push(...header(session, lang, t(lang, 'tabs.verbatim')));
     (session.turns || []).forEach((turn) => {
-      const who = turn.sp === 'k' ? sp.k : sp.c;
+      const who = speakerTag(mode, lang, turn.sp, session);
       const tag = turn.tech ? ` 〔${turn.tech}〕` : '';
       const n = num[turn.id] ? `${num[turn.id]} ` : '';
       out.push(`**${n}${turn.t} · ${who}**${tag}`);
@@ -181,7 +181,7 @@ export function toResearchMarkdown(session, { lang = 'ko', mask = (x) => x, numb
 
 const SOURCE_LABEL = (mode, lang, src) => {
   if (src === 'client') return modeConfig(mode).roles.c.label[lang];
-  if (src === 'other') return (modeConfig(mode).roles.x || modeConfig(mode).roles.c).label[lang];
+  if (src === 'other') return roleLabel(mode, lang, 'x').replace(/^\[|\]$/g, '');
   if (src === 'counselor') return modeConfig(mode).roles.k.label[lang];
   return '';
 };
@@ -371,12 +371,18 @@ export function toJSON(session, { lang = 'ko', mask = (x) => x } = {}) {
     time: session.time,
     duration: session.durationLabel,
     setting: session.setting,
-    redaction: { applied: true, roles: Object.fromEntries(m.roleOrder.map((sp) => [sp, roleLabel(mode, lang, sp)])) },
+    redaction: {
+      applied: true,
+      roles: Object.fromEntries(m.roleOrder.map((sp) => [sp, roleLabel(mode, lang, sp)])),
+      // 다자 화자: 기록에 등장한 모든 화자 id → 표시 이름 (k/c/x 외 s4, P02 …)
+      speakers: buildSpeakerLabels(mode, lang, session),
+    },
     participant: { code: session.client?.code || '', label: session.client?.label || '', note: session.client?.note || '' },
     turns: (session.turns || []).map((t, i) => ({
       i,
       time: t.t,
       speaker: t.sp,
+      speakerLabel: speakerTag(mode, lang, t.sp, session),
       codes: t.codes || [],
       text: M(t.text),
     })),

@@ -1,7 +1,7 @@
 /** 연구·인터뷰 모드 패널 — 요약·테마 매트릭스 · 질적 분석 · 탐침 질문 */
 import { t, L, formatDate } from '../i18n.js';
 import { icon } from '../lib/icons.js';
-import { modeConfig, roleLabel } from '../lib/modes.js';
+import { modeConfig, roleLabel, speakerTag } from '../lib/modes.js';
 import { esc } from './shell.js';
 import { ed, addBtn, delBtn, mSeg } from './fields.js';
 
@@ -161,13 +161,13 @@ export function researchPrint(state) {
   const lang = state.lang;
   const r = s.research || {};
   const m = modeConfig('research');
-  const spk = (sp) => roleLabel('research', lang, sp);
+  const spk = (sp) => speakerTag('research', lang, sp, s);
   const M = (x) => plain(state, x);
   const num = (t) => t;
 
   const turns = (s.turns || []).map((x) => `
-    <div class="pt ${x.sp}">
-      <div class="pt-h"><span class="ptm">${esc(x.t)}</span> ${esc(x.sp === 'k' ? spk('k') : spk('c'))}${(x.codes || []).length ? ` · ${esc(x.codes.join(' / '))}` : ''}</div>
+    <div class="pt ${x.sp === 'k' ? 'k' : x.sp === 'c' ? 'c' : 'x'}">
+      <div class="pt-h"><span class="ptm">${esc(x.t)}</span> ${esc(spk(x.sp))}${(x.codes || []).length ? ` · ${esc(x.codes.join(' / '))}` : ''}</div>
       <div class="pt-b">${M(x.text)}</div>
     </div>`).join('');
 

@@ -34,6 +34,8 @@ export const DEFAULT_SETTINGS = {
   mode: 'counseling',
   // 1순위: 무료 AI(Puter, 키 입력 없음) → 2순위: 내 키(BYOK) → 3순위: 자체 서버
   transport: 'puter',
+  // 전사 엔진: auto | deepgram(축어록·화자분리) | cloudflare(빠른정리) | openai(기존)
+  sttEngine: 'auto',
   proxyBase: '/api',
   sttModel: 'gpt-4o-transcribe-diarize',
   llmModel: 'gpt-4o-mini',
@@ -62,11 +64,15 @@ export function loadSettings() {
     customPii: { ko: [], en: [] },
     noteFormat: { ...DEFAULT_SETTINGS.noteFormat, ...(stored.noteFormat || {}) },
     apiKey: '',
+    deepgramKey: '',
+    cfAccountId: '',
+    cfToken: '',
   };
 }
 
 export function saveSettings(settings) {
-  const { apiKey, customPii, ...rest } = settings;
+  // 키는 금고(AES-GCM)에만 — localStorage 평문에는 절대 남기지 않습니다.
+  const { apiKey, deepgramKey, cfAccountId, cfToken, customPii, ...rest } = settings;
   safe.set(window.localStorage, KEY_SETTINGS, JSON.stringify(rest));
 }
 

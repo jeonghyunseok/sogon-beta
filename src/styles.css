@@ -2481,3 +2481,125 @@ html[data-fs="xl"] { font-size: 20px; }
   .m-body { padding: 12px 14px; }
 }
 @media (max-width: 620px) { .grid-form .pii-add { margin-top: 2px; } }
+
+/* ============================================================
+   v0.9.0-beta.3 — 디자인 폴리싱
+   투박한 테두리 대신 명도 차이와 부드러운 그림자로 계층을 만들고,
+   헤더는 브랜드·모드·상태·설정만 남깁니다. (토스·애플식 미니멀)
+   ============================================================ */
+
+:root {
+  --line: #eaedf0;
+  --line-2: #dfe3e8;
+  --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.04);
+  --shadow-pop: 0 18px 44px rgba(15, 23, 42, 0.13);
+  --r: 18px;
+  --r-sm: 11px;
+}
+
+body { line-height: 1.58; letter-spacing: -0.008em; }
+
+h1, h2, h3, h4 { letter-spacing: -0.03em; line-height: 1.25; }
+
+/* 상단 바 — 60px, 헤어라인 대신 아주 옅은 경계 */
+.top {
+  height: 60px;
+  padding: 0 18px;
+  background: rgba(242, 244, 246, 0.86);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.045);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+}
+.top-r { gap: 6px; }
+.brand { padding: 4px 8px 4px 2px; border-radius: 12px; }
+.brand-txt b { font-size: 1.04rem; letter-spacing: -0.03em; }
+.mark { border-radius: 8px; overflow: hidden; box-shadow: 0 2px 6px rgba(11, 18, 32, 0.18); }
+
+.mode-chip {
+  height: 34px;
+  padding: 0 10px 0 11px;
+  border: none;
+  background: var(--sheet);
+  box-shadow: var(--shadow-card);
+  border-radius: 11px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.mode-chip:hover { background: #fff; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07); }
+
+.chip {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  background: var(--sheet);
+  box-shadow: var(--shadow-card);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.chip.on { background: var(--blue-tint); color: var(--pii-ink); box-shadow: none; }
+
+.lang { border: none; background: var(--sheet); box-shadow: var(--shadow-card); border-radius: 10px; padding: 2px; }
+.lang button { border-radius: 8px; height: 26px; padding: 0 0.5rem; font-size: 0.76rem; font-weight: 650; color: var(--faint); }
+.lang button.on { background: var(--ink); color: #fff; }
+
+.ibtn { border-radius: 10px; }
+.ibtn:hover { background: rgba(15, 23, 42, 0.05); }
+
+/* 카드 — 테두리 대신 미세한 명도·그림자 */
+.sheet, .scard, .modal, .rail {
+  border-color: rgba(15, 23, 42, 0.045);
+  box-shadow: var(--shadow-card);
+}
+.modal { box-shadow: var(--shadow-pop); }
+.sheet { border-radius: var(--r); }
+.scard { border-radius: var(--r); }
+
+/* 탭 — 밑줄 하나만 */
+.tabs { gap: 4px; border-bottom: 1px solid rgba(15, 23, 42, 0.06); }
+.tab { border-radius: 10px 10px 0 0; }
+
+/* 버튼 — 높이·라운드 통일 */
+.btn { border-radius: 12px; border-color: rgba(15, 23, 42, 0.06); box-shadow: var(--shadow-card); }
+.btn.ink { box-shadow: 0 6px 18px rgba(25, 31, 40, 0.16); }
+.mini { border-radius: 10px; }
+
+/* 축어록 — 카드 사이 여백, 화자 칩은 알약형 */
+.turns { display: flex; flex-direction: column; gap: 2px; }
+.turn { border-radius: 12px; }
+.sp { border-radius: 999px; font-weight: 650; }
+.sp.x { background: #fff4e5; color: #9a5b00; }
+.sp.u { background: #f1f3f5; color: #6b7684; }
+.turn.u { border-left-color: #cfd6dd; }
+
+/* 설정 모달 — 보조 버튼 줄 */
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.row-actions .mini { min-height: 38px; }
+
+/* 폼 — 테두리 대신 옅은 배경 */
+.field input, .field select, .field textarea, .modal input, .modal select, .modal textarea {
+  border-color: rgba(15, 23, 42, 0.07);
+  background: var(--sheet-2);
+  border-radius: 11px;
+}
+.field input:focus, .field select:focus, .field textarea:focus { background: #fff; border-color: var(--blue); }
+
+/* 세션 머리 */
+.sess-head h1 { font-size: 1.46rem; letter-spacing: -0.035em; }
+
+/* 모바일 — 여백은 넉넉히, 헤더는 더 조용히 */
+@media (max-width: 620px) {
+  .top { padding: 0 12px; height: 56px; }
+  .brand-txt b { font-size: 1rem; }
+  .mode-chip { height: 32px; padding: 0 8px; }
+  .chip { display: none; }
+  .sheet, .scard { border-radius: 16px; }
+}
+
+/* v0.9.0-beta.3 — 모바일 모드 칩은 이름을 보여 줍니다(빈 칩 방지) */
+@media (max-width: 620px) {
+  .mode-chip .mc-t { display: inline; max-width: 72px; }
+  .mark { box-shadow: 0 3px 8px rgba(29, 78, 216, 0.28); }
+}
+
+/* v0.9.0-beta.3 — 경고 힌트(정적 호스팅에서 프록시 불가 안내) */
+.fhint.warn { color: #9a5b00; background: #fff7e8; border-radius: 10px; padding: 8px 10px; line-height: 1.5; }

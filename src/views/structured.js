@@ -1,7 +1,7 @@
 /** 법률·HR·입시 모드 패널 — 모드별 결과 탭을 같은 구조로 그립니다. */
 import { t, L, formatDate } from '../i18n.js';
 import { icon } from '../lib/icons.js';
-import { modeConfig } from '../lib/modes.js';
+import { modeConfig, roleLabel } from '../lib/modes.js';
 import { esc } from './shell.js';
 import { ed, addBtn, delBtn, mSeg } from './fields.js';
 
@@ -14,7 +14,7 @@ const SOURCE = {
 function sourceLabel(mode, lang, source) {
   const m = modeConfig(mode);
   if (source === 'client') return m.roles.c.label[lang];
-  if (source === 'other') return (m.roles.x || m.roles.c).label[lang];
+  if (source === 'other') return roleLabel(mode, lang, 'x').replace(/^\[|\]$/g, '');
   if (source === 'counselor') return m.roles.k.label[lang];
   return '';
 }

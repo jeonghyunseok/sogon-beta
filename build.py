@@ -118,7 +118,7 @@ def csp_meta(html):
         "style-src-attr 'unsafe-inline'; "
         "img-src 'self' data: blob:; "
         "font-src 'self' data:; "
-        "connect-src 'self' https://api.openai.com https://js.puter.com https://puter.com https://*.puter.com "
+        "connect-src 'self' https://api.openai.com https://api.deepgram.com https://api.cloudflare.com https://js.puter.com https://puter.com https://*.puter.com "
         "https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so "
         "https://docs.google.com https://script.google.com https://api.web3forms.com; "
         "media-src 'self' blob:; "
@@ -169,6 +169,9 @@ def main():
         html,
     )
 
+    # 미니앱용 원본은 CSP 를 넣기 전에 따로 보관합니다.
+    # (둘에 각각 CSP 를 넣으면 해시가 다른 메타가 2개 생겨 한쪽 스크립트가 차단됩니다.)
+    mini_src = html
     html = with_csp(html)
     os.makedirs(OUT_DIR, exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as fp:
@@ -193,7 +196,7 @@ def main():
             copied.append(name)
 
     # 미니앱용: 제목은 짧게, PWA 링크와 서비스워커는 넣지 않습니다(앱 안 화면은 네트워크가 막혀 있음).
-    mini = html.replace(
+    mini = mini_src.replace(
         "<title>소곤 · Sogon — 상담 축어록 · 수퍼비전 노트</title>",
         "<title>소곤 · Sogon</title>",
     )

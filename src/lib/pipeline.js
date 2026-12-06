@@ -12,6 +12,9 @@ const OPENAI = 'https://api.openai.com/v1';
 
 import { systemPrompt as modeSystemPrompt, probesPrompt, modeConfig, speakerTag } from './modes.js';
 import { parseJSON } from './safe.js';
+import { prepareChunks, mergeChunkResults, CHUNK_LIMITS, decoderAvailable } from './audio-chunker.js';
+import { transcribeDeepgram, deepgramReady, deepgramUrl } from '../services/deepgram.js';
+import { transcribeCloudflare, cloudflareReady, cloudflareUrl } from '../services/cloudflare.js';
 
 import {
   transcribe as puterTranscribe,
@@ -33,6 +36,38 @@ class ApiError extends Error {
 function baseOf(settings) {
   if (settings.transport === 'proxy') return String(settings.proxyBase || '/api').replace(/\/$/, '');
   return OPENAI;
+}
+
+/**
+ * 정적 호스팅(GitHub Pages 등)에서는 상대 경로 /api 로 POST 할 수 없습니다(405).
+ * 사용자가 절대 URL(자기 서버)을 넣었다면 그 서버로 보내는 것이므로 허용합니다.
+ */
+export function isStaticHostname(host) {
+  const h = String(host || '').toLowerCase();
+  return /(^|\.)github\.io$/.test(h)
+    || /(^|\.)githubusercontent\.com$/.test(h)
+    || /(^|\.)gitlab\.io$/.test(h)
+    || /(^|\.)netlify\.app$/.test(h)
+    || /(^|\.)surge\.sh$/.test(h)
+    || /(^|\.)neocities\.org$/.test(h);
+}
+
+export function proxyBlocked(settings) {
+  if (!settings || settings.transport !== 'proxy') return false;
+  const base = String(settings.proxyBase || '/api');
+  if (/^https?:\/\//i.test(base)) return false;      // 내 서버 주소는 그대로 허용
+  if (globalThis.__SG_STATIC_HOST__ === true) return true;   // 정적 호스팅 검증용 표시
+  const host = globalThis.location && globalThis.location.hostname;
+  return isStaticHostname(host);
+}
+
+function assertProxyUsable(settings) {
+  if (proxyBlocked(settings)) {
+    throw new ApiError(
+      '이 주소는 정적 호스팅(GitHub Pages 등)이라 서버 프록시(/api)를 쓸 수 없습니다. 무료 AI나 내 키(BYOK)로 실행하거나 Vercel에 배포하세요.',
+      'proxy_unavailable'
+    );
+  }
 }
 
 function headersOf(settings) {
@@ -62,7 +97,38 @@ export function hasCredentials(settings) {
   if (!settings) return false;
   if (settings.transport === 'puter') return true;   // 무료 AI — 키 없이 동작(첫 사용 시 로그인 1회)
   if (settings.transport === 'proxy') return true; // 서버에 키가 있는지는 health로 확인
-  return !!(settings.apiKey && settings.apiKey.trim());
+  if (String(settings.apiKey || '').trim()) return true;
+  if (deepgramReady(settings)) return true;
+  if (cloudflareReady(settings)) return true;
+  return false;
+}
+
+/**
+ * 설정 → 전사 엔진 계획.
+ *   축어록(화자분리) = deepgram · 빠른 정리 = cloudflare · 기존 호환 = openai · 무료 체험 = puter
+ * 'auto' 는 있는 키를 안전하게 고릅니다(클라이언트 평문 노출 없음 — 키는 금고/서버에만).
+ */
+export function enginePlan(settings) {
+  const s = settings || {};
+  const pref = ['deepgram', 'cloudflare', 'openai'].includes(s.sttEngine) ? s.sttEngine : 'auto';
+  if (s.transport === 'puter') return { engine: 'puter', chunk: 'puter', transport: 'puter' };
+  if (s.transport === 'proxy') {
+    // 정적 호스팅에서 상대 /api 는 405 — 자동으로 무료 AI로 내려앉습니다.
+    if (proxyBlocked(s)) return { engine: 'puter', chunk: 'puter', transport: 'puter', fallbackFrom: 'proxy' };
+    return { engine: pref === 'auto' ? 'auto' : pref, chunk: pref === 'auto' ? 'proxy' : pref, transport: 'proxy' };
+  }
+  if (pref === 'deepgram' && deepgramReady(s)) return { engine: 'deepgram', chunk: 'deepgram', transport: 'byok' };
+  if (pref === 'cloudflare' && cloudflareReady(s)) return { engine: 'cloudflare', chunk: 'cloudflare', transport: 'byok' };
+  if (pref === 'openai' && String(s.apiKey || '').trim()) return { engine: 'openai', chunk: 'openai', transport: 'byok' };
+  if (pref === 'auto') {
+    if (deepgramReady(s)) return { engine: 'deepgram', chunk: 'deepgram', transport: 'byok' };
+    if (cloudflareReady(s)) return { engine: 'cloudflare', chunk: 'cloudflare', transport: 'byok' };
+  }
+  return { engine: 'openai', chunk: 'openai', transport: 'byok' };
+}
+
+function chunkLimits(plan) {
+  return CHUNK_LIMITS[plan.chunk] || CHUNK_LIMITS.openai;
 }
 
 /** 연결 확인 */
@@ -77,15 +143,35 @@ export async function testConnection(settings) {
       return { ok: true, engine: 'puter', signedIn, models: PUTER_MODELS, hasKey: Boolean(p) };
     }
     if (settings.transport === 'proxy') {
+      assertProxyUsable(settings);
       const res = await fetch(`${baseOf(settings)}/health`, { signal: ctl.signal });
       if (!res.ok) throw await readError(res);
       const data = await res.json();
-      if (data.hasKey === false) throw new ApiError('proxy has no key', 'auth');
-      return { ok: true, models: data.models || {} };
+      if (data.hasKey === false && data.engines && !Object.values(data.engines).some(Boolean)) throw new ApiError('proxy has no key', 'auth');
+      return { ok: true, models: data.models || {}, engines: data.engines || {} };
+    }
+    const plan = enginePlan(settings);
+    if (plan.engine === 'deepgram') {
+      if (!deepgramReady(settings)) throw new ApiError('Deepgram key missing', 'auth');
+      const res = await fetch('https://api.deepgram.com/v1/projects', {
+        headers: { Authorization: `Token ${String(settings.deepgramKey).trim()}` },
+        signal: ctl.signal,
+      });
+      if (!res.ok) throw new ApiError(`Deepgram ${res.status}`, res.status === 401 || res.status === 403 ? 'auth' : 'api', res.status);
+      return { ok: true, engine: 'deepgram', model: 'nova-3' };
+    }
+    if (plan.engine === 'cloudflare') {
+      if (!cloudflareReady(settings)) throw new ApiError('Cloudflare credentials missing', 'auth');
+      const res = await fetch('https://api.cloudflare.com/client/v4/user/tokens/verify', {
+        headers: { Authorization: `Bearer ${String(settings.cfToken).trim()}` },
+        signal: ctl.signal,
+      });
+      if (!res.ok) throw new ApiError(`Cloudflare ${res.status}`, res.status === 401 || res.status === 403 ? 'auth' : 'api', res.status);
+      return { ok: true, engine: 'cloudflare', model: 'whisper-large-v3-turbo' };
     }
     const res = await fetch(`${OPENAI}/models`, { headers: headersOf(settings), signal: ctl.signal });
     if (!res.ok) throw await readError(res);
-    return { ok: true };
+    return { ok: true, engine: 'openai' };
   } catch (e) {
     if (e.name === 'AbortError') throw new ApiError('timeout', 'timeout');
     if (e instanceof ApiError) throw e;
@@ -97,29 +183,52 @@ export async function testConnection(settings) {
 
 /* ── 전사 ─────────────────────────────────────────────────── */
 
-/** 음성 → 화자분리 세그먼트 */
-export async function transcribe({ blob, filename, settings, lang, signal, onStage }) {
-  if (settings.transport === 'puter') {
+/** 한 청크를 선택된 엔진으로 전사합니다. */
+async function transcribeChunk({ chunk, settings, plan, lang, signal, onStage }) {
+  if (plan.engine === 'puter') {
     try {
-      return await puterTranscribe({ blob, filename, lang, onStage });
+      return await puterTranscribe({ blob: chunk.blob, filename: chunk.filename, lang });
     } catch (e) {
       throw e instanceof PuterError ? new ApiError(e.message, e.code) : e;
     }
   }
 
+  if (plan.engine === 'deepgram') {
+    if (!deepgramReady(settings)) throw new ApiError('Deepgram key is missing', 'no_key');
+    try {
+      return await transcribeDeepgram({ blob: chunk.blob, lang, key: String(settings.deepgramKey).trim(), signal });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new ApiError('aborted', 'abort');
+      if (e && e.code) throw new ApiError(e.message, e.code, e.status);
+      throw networkError(e);
+    }
+  }
+
+  if (plan.engine === 'cloudflare') {
+    if (!cloudflareReady(settings)) throw new ApiError('Cloudflare credentials are missing', 'no_key');
+    try {
+      return await transcribeCloudflare({ blob: chunk.blob, accountId: settings.cfAccountId, token: settings.cfToken, signal });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new ApiError('aborted', 'abort');
+      if (e && e.code) throw new ApiError(e.message, e.code, e.status);
+      throw networkError(e);
+    }
+  }
+
+  // OpenAI(기존 호환) 또는 프록시 — 프록시에는 engine 을 함께 보내 서버가 고릅니다.
   const fd = new FormData();
-  const name = filename || (lang === 'ko' ? 'session.m4a' : 'session.m4a');
-  fd.append('file', blob, name);
+  fd.append('file', chunk.blob, chunk.filename || 'session.wav');
   const model = settings.sttModel || 'gpt-4o-transcribe-diarize';
-  fd.append('model', model);
   fd.append('language', lang === 'ko' ? 'ko' : 'en');
-  if (settings.transport === 'proxy') {
+  if (plan.transport === 'proxy') {
+    fd.append('engine', plan.engine === 'auto' ? 'auto' : plan.engine);
     fd.append('session_no', '1');
+    if (!plan.engine || plan.engine === 'auto') fd.append('model', model);
   } else {
+    fd.append('model', model);
     fd.append('response_format', model.includes('diarize') ? 'diarized_json' : 'verbose_json');
     if (!model.includes('diarize')) fd.append('timestamp_granularities[]', 'segment');
   }
-  if (onStage) onStage('transcribe');
 
   let res;
   try {
@@ -135,21 +244,104 @@ export async function transcribe({ blob, filename, settings, lang, signal, onSta
   }
   if (!res.ok) throw await readError(res);
   const data = await res.json();
-
-  // 두 응답 형태(diarized_json / proxy 정규화)를 모두 받습니다.
   const segments = data.segments || data.turns || [];
-  const out = segments
-    .map((s) => ({
-      start: Number(s.start || 0),
-      end: Number(s.end || 0),
-      speaker: s.speaker === 'counselor' || s.speaker === 'A' ? 'k' : s.speaker === 'client' || s.speaker === 'B' ? 'c' : s.speaker === 'C' || s.speaker === 'D' || s.speaker === 'other' ? 'x' : s.speaker === 'k' || s.speaker === 'c' || s.speaker === 'x' ? s.speaker : 'c',
-      text: String(s.text || '').trim(),
-    }))
-    .filter((s) => s.text);
+  return {
+    segments,
+    durationSec: Number(data.durationSec || data.duration || 0),
+    engine: data.meta && data.meta.engine ? data.meta.engine : plan.engine,
+  };
+}
 
-  if (!out.length) throw new ApiError(lang === 'ko' ? '전사된 발화가 없습니다.' : 'No speech was transcribed.', 'empty');
-  if (onStage) onStage('transcribed', out.length);
-  return { segments: out, durationSec: Number(data.durationSec || data.duration || out[out.length - 1].end || 0) };
+/**
+ * 음성 → 화자분리 세그먼트 (10분/용량 단위 분할 · 오프셋 병합 · 청크 재시도)
+ * resumeState 를 넘기면 실패한 청크부터 이어서 전사합니다(이미 끝난 청크는 메모리에 유지).
+ */
+export async function transcribe({ blob, filename, settings, lang, signal, onStage, resumeState }) {
+  if (!blob) throw new ApiError('음성이 없습니다.', 'empty');
+  assertProxyUsable(settings);
+  const plan = enginePlan(settings);
+  const limits = chunkLimits(plan);
+
+  let chunks;
+  let results;
+  let startAt;
+  let durationSec = 0;
+  if (resumeState && Array.isArray(resumeState.chunks)) {
+    chunks = resumeState.chunks;
+    results = Array.isArray(resumeState.results) ? resumeState.results.slice() : [];
+    startAt = Number(resumeState.index) || results.length;
+    durationSec = Number(resumeState.durationSec) || 0;
+    if (resumeState.plan) Object.assign(plan, resumeState.plan);
+  } else {
+    const prepared = await prepareChunks(blob, limits, {
+      filename: filename || (lang === 'ko' ? 'session.m4a' : 'session.m4a'),
+      onProgress: (p) => { if (onStage) onStage('chunk_plan', p); },
+    });
+    chunks = prepared.chunks;
+    results = [];
+    startAt = 0;
+    durationSec = prepared.durationSec || 0;
+    if (prepared.fallback && blob.size > limits.maxBytes) {
+      throw new ApiError(
+        decoderAvailable()
+          ? '이 녹음을 나누지 못했습니다(파일 형식 확인). Deepgram 축어록 엔진이나 내 키(OpenAI)로 다시 시도해 주세요.'
+          : '이 화면에서는 녹음을 나누는 오디오 기능이 없습니다. 브라우저에서 열거나 다른 엔진을 선택해 주세요.',
+        'decode'
+      );
+    }
+  }
+
+  if (onStage) onStage('transcribe');
+
+  for (let i = startAt; i < chunks.length; i += 1) {
+    if (signal && signal.aborted) throw new ApiError('aborted', 'abort');
+    if (onStage) onStage('chunk', { index: i, done: i, total: chunks.length, offsetSec: chunks[i].offsetSec });
+    let lastErr = null;
+    const attempts = chunks.length > 1 ? 2 : 1;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        lastErr = null;
+        results[i] = await transcribeChunk({ chunk: chunks[i], settings, plan, lang, signal, onStage });
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (e && ['abort', 'auth', 'no_key', 'unavailable'].includes(e.code)) break;
+        if (attempt + 1 < attempts) await new Promise((r) => setTimeout(r, 700));
+      }
+    }
+    if (lastErr) {
+      const err = lastErr instanceof ApiError ? lastErr : new ApiError(String(lastErr.message || lastErr), 'stt_failed');
+      const done = results.filter(Boolean).length;
+      // 한 덩어리뿐이거나 아직 끝난 구간이 없으면, 이어서 전사할 것이 없으므로 원래 오류를 그대로 보여줍니다.
+      if (chunks.length === 1 || done === 0) throw err;
+      if (!['auth', 'abort', 'no_key'].includes(err.code)) err.code = 'partial';
+      err.partial = {
+        done,
+        total: chunks.length,
+        index: i,
+        state: { chunks, results, index: i, durationSec, plan },
+      };
+      throw err;
+    }
+    if (onStage) onStage('chunk_done', { index: i, done: i + 1, total: chunks.length, offsetSec: chunks[i].offsetSec });
+  }
+
+  const parts = chunks.map((c, i) => ({ segments: (results[i] && results[i].segments) || [], offsetSec: c.offsetSec }));
+  const segments = mergeChunkResults(parts);
+  if (!segments.length) {
+    throw new ApiError(lang === 'ko' ? '전사된 발화가 없습니다.' : 'No speech was transcribed.', 'empty');
+  }
+  const engineDuration = Math.max(0, ...results.map((r) => (r && r.durationSec) || 0));
+  const totalSec = durationSec || Math.max(engineDuration, segments[segments.length - 1].end || 0);
+  if (onStage) onStage('transcribed', segments.length);
+  return {
+    segments,
+    durationSec: totalSec,
+    engine: plan.engine,
+    chunkCount: chunks.length,
+    unlabeled: segments.every((s) => s.speaker === 'u'),
+    resumed: startAt > 0,
+  };
 }
 
 /* ── 분석 ─────────────────────────────────────────────────── */
@@ -163,10 +355,11 @@ function parseModelJson(content, lang) {
 }
 
 export async function analyze({ mode = 'counseling', turns, session, settings, lang, format, signal, onStage, maskText }) {
+  assertProxyUsable(settings);
   const M = maskText || ((x) => x);
   const m = modeConfig(mode);
-  const who = (sp) => speakerTag(mode, lang, sp, session);
-  const lines = turns.map((t, i) => `[${i}] ${t.t} ${who(t.sp)}: ${M(t.text)}`);
+  const who = (sp) => (sp === 'u' ? '' : speakerTag(mode, lang, sp, session));
+  const lines = turns.map((t, i) => `[${i}] ${t.t}${who(t.sp) ? ` ${who(t.sp)}` : ''}: ${M(t.text)}`);
 
   const meta = {
     mode,
@@ -255,6 +448,7 @@ export async function analyze({ mode = 'counseling', turns, session, settings, l
 /* ── 연구 모드: 탐침 질문 다시 만들기 ─────────────────────── */
 
 export async function probeSuggest({ turns, session, settings, lang, focus, themes, signal, maskText }) {
+  assertProxyUsable(settings);
   const M = maskText || ((x) => x);
   const lines = turns.map((t, i) => `[${i}] ${t.t} ${speakerTag('research', lang, t.sp, session)}: ${M(t.text)}`);
   const themeLines = (themes || []).map((th, i) => `${i + 1}. ${th.title} — ${th.definition || ''} (${(th.codes || []).join(', ')})`);
@@ -359,9 +553,10 @@ function toCoachCards(parsed, L) {
 }
 
 export async function coach({ turns, session, settings, lang, angle, note, signal, maskText }) {
+  assertProxyUsable(settings);
   const M = maskText || ((x) => x);
   const L = lang === 'ko' ? 'ko' : 'en';
-  const lines = turns.map((t, i) => `[${i}] ${t.t} ${t.sp === 'k' ? (L === 'ko' ? '상담자' : 'Clinician') : L === 'ko' ? '내담자' : 'Client'}: ${M(t.text)}`);
+  const lines = turns.map((t, i) => `[${i}] ${t.t}${t.sp === 'u' ? '' : ` ${speakerTag('counseling', L, t.sp, session)}`}: ${M(t.text)}`);
   const used = [...new Set(turns.filter((t) => t.tech).map((t) => `${t.t} ${t.tech}`))];
   const userContent = [
     (L === 'ko' ? '회기: ' : 'Session: ') + JSON.stringify({ no: session.sessionNo, date: session.date, duration: session.durationLabel, format: session.lang }),

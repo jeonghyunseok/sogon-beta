@@ -163,13 +163,13 @@ export function speakerStats(session) {
   const turns = (session && session.turns) || [];
   const k = turns.filter((t) => t.sp === 'k').length;
   const c = turns.filter((t) => t.sp === 'c').length;
-  const x = turns.filter((t) => t.sp === 'x').length;
-  const total = k + c + x || 1;
+  const x = turns.filter((t) => t.sp !== 'k' && t.sp !== 'c').length;
+  const total = turns.length || 1;
   return {
     k,
     c,
     x,
-    total: k + c + x,
+    total: turns.length,
     kRatio: Math.round((k / total) * 100),
     cRatio: Math.round((c / total) * 100),
     xRatio: Math.round((x / total) * 100),
@@ -177,14 +177,26 @@ export function speakerStats(session) {
   };
 }
 
-/** 수련 제출용 순번: 상1 / 내1 / 상2 … (연구 모드는 연1 / 참1) */
+/** 수련 제출용 순번: 상1 / 내1 / 상2 … (연구 모드는 연1 / 참1, 추가 참여자는 참2…) */
 export function buildNumbering(session, lang) {
   const map = {};
-  const counts = { k: 0, c: 0, x: 0 };
   const mode = sessionMode(session);
-  (session.turns || []).forEach((t) => {
-    const sp = t.sp === 'x' ? 'x' : t.sp === 'k' ? 'k' : 'c';
+  const turns = session.turns || [];
+  const counts = {};
+  const extras = [];
+  turns.forEach((t) => {
+    const sp = String(t.sp || 'c');
+    if (sp !== 'k' && sp !== 'c' && sp !== 'u' && !extras.includes(sp)) extras.push(sp);
+  });
+  turns.forEach((t) => {
+    const sp = String(t.sp || 'c');
+    if (sp === 'u') { map[t.id] = ''; return; }
     counts[sp] = (counts[sp] || 0) + 1;
+    if (extras.includes(sp)) {
+      // 상담자·내담자와 숫자가 겹치지 않게: 참2-1 = 참여자 2의 첫 발화
+      map[t.id] = `${roleShort(mode, lang, sp)}${extras.indexOf(sp) + 2}-${counts[sp]}`;
+      return;
+    }
     map[t.id] = `${roleShort(mode, lang, sp)}${counts[sp]}`;
   });
   return map;

@@ -262,8 +262,77 @@ export const MODES = {
   },
 };
 
+/* ── 화자 라벨 ───────────────────────────────────────────────
+ * k = 기록하는 사람, c = 주 대상, x = 그 밖의 등장인물,
+ * u = 화자 미분리(빠른정리 엔진 — 화자분리를 하지 않는 엔진의 결과).
+ * 전사 결과가 s3·P02·spk2 같은 다른 id를 써도 모드 역할에 맞는 라벨을 만듭니다.
+ * 라벨은 화면·Word·PDF·Markdown·TXT·JSON·CSV가 모두 이 함수를 통해 읽습니다.
+ */
+
+const UNLABELED = ROLE('화자 미분리', 'Unlabeled', '미', 'U');
+
+/** 모드에 3번째 역할(x)이 없을 때 쓸 기본 이름 */
+const EXTRA_ROLE = {
+  counseling: ROLE('참여자', 'Participant', '참', 'Pt'),
+  research: ROLE('참여자', 'Participant', '참', 'P'),
+  legal: ROLE('상대방', 'Opposing party', '대', 'Op'),
+  hr: ROLE('참석자', 'Attendee', '참', 'At'),
+  edu: ROLE('학부모', 'Parent', '학부', 'P'),
+};
+
 export function modeConfig(mode) {
   return MODES[mode] || MODES[DEFAULT_MODE];
+}
+
+/** 그 밖의 등장인물 역할 — 모드에 x 가 있으면 그것, 없으면 모드별 기본 이름 */
+export function extraRole(mode) {
+  const m = modeConfig(mode);
+  return m.roles.x || EXTRA_ROLE[m.id] || m.roles.c;
+}
+
+function bracketed(m, label) {
+  return m.bracket ? `[${label}]` : label;
+}
+
+/** 참여자 코드 다음 번호 — P01 → P02 (자릿수 유지) */
+function nextCode(session, extra) {
+  const base = String((session && session.client && session.client.code) || 'P01');
+  const hit = /^(.*?)(\d+)$/.exec(base);
+  const head = hit ? hit[1] : 'P';
+  const num = hit ? Number(hit[2]) : 1;
+  const width = hit ? hit[2].length : 2;
+  return `${head}${String(num + extra).padStart(width, '0')}`;
+}
+
+/**
+ * 이 기록에 등장하는 모든 화자의 표시 이름.
+ * { k: '상담자', c: '내담자', x: '참여자', s4: '참여자 2', u: '화자 미분리' }
+ */
+export function buildSpeakerLabels(mode, lang, session) {
+  const m = modeConfig(mode);
+  const out = {};
+  out.k = roleLabel(mode, lang, 'k');
+  const cBase = m.roles.c.label[lang];
+  out.c = bracketed(m, m.code ? `${cBase} ${nextCode(session, 0)}` : cBase);
+  out.u = UNLABELED.label[lang];
+
+  const order = [];
+  const add = (sp) => {
+    const key = sp == null ? '' : String(sp);
+    if (!key || key === 'k' || key === 'c' || key === 'u' || order.includes(key)) return;
+    order.push(key);
+  };
+  ((session && session.turns) || []).forEach((turn) => add(turn && turn.sp));
+  ((session && session.speakers) || []).forEach((sp) => add(sp && sp.id));
+
+  order.forEach((sp, i) => {
+    const custom = ((session && session.speakers) || []).find((s) => s && String(s.id) === sp && s.label);
+    if (custom) { out[sp] = bracketed(m, String(custom.label)); return; }
+    if (m.code) { out[sp] = bracketed(m, `${cBase} ${nextCode(session, i + 1)}`); return; }
+    const base = extraRole(mode).label[lang];
+    out[sp] = bracketed(m, i === 0 ? base : `${base} ${i + 1}`);
+  });
+  return out;
 }
 
 export function isMode(mode) {
@@ -273,13 +342,15 @@ export function isMode(mode) {
 /** 화자 역할 라벨 — bracket 모드면 [의뢰인] 처럼 대괄호로 감쌉니다. */
 export function roleLabel(mode, lang, sp) {
   const m = modeConfig(mode);
-  const r = m.roles[sp] || m.roles.c;
-  return m.bracket ? `[${r.label[lang]}]` : r.label[lang];
+  if (sp === 'u') return UNLABELED.label[lang];
+  const r = m.roles[sp] || extraRole(mode);
+  return bracketed(m, r.label[lang]);
 }
 
 export function roleShort(mode, lang, sp) {
+  if (sp === 'u') return UNLABELED.short[lang];
   const m = modeConfig(mode);
-  const r = m.roles[sp] || m.roles.c;
+  const r = m.roles[sp] || extraRole(mode);
   return r.short[lang];
 }
 
@@ -289,14 +360,11 @@ export function participantCode(mode, session) {
   return (session && session.client && session.client.code) || 'P01';
 }
 
-/** 화자 이름 + 코드: [참여자 P01] */
+/** 화자 이름 + 코드: [참여자 P01] · 등장 순서대로 P02, P03… */
 export function speakerTag(mode, lang, sp, session) {
-  const m = modeConfig(mode);
-  if (!m.bracket) return roleLabel(mode, lang, sp);
-  const code = sp === 'c' ? participantCode(mode, session) : '';
-  const base = roleLabel(mode, lang, sp);
-  if (!code) return base;
-  return base.replace(/\]$/, ` ${code}]`);
+  const key = sp == null || sp === '' ? 'c' : String(sp);
+  const labels = buildSpeakerLabels(mode, lang, session);
+  return labels[key] || roleLabel(mode, lang, key);
 }
 
 /** 탭 목록 — 첫 탭은 늘 축어록, 나머지 3개가 모드별 결과물입니다. */

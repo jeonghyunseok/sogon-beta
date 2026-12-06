@@ -69,12 +69,15 @@ async def main():
         await page.wait_for_timeout(500)
         tt = await page.evaluate("getComputedStyle(document.querySelector('.turn-txt')).fontSize")
         ok(tt in ("17.12px", "17px", "17.008px"), "verbatim turn text ≥17px", tt)
+        # 글자 크기는 헤더를 비우고 설정 모달로 옮겼습니다(조잡함 제거).
+        await page.click('[data-action="modal:settings"]'); await page.wait_for_timeout(350)
         await page.click('[data-action="fs:l"]'); await page.wait_for_timeout(300)
         ok(await page.evaluate("getComputedStyle(document.body).fontSize") == "18px", "toggle: large 18px")
         await page.click('[data-action="fs:xl"]'); await page.wait_for_timeout(300)
         ok(await page.evaluate("getComputedStyle(document.body).fontSize") == "20px", "toggle: xl 20px")
         await page.screenshot(path=f"{OUT}/31-v3-xl.png")
         await page.click('[data-action="fs:n"]'); await page.wait_for_timeout(300)
+        await page.click('.modal [data-action="modal:close"]'); await page.wait_for_timeout(300)
 
         print("3. 터치 타겟 · 레이아웃")
         hs = await page.evaluate("""() => [...document.querySelectorAll('.btn, .mini, .tab, .key')]

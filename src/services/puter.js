@@ -122,13 +122,21 @@ function toSegments(payload) {
   if (typeof payload === 'string') {
     return [{ start: 0, end: 0, speaker: 'c', text: payload.trim() }].filter((s) => s.text);
   }
+  const label = (raw) => {
+    const v = raw == null ? 'c' : String(raw);
+    if (v === 'A' || v === 'counselor' || v === 'k' || v === '0') return 'k';
+    if (v === 'B' || v === 'client' || v === 'c' || v === '1') return 'c';
+    if (v === 'C' || v === 'D' || v === 'other' || v === 'x') return 'x';
+    if (v === 'u') return 'u';
+    return v; // E, F, 2, 3 … → 병합 단계에서 k/c/x/s4 로
+  };
   const raw = payload.segments || payload.turns || payload.items || null;
   if (Array.isArray(raw)) {
     return raw
       .map((s) => ({
         start: Number(s.start || s.start_time || 0),
         end: Number(s.end || s.end_time || 0),
-        speaker: s.speaker === 'k' || s.speaker === 'c' || s.speaker === 'x' ? s.speaker : s.speaker === 'A' || s.speaker === 'counselor' ? 'k' : s.speaker === 'C' || s.speaker === 'D' || s.speaker === 'other' ? 'x' : 'c',
+        speaker: label(s.speaker),
         text: String(s.text || s.content || '').trim(),
       }))
       .filter((s) => s.text);

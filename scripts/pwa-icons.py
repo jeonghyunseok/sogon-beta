@@ -9,6 +9,7 @@
 """
 import asyncio
 import os
+import re
 import sys
 
 from playwright.async_api import async_playwright
@@ -37,12 +38,17 @@ async def main():
         browser = await p.chromium.launch()
         for name, size, maskable in TARGETS:
             page = await browser.new_page(viewport={"width": size, "height": size}, device_scale_factor=1)
-            svg = variant(maskable)
-            svg = svg.replace('width="512" height="512"', f'width="{size}" height="{size}"')
+            svg = re.sub(
+                r'(<svg\b[^>]*?)\s+width="512"\s+height="512"',
+                lambda m: f'{m.group(1)} width="{size}" height="{size}"',
+                variant(maskable),
+                count=1,
+            )
             bg = "#0F172A" if maskable else "transparent"
             await page.set_content(
                 f"<!doctype html><html><body style='margin:0;background:{bg}'>{svg}</body></html>"
             )
+            await page.wait_for_timeout(300)
             out = os.path.join(ROOT, name)
             await page.screenshot(
                 path=out,

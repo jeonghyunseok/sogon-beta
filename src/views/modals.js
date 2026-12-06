@@ -23,6 +23,8 @@ const head = (lang, title, sub) => `
 
 export function modal(state) {
   const lang = state.lang;
+  // 다이얼로그는 어떤 화면/모달 위에도 뜨는 확인 창입니다.
+  if (state.dialog) return dialogModal(state, lang);
   switch (state.modal) {
     case 'settings': return settingsModal(state, lang);
     case 'modes': return modesModal(state, lang);
@@ -150,12 +152,40 @@ function settingsModal(state, lang) {
           <button class="${s.transport === 'proxy' ? 'on' : ''}" data-action="set:transport:proxy">${esc(t(lang, 'settings.proxy'))}</button>
         </div>
         <p class="fhint">${esc(hint)}</p>
+        ${state.staticHost ? `<p class="fhint warn">${esc(L(lang, '이 주소는 정적 호스팅(GitHub Pages 등)입니다. 서버 프록시(/api)는 Vercel·Cloud Run처럼 API가 함께 배포된 곳에서만 동작합니다. 지금은 무료 AI 또는 내 키(BYOK)를 쓰세요.', 'This is a static host (GitHub Pages etc.). The server proxy (/api) works only where the API is deployed too, such as Vercel or Cloud Run. Use the free AI or your own key here.'))}</p>` : ''}
       </div>
 
-      ${s.transport === 'byok' ? `
+      ${s.transport === 'puter' ? '' : `
+      <div class="field">
+        <label for="set-engine">${esc(t(lang, 'settings.engine'))}</label>
+        <select id="set-engine" data-action="set:engine">
+          ${[['auto', t(lang, 'settings.engineAuto')], ['deepgram', t(lang, 'settings.engineDeepgram')], ['cloudflare', t(lang, 'settings.engineCloudflare')], ['openai', t(lang, 'settings.engineOpenai')]].map(([id, label]) => `<option value="${id}" ${(s.sttEngine || 'auto') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+        </select>
+        <p class="fhint">${esc(t(lang, 'settings.engineHint'))}</p>
+      </div>`}
+
+      ${s.transport === 'byok' && ['auto', 'openai'].includes(s.sttEngine || 'auto') ? `
       <div class="field">
         <label for="set-key">${esc(t(lang, 'settings.key'))} <em>${esc(t(lang, 'settings.keyHint'))}</em></label>
         <input id="set-key" type="password" autocomplete="off" spellcheck="false" value="${esc(s.apiKey || '')}" placeholder="sk-...">
+      </div>` : ''}
+
+      ${s.transport === 'byok' && ['auto', 'deepgram'].includes(s.sttEngine || 'auto') ? `
+      <div class="field">
+        <label for="set-deepgram">${esc(t(lang, 'settings.deepgramKey'))} <em>${esc(t(lang, 'settings.keyHint'))}</em></label>
+        <input id="set-deepgram" type="password" autocomplete="off" spellcheck="false" value="${esc(s.deepgramKey || '')}" placeholder="Deepgram API key">
+      </div>` : ''}
+
+      ${s.transport === 'byok' && ['auto', 'cloudflare'].includes(s.sttEngine || 'auto') ? `
+      <div class="two">
+        <div class="field">
+          <label for="set-cf-account">${esc(t(lang, 'settings.cfAccount'))}</label>
+          <input id="set-cf-account" type="text" autocomplete="off" spellcheck="false" value="${esc(s.cfAccountId || '')}" placeholder="Account ID">
+        </div>
+        <div class="field">
+          <label for="set-cf-token">${esc(t(lang, 'settings.cfToken'))}</label>
+          <input id="set-cf-token" type="password" autocomplete="off" spellcheck="false" value="${esc(s.cfToken || '')}" placeholder="API token">
+        </div>
       </div>` : ''}
 
       ${s.transport === 'proxy' ? `
@@ -165,12 +195,12 @@ function settingsModal(state, lang) {
       </div>` : ''}
 
       <div class="two">
-        <div class="field">
+        ${['auto', 'openai'].includes(s.sttEngine || 'auto') || s.transport === 'puter' ? `<div class="field">
           <label for="set-stt">${esc(t(lang, 'settings.stt'))}</label>
           <select id="set-stt">
             ${['gpt-4o-transcribe-diarize', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe*', 'whisper-1'].map((m) => `<option value="${m.replace('*', '')}" ${s.sttModel === m.replace('*', '') ? 'selected' : ''}>${m}</option>`).join('')}
           </select>
-        </div>
+        </div>` : ''}
         <div class="field">
           <label for="set-llm">${esc(t(lang, 'settings.llm'))}</label>
           <select id="set-llm">
@@ -196,7 +226,11 @@ function settingsModal(state, lang) {
           ${[0, 1, 3, 5, 10].map((m) => `<option value="${m}" ${Number(s.autoLockMin) === m ? 'selected' : ''}>${m ? m + ' ' + t(lang, 'common.minutes') : t(lang, 'sec.idleOff')}</option>`).join('')}
         </select>
       </div>
-      <button class="mini" data-action="modal:security">${icon('lock', 'xs')} ${esc(L(lang, 'PIN · 자동 잠금 · 전체 삭제', 'PIN, auto-lock, erase all'))}</button>
+      <div class="row-actions">
+        <button class="mini" data-action="modal:security">${icon('lock', 'xs')} ${esc(L(lang, 'PIN · 자동 잠금 · 전체 삭제', 'PIN, auto-lock, erase all'))}</button>
+        <button class="mini" data-action="lock">${icon('lock', 'xs')} ${esc(t(lang, 'nav.lock'))}</button>
+        <button class="mini" data-action="modal:pricing">${icon('doc', 'xs')} ${esc(t(lang, 'nav.pricing'))}</button>
+      </div>
 
       <div class="sub"><span>${esc(L(lang, '문의 수신', 'Inquiry delivery'))}</span></div>
       <div class="field">

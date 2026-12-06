@@ -13,21 +13,12 @@ export function topbar(state) {
   const freeAi = live && state.settings?.transport === 'puter';
   const chipLabel = freeAi ? t(lang, 'mode.puter') : live ? t(lang, 'mode.live') : t(lang, 'mode.demo');
   const chipTitle = freeAi ? t(lang, 'settings.puterNote') : live ? t(lang, 'mode.live') : t(lang, 'mode.demoHint');
-  const fs = state.fontScale || 'n';
-  const sizes = [
-    ['n', '13px', t(lang, 'fs.normal')],
-    ['l', '16px', t(lang, 'fs.large')],
-    ['xl', '19px', t(lang, 'fs.xl')],
-  ];
   return `
   <header class="top">
     <div class="top-l">
       <button class="brand" data-action="new" title="${esc(t(lang, 'nav.new'))}">
-        <span class="mark">${mark(22)}</span>
-        <span class="brand-txt">
-          <b>${esc(t(lang, 'app.brand'))}</b>
-          <i>${esc(t(lang, 'app.brandSub'))}</i>
-        </span>
+        <span class="mark">${mark(26)}</span>
+        <span class="brand-txt"><b>${esc(t(lang, 'app.brand'))}</b></span>
       </button>
       ${betaPill(lang)}
     </div>
@@ -35,9 +26,6 @@ export function topbar(state) {
       <button class="mode-chip" data-action="modal:modes" title="${esc(L(lang, '기록 모드 바꾸기', 'Change record mode'))}">
         ${icon(m.icon, 'sm')}<span class="mc-t">${esc(m.label[lang])}</span>${icon('chevron', 'xs')}
       </button>
-      <div class="fs" role="group" aria-label="${esc(t(lang, 'fs.label'))}">
-        ${sizes.map(([id, px, title], i) => `<button data-action="fs:${id}" class="${fs === id ? 'on' : ''}" aria-pressed="${fs === id}" title="${esc(title)}" style="font-size:${px}">${esc(lang === 'ko' ? '가' : ['M', 'L', 'XL'][i])}</button>`).join('')}
-      </div>
       <span class="chip ${live ? 'on' : ''}" data-action="modal:settings" title="${esc(chipTitle)}">
         <span class="dot"></span>${esc(chipLabel)}
       </span>
@@ -45,11 +33,8 @@ export function topbar(state) {
         <button data-action="lang:ko" class="${lang === 'ko' ? 'on' : ''}" aria-pressed="${lang === 'ko'}">KR</button>
         <button data-action="lang:en" class="${lang === 'en' ? 'on' : ''}" aria-pressed="${lang === 'en'}">EN</button>
       </div>
-      <button class="ibtn" data-action="theme:toggle" title="${esc(state.settings?.theme === 'dark' ? L(lang, '라이트 모드로', 'Light mode') : L(lang, '다크 모드로', 'Dark mode'))}">${icon(state.settings?.theme === 'dark' ? 'sun' : 'moon')}</button>
-      <button class="ibtn hide-sm" data-action="modal:settings" title="${esc(t(lang, 'nav.settings'))}">${icon('gear')}</button>
-      <button class="ibtn hide-sm" data-action="lock" title="${esc(t(lang, 'nav.lock'))}">${icon('lock')}</button>
-      <button class="ibtn only-sm" data-action="modal:menu" title="${esc(t(lang, 'nav.more'))}">${icon('more')}</button>
-      <button class="ibtn hide-sm" data-action="modal:pricing" title="${esc(t(lang, 'nav.pricing'))}">${icon('doc')}</button>
+      <button class="ibtn" data-action="modal:settings" title="${esc(t(lang, 'nav.settings'))}" aria-label="${esc(t(lang, 'nav.settings'))}">${icon('gear')}</button>
+      <button class="ibtn only-sm" data-action="modal:menu" title="${esc(t(lang, 'nav.more'))}" aria-label="${esc(t(lang, 'nav.more'))}">${icon('more')}</button>
     </div>
   </header>`;
 }

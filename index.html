@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uDV5GEMEwDd8Z+DAiXURLs1FKFNvoDFA5in5LIEsGn4=' 'sha256-PxhsGaW/lJXspX03dUDGuZIf/0QjwMWMcCWSnhwKJAg=' https://js.puter.com; style-src 'self' 'sha256-j9ZSI6E2E0M64xu8vfao+C5UKdfSClaNFCFdS3GewL8=' 'sha256-ycyRFK1j35pG3EhJ/ZW9XOHhlr84E6RavEMxfIRZ5r4='; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.openai.com https://js.puter.com https://puter.com https://*.puter.com https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so https://docs.google.com https://script.google.com https://api.web3forms.com; media-src 'self' blob:; worker-src 'self'; frame-src 'self' https://js.puter.com https://*.puter.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uDV5GEMEwDd8Z+DAiXURLs1FKFNvoDFA5in5LIEsGn4=' 'sha256-8rNp/0sSwDsp4ICfPw2+/cP2iT7xTgPUL1UpsyF+KBU=' https://js.puter.com; style-src 'self' 'sha256-6vTi5NyB9urp5vGE+Rw/mVjVGk+vVfCexkaAxxTM/e8=' 'sha256-ycyRFK1j35pG3EhJ/ZW9XOHhlr84E6RavEMxfIRZ5r4='; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.openai.com https://api.deepgram.com https://api.cloudflare.com https://js.puter.com https://puter.com https://*.puter.com https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so https://docs.google.com https://script.google.com https://api.web3forms.com; media-src 'self' blob:; worker-src 'self'; frame-src 'self' https://js.puter.com https://*.puter.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>소곤 · Sogon — 상담 축어록 · 수퍼비전 노트</title>
   <meta name="description" content="상담 회기 녹음을 올리면 개인정보를 먼저 가리고, 축어록·상담일지·사례개념화를 수퍼비전 형식으로 정리합니다. 한국어/영어. 무료 베타." />
@@ -2506,6 +2506,128 @@ html[data-fs="xl"] { font-size: 20px; }
 }
 @media (max-width: 620px) { .grid-form .pii-add { margin-top: 2px; } }
 
+/* ============================================================
+   v0.9.0-beta.3 — 디자인 폴리싱
+   투박한 테두리 대신 명도 차이와 부드러운 그림자로 계층을 만들고,
+   헤더는 브랜드·모드·상태·설정만 남깁니다. (토스·애플식 미니멀)
+   ============================================================ */
+
+:root {
+  --line: #eaedf0;
+  --line-2: #dfe3e8;
+  --shadow-card: 0 2px 12px rgba(15, 23, 42, 0.04);
+  --shadow-pop: 0 18px 44px rgba(15, 23, 42, 0.13);
+  --r: 18px;
+  --r-sm: 11px;
+}
+
+body { line-height: 1.58; letter-spacing: -0.008em; }
+
+h1, h2, h3, h4 { letter-spacing: -0.03em; line-height: 1.25; }
+
+/* 상단 바 — 60px, 헤어라인 대신 아주 옅은 경계 */
+.top {
+  height: 60px;
+  padding: 0 18px;
+  background: rgba(242, 244, 246, 0.86);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.045);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+}
+.top-r { gap: 6px; }
+.brand { padding: 4px 8px 4px 2px; border-radius: 12px; }
+.brand-txt b { font-size: 1.04rem; letter-spacing: -0.03em; }
+.mark { border-radius: 8px; overflow: hidden; box-shadow: 0 2px 6px rgba(11, 18, 32, 0.18); }
+
+.mode-chip {
+  height: 34px;
+  padding: 0 10px 0 11px;
+  border: none;
+  background: var(--sheet);
+  box-shadow: var(--shadow-card);
+  border-radius: 11px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.mode-chip:hover { background: #fff; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07); }
+
+.chip {
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  background: var(--sheet);
+  box-shadow: var(--shadow-card);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.chip.on { background: var(--blue-tint); color: var(--pii-ink); box-shadow: none; }
+
+.lang { border: none; background: var(--sheet); box-shadow: var(--shadow-card); border-radius: 10px; padding: 2px; }
+.lang button { border-radius: 8px; height: 26px; padding: 0 0.5rem; font-size: 0.76rem; font-weight: 650; color: var(--faint); }
+.lang button.on { background: var(--ink); color: #fff; }
+
+.ibtn { border-radius: 10px; }
+.ibtn:hover { background: rgba(15, 23, 42, 0.05); }
+
+/* 카드 — 테두리 대신 미세한 명도·그림자 */
+.sheet, .scard, .modal, .rail {
+  border-color: rgba(15, 23, 42, 0.045);
+  box-shadow: var(--shadow-card);
+}
+.modal { box-shadow: var(--shadow-pop); }
+.sheet { border-radius: var(--r); }
+.scard { border-radius: var(--r); }
+
+/* 탭 — 밑줄 하나만 */
+.tabs { gap: 4px; border-bottom: 1px solid rgba(15, 23, 42, 0.06); }
+.tab { border-radius: 10px 10px 0 0; }
+
+/* 버튼 — 높이·라운드 통일 */
+.btn { border-radius: 12px; border-color: rgba(15, 23, 42, 0.06); box-shadow: var(--shadow-card); }
+.btn.ink { box-shadow: 0 6px 18px rgba(25, 31, 40, 0.16); }
+.mini { border-radius: 10px; }
+
+/* 축어록 — 카드 사이 여백, 화자 칩은 알약형 */
+.turns { display: flex; flex-direction: column; gap: 2px; }
+.turn { border-radius: 12px; }
+.sp { border-radius: 999px; font-weight: 650; }
+.sp.x { background: #fff4e5; color: #9a5b00; }
+.sp.u { background: #f1f3f5; color: #6b7684; }
+.turn.u { border-left-color: #cfd6dd; }
+
+/* 설정 모달 — 보조 버튼 줄 */
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.row-actions .mini { min-height: 38px; }
+
+/* 폼 — 테두리 대신 옅은 배경 */
+.field input, .field select, .field textarea, .modal input, .modal select, .modal textarea {
+  border-color: rgba(15, 23, 42, 0.07);
+  background: var(--sheet-2);
+  border-radius: 11px;
+}
+.field input:focus, .field select:focus, .field textarea:focus { background: #fff; border-color: var(--blue); }
+
+/* 세션 머리 */
+.sess-head h1 { font-size: 1.46rem; letter-spacing: -0.035em; }
+
+/* 모바일 — 여백은 넉넉히, 헤더는 더 조용히 */
+@media (max-width: 620px) {
+  .top { padding: 0 12px; height: 56px; }
+  .brand-txt b { font-size: 1rem; }
+  .mode-chip { height: 32px; padding: 0 8px; }
+  .chip { display: none; }
+  .sheet, .scard { border-radius: 16px; }
+}
+
+/* v0.9.0-beta.3 — 모바일 모드 칩은 이름을 보여 줍니다(빈 칩 방지) */
+@media (max-width: 620px) {
+  .mode-chip .mc-t { display: inline; max-width: 72px; }
+  .mark { box-shadow: 0 3px 8px rgba(29, 78, 216, 0.28); }
+}
+
+/* v0.9.0-beta.3 — 경고 힌트(정적 호스팅에서 프록시 불가 안내) */
+.fhint.warn { color: #9a5b00; background: #fff7e8; border-radius: 10px; padding: 8px 10px; line-height: 1.5; }
+
 </style>
 </head>
 <body>
@@ -2578,7 +2700,7 @@ const STR = {
   'wb.tab.mic': { ko: '마이크 녹음', en: 'Record' },
   'wb.tab.sample': { ko: '샘플', en: 'Sample' },
   'wb.drop.title': { ko: '녹음 파일을 여기에 놓으세요', en: 'Drop the session audio here' },
-  'wb.drop.hint': { ko: 'mp3 · m4a · wav · webm · 최대 500MB', en: 'mp3 · m4a · wav · webm · up to 500 MB' },
+  'wb.drop.hint': { ko: 'mp3 · m4a · wav · webm · 50분까지 자동 분할', en: 'mp3 · m4a · wav · webm · split up to 50 min' },
   'wb.choose': { ko: '파일 선택', en: 'Choose file' },
   'wb.mic.title': { ko: '마이크로 바로 녹음', en: 'Record with the microphone' },
   'wb.mic.hint': { ko: '녹음은 메모리에만 있고, 전사가 끝나면 즉시 버립니다.', en: 'Audio stays in memory and is discarded the moment transcription ends.' },
@@ -2741,6 +2863,18 @@ const STR = {
   'settings.proxyUrl': { ko: '프록시 주소', en: 'Proxy base URL' },
   'settings.proxyHint': { ko: '/api 또는 https://your-host/api', en: '/api or https://your-host/api' },
   'settings.stt': { ko: '전사 모델', en: 'Transcription model' },
+  'settings.engine': { ko: '전사 엔진', en: 'Transcription engine' },
+  'settings.engineAuto': { ko: '자동 — 있는 키로 고름', en: 'Auto — use the available key' },
+  'settings.engineDeepgram': { ko: '축어록 — Deepgram Nova-3 (화자분리)', en: 'Verbatim — Deepgram Nova-3 (diarization)' },
+  'settings.engineCloudflare': { ko: '빠른정리 — Cloudflare Whisper (화자 미분리)', en: 'Fast note — Cloudflare Whisper (no diarization)' },
+  'settings.engineOpenai': { ko: 'OpenAI — 기존 호환 (2027-02-26 종료 예정)', en: 'OpenAI — legacy (sunset 2027-02-26)' },
+  'settings.engineHint': {
+    ko: '축어록은 화자를 나누고, 빠른정리는 일지·개념화용으로 화자 없이 빠르게 전사합니다. 키는 이 브라우저 금고에만 저장됩니다.',
+    en: 'The verbatim engine separates speakers; the fast engine transcribes without diarization for notes. Keys stay in this browser’s vault.',
+  },
+  'settings.deepgramKey': { ko: 'Deepgram API 키', en: 'Deepgram API key' },
+  'settings.cfAccount': { ko: 'Cloudflare 계정 ID', en: 'Cloudflare account ID' },
+  'settings.cfToken': { ko: 'Cloudflare API 토큰', en: 'Cloudflare API token' },
   'settings.llm': { ko: '분석 모델', en: 'Analysis model' },
   'settings.scope': { ko: '키 보관', en: 'Remember key' },
   'settings.scopeMemory': { ko: '이번 탭에서만 (메모리)', en: 'This tab only (memory)' },
@@ -4602,6 +4736,8 @@ const DEFAULT_SETTINGS = {
   mode: 'counseling',
   // 1순위: 무료 AI(Puter, 키 입력 없음) → 2순위: 내 키(BYOK) → 3순위: 자체 서버
   transport: 'puter',
+  // 전사 엔진: auto | deepgram(축어록·화자분리) | cloudflare(빠른정리) | openai(기존)
+  sttEngine: 'auto',
   proxyBase: '/api',
   sttModel: 'gpt-4o-transcribe-diarize',
   llmModel: 'gpt-4o-mini',
@@ -4630,11 +4766,15 @@ function loadSettings() {
     customPii: { ko: [], en: [] },
     noteFormat: { ...DEFAULT_SETTINGS.noteFormat, ...(stored.noteFormat || {}) },
     apiKey: '',
+    deepgramKey: '',
+    cfAccountId: '',
+    cfToken: '',
   };
 }
 
 function saveSettings(settings) {
-  const { apiKey, customPii, ...rest } = settings;
+  // 키는 금고(AES-GCM)에만 — localStorage 평문에는 절대 남기지 않습니다.
+  const { apiKey, deepgramKey, cfAccountId, cfToken, customPii, ...rest } = settings;
   safe.set(window.localStorage, KEY_SETTINGS, JSON.stringify(rest));
 }
 
@@ -5199,8 +5339,77 @@ const MODES = {
   },
 };
 
+/* ── 화자 라벨 ───────────────────────────────────────────────
+ * k = 기록하는 사람, c = 주 대상, x = 그 밖의 등장인물,
+ * u = 화자 미분리(빠른정리 엔진 — 화자분리를 하지 않는 엔진의 결과).
+ * 전사 결과가 s3·P02·spk2 같은 다른 id를 써도 모드 역할에 맞는 라벨을 만듭니다.
+ * 라벨은 화면·Word·PDF·Markdown·TXT·JSON·CSV가 모두 이 함수를 통해 읽습니다.
+ */
+
+const UNLABELED = ROLE('화자 미분리', 'Unlabeled', '미', 'U');
+
+/** 모드에 3번째 역할(x)이 없을 때 쓸 기본 이름 */
+const EXTRA_ROLE = {
+  counseling: ROLE('참여자', 'Participant', '참', 'Pt'),
+  research: ROLE('참여자', 'Participant', '참', 'P'),
+  legal: ROLE('상대방', 'Opposing party', '대', 'Op'),
+  hr: ROLE('참석자', 'Attendee', '참', 'At'),
+  edu: ROLE('학부모', 'Parent', '학부', 'P'),
+};
+
 function modeConfig(mode) {
   return MODES[mode] || MODES[DEFAULT_MODE];
+}
+
+/** 그 밖의 등장인물 역할 — 모드에 x 가 있으면 그것, 없으면 모드별 기본 이름 */
+function extraRole(mode) {
+  const m = modeConfig(mode);
+  return m.roles.x || EXTRA_ROLE[m.id] || m.roles.c;
+}
+
+function bracketed(m, label) {
+  return m.bracket ? `[${label}]` : label;
+}
+
+/** 참여자 코드 다음 번호 — P01 → P02 (자릿수 유지) */
+function nextCode(session, extra) {
+  const base = String((session && session.client && session.client.code) || 'P01');
+  const hit = /^(.*?)(\d+)$/.exec(base);
+  const head = hit ? hit[1] : 'P';
+  const num = hit ? Number(hit[2]) : 1;
+  const width = hit ? hit[2].length : 2;
+  return `${head}${String(num + extra).padStart(width, '0')}`;
+}
+
+/**
+ * 이 기록에 등장하는 모든 화자의 표시 이름.
+ * { k: '상담자', c: '내담자', x: '참여자', s4: '참여자 2', u: '화자 미분리' }
+ */
+function buildSpeakerLabels(mode, lang, session) {
+  const m = modeConfig(mode);
+  const out = {};
+  out.k = roleLabel(mode, lang, 'k');
+  const cBase = m.roles.c.label[lang];
+  out.c = bracketed(m, m.code ? `${cBase} ${nextCode(session, 0)}` : cBase);
+  out.u = UNLABELED.label[lang];
+
+  const order = [];
+  const add = (sp) => {
+    const key = sp == null ? '' : String(sp);
+    if (!key || key === 'k' || key === 'c' || key === 'u' || order.includes(key)) return;
+    order.push(key);
+  };
+  ((session && session.turns) || []).forEach((turn) => add(turn && turn.sp));
+  ((session && session.speakers) || []).forEach((sp) => add(sp && sp.id));
+
+  order.forEach((sp, i) => {
+    const custom = ((session && session.speakers) || []).find((s) => s && String(s.id) === sp && s.label);
+    if (custom) { out[sp] = bracketed(m, String(custom.label)); return; }
+    if (m.code) { out[sp] = bracketed(m, `${cBase} ${nextCode(session, i + 1)}`); return; }
+    const base = extraRole(mode).label[lang];
+    out[sp] = bracketed(m, i === 0 ? base : `${base} ${i + 1}`);
+  });
+  return out;
 }
 
 function isMode(mode) {
@@ -5210,13 +5419,15 @@ function isMode(mode) {
 /** 화자 역할 라벨 — bracket 모드면 [의뢰인] 처럼 대괄호로 감쌉니다. */
 function roleLabel(mode, lang, sp) {
   const m = modeConfig(mode);
-  const r = m.roles[sp] || m.roles.c;
-  return m.bracket ? `[${r.label[lang]}]` : r.label[lang];
+  if (sp === 'u') return UNLABELED.label[lang];
+  const r = m.roles[sp] || extraRole(mode);
+  return bracketed(m, r.label[lang]);
 }
 
 function roleShort(mode, lang, sp) {
+  if (sp === 'u') return UNLABELED.short[lang];
   const m = modeConfig(mode);
-  const r = m.roles[sp] || m.roles.c;
+  const r = m.roles[sp] || extraRole(mode);
   return r.short[lang];
 }
 
@@ -5226,14 +5437,11 @@ function participantCode(mode, session) {
   return (session && session.client && session.client.code) || 'P01';
 }
 
-/** 화자 이름 + 코드: [참여자 P01] */
+/** 화자 이름 + 코드: [참여자 P01] · 등장 순서대로 P02, P03… */
 function speakerTag(mode, lang, sp, session) {
-  const m = modeConfig(mode);
-  if (!m.bracket) return roleLabel(mode, lang, sp);
-  const code = sp === 'c' ? participantCode(mode, session) : '';
-  const base = roleLabel(mode, lang, sp);
-  if (!code) return base;
-  return base.replace(/\]$/, ` ${code}]`);
+  const key = sp == null || sp === '' ? 'c' : String(sp);
+  const labels = buildSpeakerLabels(mode, lang, session);
+  return labels[key] || roleLabel(mode, lang, key);
 }
 
 /** 탭 목록 — 첫 탭은 늘 축어록, 나머지 3개가 모드별 결과물입니다. */
@@ -5439,7 +5647,7 @@ function exportTitle(mode, lang) {
   return (titles[mode] || titles.counseling)[lang];
 }
 
-return { MODE_IDS, DEFAULT_MODE, MODES, modeConfig, isMode, roleLabel, roleShort, participantCode, speakerTag, modeTabs, jsonSchema, systemPrompt, probesPrompt, exportTitle };
+return { MODE_IDS, DEFAULT_MODE, MODES, modeConfig, extraRole, buildSpeakerLabels, isMode, roleLabel, roleShort, participantCode, speakerTag, modeTabs, jsonSchema, systemPrompt, probesPrompt, exportTitle };
 })();
 __mods['model.js'] = (function() {
 /**
@@ -5606,13 +5814,13 @@ function speakerStats(session) {
   const turns = (session && session.turns) || [];
   const k = turns.filter((t) => t.sp === 'k').length;
   const c = turns.filter((t) => t.sp === 'c').length;
-  const x = turns.filter((t) => t.sp === 'x').length;
-  const total = k + c + x || 1;
+  const x = turns.filter((t) => t.sp !== 'k' && t.sp !== 'c').length;
+  const total = turns.length || 1;
   return {
     k,
     c,
     x,
-    total: k + c + x,
+    total: turns.length,
     kRatio: Math.round((k / total) * 100),
     cRatio: Math.round((c / total) * 100),
     xRatio: Math.round((x / total) * 100),
@@ -5620,14 +5828,26 @@ function speakerStats(session) {
   };
 }
 
-/** 수련 제출용 순번: 상1 / 내1 / 상2 … (연구 모드는 연1 / 참1) */
+/** 수련 제출용 순번: 상1 / 내1 / 상2 … (연구 모드는 연1 / 참1, 추가 참여자는 참2…) */
 function buildNumbering(session, lang) {
   const map = {};
-  const counts = { k: 0, c: 0, x: 0 };
   const mode = sessionMode(session);
-  (session.turns || []).forEach((t) => {
-    const sp = t.sp === 'x' ? 'x' : t.sp === 'k' ? 'k' : 'c';
+  const turns = session.turns || [];
+  const counts = {};
+  const extras = [];
+  turns.forEach((t) => {
+    const sp = String(t.sp || 'c');
+    if (sp !== 'k' && sp !== 'c' && sp !== 'u' && !extras.includes(sp)) extras.push(sp);
+  });
+  turns.forEach((t) => {
+    const sp = String(t.sp || 'c');
+    if (sp === 'u') { map[t.id] = ''; return; }
     counts[sp] = (counts[sp] || 0) + 1;
+    if (extras.includes(sp)) {
+      // 상담자·내담자와 숫자가 겹치지 않게: 참2-1 = 참여자 2의 첫 발화
+      map[t.id] = `${roleShort(mode, lang, sp)}${extras.indexOf(sp) + 2}-${counts[sp]}`;
+      return;
+    }
     map[t.id] = `${roleShort(mode, lang, sp)}${counts[sp]}`;
   });
   return map;
@@ -5783,8 +6003,8 @@ __mods['lib/export.js'] = (function() {
  * 모든 셀은 CSV 수식 인젝션·마크다운 표 깨짐을 막도록 safe.js 를 거칩니다.
  */
 const { t, L, formatDate } = __req('i18n.js');
-const { SPEAKER, formatSections, buildNumbering } = __req('model.js');
-const { modeConfig, roleLabel, speakerTag } = __req('lib/modes.js');
+const { formatSections, buildNumbering } = __req('model.js');
+const { modeConfig, roleLabel, speakerTag, buildSpeakerLabels } = __req('lib/modes.js');
 const { csvRow, mdCell, mdText } = __req('lib/safe.js');
 const BOM = '\ufeff';
 
@@ -5814,7 +6034,7 @@ function header(session, lang, kind) {
 /* ── 임상 상담 ──────────────────────────────────────────── */
 
 function toMarkdown(session, { lang = 'ko', mask = (x) => x, format = 'soap', numbering = false, scope = 'all' } = {}) {
-  const sp = SPEAKER[lang] || SPEAKER.ko;
+  const mode = session.mode || 'counseling';
   const num = numbering ? buildNumbering(session, lang) : {};
   const out = [];
   const M = (x) => mdText(x == null ? '' : mask(String(x)));
@@ -5822,7 +6042,7 @@ function toMarkdown(session, { lang = 'ko', mask = (x) => x, format = 'soap', nu
   if (scope === 'all' || scope === 'verbatim') {
     out.push(...header(session, lang, t(lang, 'tabs.verbatim')));
     (session.turns || []).forEach((turn) => {
-      const who = turn.sp === 'k' ? sp.k : sp.c;
+      const who = speakerTag(mode, lang, turn.sp, session);
       const tag = turn.tech ? ` 〔${turn.tech}〕` : '';
       const n = num[turn.id] ? `${num[turn.id]} ` : '';
       out.push(`**${n}${turn.t} · ${who}**${tag}`);
@@ -5959,7 +6179,7 @@ function toResearchMarkdown(session, { lang = 'ko', mask = (x) => x, numbering =
 
 const SOURCE_LABEL = (mode, lang, src) => {
   if (src === 'client') return modeConfig(mode).roles.c.label[lang];
-  if (src === 'other') return (modeConfig(mode).roles.x || modeConfig(mode).roles.c).label[lang];
+  if (src === 'other') return roleLabel(mode, lang, 'x').replace(/^\[|\]$/g, '');
   if (src === 'counselor') return modeConfig(mode).roles.k.label[lang];
   return '';
 };
@@ -6149,12 +6369,18 @@ function toJSON(session, { lang = 'ko', mask = (x) => x } = {}) {
     time: session.time,
     duration: session.durationLabel,
     setting: session.setting,
-    redaction: { applied: true, roles: Object.fromEntries(m.roleOrder.map((sp) => [sp, roleLabel(mode, lang, sp)])) },
+    redaction: {
+      applied: true,
+      roles: Object.fromEntries(m.roleOrder.map((sp) => [sp, roleLabel(mode, lang, sp)])),
+      // 다자 화자: 기록에 등장한 모든 화자 id → 표시 이름 (k/c/x 외 s4, P02 …)
+      speakers: buildSpeakerLabels(mode, lang, session),
+    },
     participant: { code: session.client?.code || '', label: session.client?.label || '', note: session.client?.note || '' },
     turns: (session.turns || []).map((t, i) => ({
       i,
       time: t.t,
       speaker: t.sp,
+      speakerLabel: speakerTag(mode, lang, t.sp, session),
       codes: t.codes || [],
       text: M(t.text),
     })),
@@ -6243,6 +6469,462 @@ async function copyText(text) {
 }
 
 return { fileName, toMarkdown, toResearchMarkdown, toStructuredMarkdown, toCodingCSV, toStructuredCSV, toText, toWordHTML, toJSON, downloadFile, copyText };
+})();
+__mods['lib/audio-chunker.js'] = (function() {
+/**
+ * 긴 녹음 → 16kHz 모노 WAV 청크
+ * ------------------------------------------------------------------
+ * 50분 회기(m4a 25~50MB)는 어느 경로로도 한 번에 들어가지 않습니다.
+ *   · 무료 AI(Puter) 25MB · Vercel 프록시 4.5MB/60초 · OpenAI 전사 25MB
+ *   · OpenAI 화자분리 모델은 출력 2,000토큰 상한이라 50분을 한 번에 못 담습니다.
+ *
+ * 그래서 브라우저 안에서(음성은 서버로 보내지 않습니다):
+ *   1) WebAudio 로 디코딩하며 16kHz 모노로 다운샘플 (50분 ≈ 96MB PCM → 청크로 나눠 전송)
+ *   2) 10분 또는 바이트 한도(3.5MB 등)마다 자르되, 경계는 **무음 지점**을 우선 고릅니다.
+ *   3) 청크별 전사 결과의 start/end 에 청크 오프셋을 더해 하나의 축어록으로 병합합니다.
+ *
+ * 브라우저가 디코딩하지 못하는 형식이면 안전하게 원본 1개 청크로 되돌립니다(fallback).
+ * 그때는 부르는 쪽이 크기 한도를 확인해 안내합니다.
+ */
+
+const TARGET_RATE = 16000;
+const BYTES_PER_SEC = TARGET_RATE * 2; // 16-bit mono
+const HEADER_BYTES = 44;
+
+/** 엔진별 청크 한도 — 초와 바이트 중 작은 쪽으로 자릅니다. */
+const CHUNK_LIMITS = {
+  openai: { maxSeconds: 600, maxBytes: 20 * 1024 * 1024 },      // 10분 · 25MB 한도
+  puter: { maxSeconds: 600, maxBytes: 20 * 1024 * 1024 },       // 10분 · 25MiB 한도
+  proxy: { maxSeconds: 600, maxBytes: 3.5 * 1024 * 1024 },      // Vercel 4.5MB 본문
+  deepgram: { maxSeconds: 1200, maxBytes: 90 * 1024 * 1024 },   // 2GB 한도, 20분씩
+  cloudflare: { maxSeconds: 600, maxBytes: 20 * 1024 * 1024 },
+};
+
+class DecodeError extends Error {
+  constructor(message = 'decode') {
+    super(message);
+    this.name = 'DecodeError';
+    this.code = 'decode';
+  }
+}
+
+function decoderAvailable() {
+  const C = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  return typeof C === 'function';
+}
+
+/** 바이트 → 초 (WAV PCM16 모노 기준) */
+function secondsForBytes(bytes) {
+  return Math.max(1, Math.floor((bytes - HEADER_BYTES) / BYTES_PER_SEC));
+}
+
+/**
+ * 오디오 Blob → { samples: Float32Array(16k mono), durationSec }
+ * OfflineAudioContext 를 16kHz 로 만들면 decodeAudioData 가 그 레이트로 리샘플합니다.
+ */
+async function decodeMono16k(blob) {
+  const C = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  if (typeof C !== 'function') throw new DecodeError('no-audio-context');
+  let bytes;
+  try {
+    bytes = await blob.arrayBuffer();
+  } catch {
+    throw new DecodeError('read-failed');
+  }
+  let decoded;
+  try {
+    const ctx = new C(1, 1, TARGET_RATE);
+    decoded = await ctx.decodeAudioData(bytes);
+  } catch {
+    throw new DecodeError('unsupported-audio');
+  }
+  if (!decoded || !decoded.length) throw new DecodeError('empty-audio');
+
+  const length = decoded.length;
+  const channels = Math.max(1, decoded.numberOfChannels || 1);
+  let mono = new Float32Array(length);
+  for (let ch = 0; ch < channels; ch += 1) {
+    const data = decoded.getChannelData(ch);
+    for (let i = 0; i < length; i += 1) mono[i] += data[i] / channels;
+  }
+
+  const rate = Number(decoded.sampleRate) || TARGET_RATE;
+  if (Math.abs(rate - TARGET_RATE) > 1) {
+    // 일부 브라우저가 리샘플하지 않는 경우를 위한 선형 보간(짧은 파일 위주).
+    const ratio = rate / TARGET_RATE;
+    const n = Math.max(1, Math.floor(length / ratio));
+    const small = new Float32Array(n);
+    for (let i = 0; i < n; i += 1) {
+      const pos = i * ratio;
+      const i0 = pos | 0;
+      const f = pos - i0;
+      const a = mono[i0] || 0;
+      const b = mono[i0 + 1] == null ? a : mono[i0 + 1];
+      small[i] = a * (1 - f) + b * f;
+    }
+    mono = small;
+  }
+  return { samples: mono, durationSec: mono.length / TARGET_RATE };
+}
+
+/** 한 청크의 최대 샘플 수 (초·바이트 한도 중 작은 쪽) */
+function chunkSamples(limits = {}) {
+  const maxSeconds = Math.max(5, Number(limits.maxSeconds) || 600);
+  const maxBytes = Math.max(64 * 1024, Number(limits.maxBytes) || 20 * 1024 * 1024);
+  return Math.min(maxSeconds * TARGET_RATE, secondsForBytes(maxBytes) * TARGET_RATE);
+}
+
+/** 무음에 가까운 지점 — 이상적 경계 ±12초 안에서 에너지가 가장 낮은 창 */
+function findQuietCut(samples, from, ideal, maxCut) {
+  const window = Math.floor(TARGET_RATE * 0.25);
+  const lo = Math.max(from + TARGET_RATE, ideal - TARGET_RATE * 12);
+  const hi = Math.min(maxCut, ideal + TARGET_RATE * 12);
+  if (hi - lo < window * 2) return Math.min(ideal, maxCut);
+  let best = ideal;
+  let bestEnergy = Infinity;
+  for (let p = lo; p + window <= hi; p += window) {
+    let energy = 0;
+    for (let i = p; i < p + window; i += 16) energy += samples[i] * samples[i];
+    if (energy < bestEnergy) { bestEnergy = energy; best = p; }
+  }
+  return best;
+}
+
+/** 샘플 배열 → [{start,end}] (end 배타) */
+function planChunks(samples, limits = {}) {
+  return planChunksFor(samples, limits);
+}
+
+/** 같은 일을 샘플을 인자로 받는 형태로도 제공(테스트·명시성). */
+function planChunksFor(samples, limits = {}) {
+  const cap = chunkSamples(limits);
+  const length = samples ? samples.length : 0;
+  if (!length || length <= cap) return [{ start: 0, end: length }];
+  const out = [];
+  let cursor = 0;
+  while (cursor < length) {
+    const remaining = length - cursor;
+    if (remaining <= cap) { out.push({ start: cursor, end: length }); break; }
+    const ideal = cursor + cap;
+    const end = findQuietCut(samples, cursor, ideal, length);
+    out.push({ start: cursor, end: end > cursor + TARGET_RATE ? end : ideal });
+    cursor = out[out.length - 1].end;
+  }
+  return out;
+}
+
+/** Float32 샘플 구간 → WAV(PCM16 mono 16k) Blob */
+function encodeWav(samples, start = 0, end = samples.length) {
+  const n = Math.max(0, end - start);
+  const buffer = new ArrayBuffer(HEADER_BYTES + n * 2);
+  const view = new DataView(buffer);
+  const str = (offset, text) => {
+    for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+  };
+  str(0, 'RIFF');
+  view.setUint32(4, 36 + n * 2, true);
+  str(8, 'WAVE');
+  str(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);            // PCM
+  view.setUint16(22, 1, true);            // mono
+  view.setUint32(24, TARGET_RATE, true);
+  view.setUint32(28, TARGET_RATE * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  str(36, 'data');
+  view.setUint32(40, n * 2, true);
+  let offset = HEADER_BYTES;
+  for (let i = 0; i < n; i += 1) {
+    const s = Math.max(-1, Math.min(1, samples[start + i] || 0));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    offset += 2;
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+/**
+ * 녹음 → 청크 배열.
+ * @returns {{fallback:boolean, durationSec:number, chunks:{blob:Blob,offsetSec:number,durationSec:number,index:number,total:number,filename:string}[]}}
+ */
+async function prepareChunks(blob, limits = {}, { filename = 'session.wav', onProgress } = {}) {
+  let decoded;
+  try {
+    decoded = await decodeMono16k(blob);
+  } catch (e) {
+    return {
+      fallback: true,
+      durationSec: 0,
+      reason: e && e.code ? e.code : 'decode',
+      chunks: [{ blob, offsetSec: 0, durationSec: 0, index: 0, total: 1, filename }],
+    };
+  }
+  const { samples, durationSec } = decoded;
+  const ranges = planChunksFor(samples, limits);
+  const base = String(filename || 'session.wav').replace(/\.[^.]+$/, '') || 'session';
+  const chunks = ranges.map((range, i) => {
+    const chunk = {
+      blob: encodeWav(samples, range.start, range.end),
+      offsetSec: range.start / TARGET_RATE,
+      durationSec: (range.end - range.start) / TARGET_RATE,
+      index: i,
+      total: ranges.length,
+      filename: ranges.length > 1 ? `${base}-p${i + 1}.wav` : `${base}.wav`,
+    };
+    if (onProgress) onProgress({ index: i, total: ranges.length, offsetSec: chunk.offsetSec });
+    return chunk;
+  });
+  return { fallback: false, durationSec, chunks };
+}
+
+/**
+ * 청크별 전사 결과 병합.
+ * 각 청크의 화자 번호는 요청마다 다시 매겨지므로, 같은 번호는 이전 청크의 역할을 이어받습니다.
+ * (2인 회기에서 안정적. 3인 이상의 자동 클러스터링은 다음 단계 — 수동 병합 전까지의 휴리스틱.)
+ */
+function mergeChunkResults(parts) {
+  const out = [];
+  let mapping = {};
+  // 제공자 라벨 → 역할 (의미가 정해진 라벨은 그대로, 숫자 라벨은 청크별로 이어받음)
+  const canonical = (raw) => {
+    const v = String(raw);
+    if (v === 'A' || v === 'k' || v === 'counselor') return 'k';
+    if (v === 'B' || v === 'c' || v === 'client') return 'c';
+    if (v === 'C' || v === 'D' || v === 'x' || v === 'other') return 'x';
+    if (v === 'u' || v === '') return 'u';
+    return null;
+  };
+  parts.forEach((part) => {
+    const segments = Array.isArray(part && part.segments) ? part.segments : [];
+    const labels = [];
+    segments.forEach((seg) => {
+      const raw = seg && seg.speaker != null ? String(seg.speaker) : 'u';
+      if (!labels.includes(raw)) labels.push(raw);
+    });
+    const next = {};
+    labels.forEach((raw) => {
+      const fixed = canonical(raw);
+      if (fixed) next[raw] = fixed;
+      else if (mapping[raw]) next[raw] = mapping[raw];
+    });
+    const used = new Set(Object.values(next));
+    const free = ['k', 'c', 'x'].filter((role) => !used.has(role));
+    let extra = 3;
+    labels.forEach((raw) => {
+      if (next[raw]) return;
+      if (raw === 'u') { next[raw] = 'u'; return; }
+      const role = free.shift() || `s${++extra}`;
+      next[raw] = role;
+    });
+    mapping = next;
+    const offset = Number(part && part.offsetSec) || 0;
+    segments.forEach((seg) => {
+      const raw = seg && seg.speaker != null ? String(seg.speaker) : 'u';
+      const text = String((seg && seg.text) || '').trim();
+      if (!text) return;
+      out.push({
+        start: Number(seg.start || 0) + offset,
+        end: Number(seg.end || 0) + offset,
+        speaker: next[raw] || 'u',
+        text,
+      });
+    });
+  });
+  out.sort((a, b) => a.start - b.start);
+  return out;
+}
+
+return { TARGET_RATE, BYTES_PER_SEC, CHUNK_LIMITS, DecodeError, decoderAvailable, secondsForBytes, decodeMono16k, chunkSamples, findQuietCut, planChunks, planChunksFor, encodeWav, prepareChunks, mergeChunkResults };
+})();
+__mods['services/deepgram.js'] = (function() {
+/**
+ * Deepgram Nova-3 — 화자분리 축어록 엔진
+ * ------------------------------------------------------------------
+ * OpenAI 화자분리 모델(gpt-4o-transcribe-diarize)은 2027-02-26 서비스 종료 예정입니다.
+ * 소곤의 축어록은 Deepgram Nova-3 으로 옮길 수 있게 같은 인터페이스를 갖습니다.
+ *   · 한국어·영어, diarize=true → utterances 의 speaker 로 화자를 나눕니다.
+ *   · 키는 브라우저 금고(BYOK) 또는 서버 환경변수(프록시)에만 있습니다.
+ *
+ * 응답 정규화 결과: { segments:[{start,end,speaker,text}], durationSec, engine:'deepgram' }
+ * speaker 는 Deepgram 의 화자 번호(0,1,2…) 문자열이며, 병합 단계에서 k/c/x 로 매핑합니다.
+ */
+
+const DEEPGRAM_MODEL = 'nova-3';
+const ENDPOINT = 'https://api.deepgram.com/v1/listen';
+
+function deepgramKey(settings) {
+  return String((settings && settings.deepgramKey) || '').trim();
+}
+
+function deepgramReady(settings) {
+  return !!deepgramKey(settings);
+}
+
+/** 요청 URL — 테스트에서도 같은 함수를 씁니다. */
+function deepgramUrl(lang = 'ko') {
+  const q = new URLSearchParams({
+    model: DEEPGRAM_MODEL,
+    language: lang === 'ko' ? 'ko' : 'en',
+    diarize: 'true',
+    utterances: 'true',
+    smart_format: 'true',
+    punctuate: 'true',
+    filler_words: 'false',
+  });
+  return `${ENDPOINT}?${q.toString()}`;
+}
+
+/** 단어 배열 → 발화 묶음 (화자가 바뀌는 지점에서 자름) */
+function wordsToSegments(words) {
+  const out = [];
+  let cur = null;
+  (words || []).forEach((w) => {
+    if (!w || typeof w.start !== 'number') return;
+    const speaker = String(w.speaker == null ? 0 : w.speaker);
+    const text = String(w.punctuated_word || w.word || '').trim();
+    if (!text) return;
+    if (!cur || cur.speaker !== speaker) {
+      cur = { start: w.start, end: w.end == null ? w.start : w.end, speaker, text };
+      out.push(cur);
+    } else {
+      cur.text = `${cur.text} ${text}`.replace(/\s+([,.!?])/g, '$1');
+      cur.end = w.end == null ? cur.end : w.end;
+    }
+  });
+  return out;
+}
+
+/** Deepgram 응답 → 표준 세그먼트 */
+function normalizeDeepgram(payload) {
+  const results = (payload && payload.results) || {};
+  const utterances = Array.isArray(results.utterances) ? results.utterances : [];
+  let segments;
+  if (utterances.length) {
+    segments = utterances
+      .map((u) => ({
+        start: Number(u.start || 0),
+        end: Number(u.end || 0),
+        speaker: String(u.speaker == null ? 0 : u.speaker),
+        text: String(u.transcript || '').trim(),
+      }))
+      .filter((s) => s.text);
+  } else {
+    const alt = (((results.channels || [])[0] || {}).alternatives || [])[0] || {};
+    segments = wordsToSegments(alt.words || []);
+    if (!segments.length && alt.transcript) {
+      segments = [{ start: 0, end: 0, speaker: '0', text: String(alt.transcript).trim() }];
+    }
+  }
+  const durationSec = Number(results.duration || (segments.length ? segments[segments.length - 1].end : 0)) || 0;
+  return { segments, durationSec };
+}
+
+async function transcribeDeepgram({ blob, lang = 'ko', key, signal }) {
+  if (!key) throw new Error('Deepgram key missing');
+  const res = await fetch(deepgramUrl(lang), {
+    method: 'POST',
+    headers: {
+      Authorization: `Token ${key}`,
+      'Content-Type': blob.type || 'audio/wav',
+    },
+    body: blob,
+    signal,
+  });
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      message = (body && body.err_msg) || (body && body.error && body.error.message) || message;
+    } catch { /* keep */ }
+    const err = new Error(message);
+    err.status = res.status;
+    err.code = res.status === 401 || res.status === 403 ? 'auth' : 'stt_failed';
+    throw err;
+  }
+  const payload = await res.json();
+  return { ...normalizeDeepgram(payload), engine: 'deepgram', model: DEEPGRAM_MODEL };
+}
+
+return { DEEPGRAM_MODEL, deepgramKey, deepgramReady, deepgramUrl, normalizeDeepgram, transcribeDeepgram };
+})();
+__mods['services/cloudflare.js'] = (function() {
+/**
+ * Cloudflare Workers AI — 빠른 정리 엔진
+ * ------------------------------------------------------------------
+ * whisper-large-v3-turbo 는 50분 회기 원가가 40원 안팎으로, **화자분리가 필요 없는**
+ * 상담일지·사례개념화에 씁니다. 이 엔진의 결과는 화자 라벨이 없으므로 'u'(화자 미분리)로
+ * 표시하고, 화면·내보내기·프롬프트가 그 사실을 정직하게 적습니다.
+ *
+ *   · BYOK: 계정 ID + API 토큰(Workers AI 권한) — 브라우저 금고에만 저장
+ *   · 프록시: 서버의 CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN
+ */
+
+const CF_MODEL = '@cf/openai/whisper-large-v3-turbo';
+
+function cloudflareReady(settings) {
+  return !!(String((settings && settings.cfAccountId) || '').trim() && String((settings && settings.cfToken) || '').trim());
+}
+
+function cloudflareUrl(accountId) {
+  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(String(accountId).trim())}/ai/run/${CF_MODEL}`;
+}
+
+/** Cloudflare 응답 → 표준 세그먼트 (화자 라벨 없음 → 'u') */
+function normalizeCloudflare(payload) {
+  const result = (payload && payload.result) || payload || {};
+  const rawSegments = Array.isArray(result.segments) ? result.segments : [];
+  let segments = rawSegments
+    .map((s) => ({
+      start: Number(s.start || 0),
+      end: Number(s.end || 0),
+      speaker: 'u',
+      text: String(s.text || '').trim(),
+    }))
+    .filter((s) => s.text);
+
+  if (!segments.length && Array.isArray(result.words) && result.words.length) {
+    const first = result.words[0] || {};
+    const last = result.words[result.words.length - 1] || {};
+    const text = String(result.text || '').trim();
+    if (text) {
+      segments = [{ start: Number(first.start || 0), end: Number(last.end || 0), speaker: 'u', text }];
+    }
+  }
+  if (!segments.length && result.text) {
+    segments = [{ start: 0, end: 0, speaker: 'u', text: String(result.text).trim() }];
+  }
+  const durationSec = segments.length ? segments[segments.length - 1].end : 0;
+  return { segments, durationSec, unlabeled: true };
+}
+
+async function transcribeCloudflare({ blob, accountId, token, signal }) {
+  if (!accountId || !token) throw new Error('Cloudflare credentials missing');
+  const res = await fetch(cloudflareUrl(accountId), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': blob.type || 'audio/wav',
+    },
+    body: blob,
+    signal,
+  });
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      const first = body && body.errors && body.errors[0];
+      message = (first && first.message) || message;
+    } catch { /* keep */ }
+    const err = new Error(message);
+    err.status = res.status;
+    err.code = res.status === 401 || res.status === 403 ? 'auth' : 'stt_failed';
+    throw err;
+  }
+  const payload = await res.json();
+  return { ...normalizeCloudflare(payload), engine: 'cloudflare', model: CF_MODEL };
+}
+
+return { CF_MODEL, cloudflareReady, cloudflareUrl, normalizeCloudflare, transcribeCloudflare };
 })();
 __mods['services/puter.js'] = (function() {
 /**
@@ -6369,13 +7051,21 @@ function toSegments(payload) {
   if (typeof payload === 'string') {
     return [{ start: 0, end: 0, speaker: 'c', text: payload.trim() }].filter((s) => s.text);
   }
+  const label = (raw) => {
+    const v = raw == null ? 'c' : String(raw);
+    if (v === 'A' || v === 'counselor' || v === 'k' || v === '0') return 'k';
+    if (v === 'B' || v === 'client' || v === 'c' || v === '1') return 'c';
+    if (v === 'C' || v === 'D' || v === 'other' || v === 'x') return 'x';
+    if (v === 'u') return 'u';
+    return v; // E, F, 2, 3 … → 병합 단계에서 k/c/x/s4 로
+  };
   const raw = payload.segments || payload.turns || payload.items || null;
   if (Array.isArray(raw)) {
     return raw
       .map((s) => ({
         start: Number(s.start || s.start_time || 0),
         end: Number(s.end || s.end_time || 0),
-        speaker: s.speaker === 'k' || s.speaker === 'c' || s.speaker === 'x' ? s.speaker : s.speaker === 'A' || s.speaker === 'counselor' ? 'k' : s.speaker === 'C' || s.speaker === 'D' || s.speaker === 'other' ? 'x' : 'c',
+        speaker: label(s.speaker),
         text: String(s.text || s.content || '').trim(),
       }))
       .filter((s) => s.text);
@@ -6474,6 +7164,9 @@ const OPENAI = 'https://api.openai.com/v1';
 
 const { systemPrompt: modeSystemPrompt, probesPrompt, modeConfig, speakerTag } = __req('lib/modes.js');
 const { parseJSON } = __req('lib/safe.js');
+const { prepareChunks, mergeChunkResults, CHUNK_LIMITS, decoderAvailable } = __req('lib/audio-chunker.js');
+const { transcribeDeepgram, deepgramReady, deepgramUrl } = __req('services/deepgram.js');
+const { transcribeCloudflare, cloudflareReady, cloudflareUrl } = __req('services/cloudflare.js');
 const { transcribe: puterTranscribe, chat: puterChat, preload: puterPreload, isSignedIn: puterSignedIn, models: PUTER_MODELS, PuterError } = __req('services/puter.js');
 class ApiError extends Error {
   constructor(message, code, status) {
@@ -6486,6 +7179,38 @@ class ApiError extends Error {
 function baseOf(settings) {
   if (settings.transport === 'proxy') return String(settings.proxyBase || '/api').replace(/\/$/, '');
   return OPENAI;
+}
+
+/**
+ * 정적 호스팅(GitHub Pages 등)에서는 상대 경로 /api 로 POST 할 수 없습니다(405).
+ * 사용자가 절대 URL(자기 서버)을 넣었다면 그 서버로 보내는 것이므로 허용합니다.
+ */
+function isStaticHostname(host) {
+  const h = String(host || '').toLowerCase();
+  return /(^|\.)github\.io$/.test(h)
+    || /(^|\.)githubusercontent\.com$/.test(h)
+    || /(^|\.)gitlab\.io$/.test(h)
+    || /(^|\.)netlify\.app$/.test(h)
+    || /(^|\.)surge\.sh$/.test(h)
+    || /(^|\.)neocities\.org$/.test(h);
+}
+
+function proxyBlocked(settings) {
+  if (!settings || settings.transport !== 'proxy') return false;
+  const base = String(settings.proxyBase || '/api');
+  if (/^https?:\/\//i.test(base)) return false;      // 내 서버 주소는 그대로 허용
+  if (globalThis.__SG_STATIC_HOST__ === true) return true;   // 정적 호스팅 검증용 표시
+  const host = globalThis.location && globalThis.location.hostname;
+  return isStaticHostname(host);
+}
+
+function assertProxyUsable(settings) {
+  if (proxyBlocked(settings)) {
+    throw new ApiError(
+      '이 주소는 정적 호스팅(GitHub Pages 등)이라 서버 프록시(/api)를 쓸 수 없습니다. 무료 AI나 내 키(BYOK)로 실행하거나 Vercel에 배포하세요.',
+      'proxy_unavailable'
+    );
+  }
 }
 
 function headersOf(settings) {
@@ -6515,7 +7240,38 @@ function hasCredentials(settings) {
   if (!settings) return false;
   if (settings.transport === 'puter') return true;   // 무료 AI — 키 없이 동작(첫 사용 시 로그인 1회)
   if (settings.transport === 'proxy') return true; // 서버에 키가 있는지는 health로 확인
-  return !!(settings.apiKey && settings.apiKey.trim());
+  if (String(settings.apiKey || '').trim()) return true;
+  if (deepgramReady(settings)) return true;
+  if (cloudflareReady(settings)) return true;
+  return false;
+}
+
+/**
+ * 설정 → 전사 엔진 계획.
+ *   축어록(화자분리) = deepgram · 빠른 정리 = cloudflare · 기존 호환 = openai · 무료 체험 = puter
+ * 'auto' 는 있는 키를 안전하게 고릅니다(클라이언트 평문 노출 없음 — 키는 금고/서버에만).
+ */
+function enginePlan(settings) {
+  const s = settings || {};
+  const pref = ['deepgram', 'cloudflare', 'openai'].includes(s.sttEngine) ? s.sttEngine : 'auto';
+  if (s.transport === 'puter') return { engine: 'puter', chunk: 'puter', transport: 'puter' };
+  if (s.transport === 'proxy') {
+    // 정적 호스팅에서 상대 /api 는 405 — 자동으로 무료 AI로 내려앉습니다.
+    if (proxyBlocked(s)) return { engine: 'puter', chunk: 'puter', transport: 'puter', fallbackFrom: 'proxy' };
+    return { engine: pref === 'auto' ? 'auto' : pref, chunk: pref === 'auto' ? 'proxy' : pref, transport: 'proxy' };
+  }
+  if (pref === 'deepgram' && deepgramReady(s)) return { engine: 'deepgram', chunk: 'deepgram', transport: 'byok' };
+  if (pref === 'cloudflare' && cloudflareReady(s)) return { engine: 'cloudflare', chunk: 'cloudflare', transport: 'byok' };
+  if (pref === 'openai' && String(s.apiKey || '').trim()) return { engine: 'openai', chunk: 'openai', transport: 'byok' };
+  if (pref === 'auto') {
+    if (deepgramReady(s)) return { engine: 'deepgram', chunk: 'deepgram', transport: 'byok' };
+    if (cloudflareReady(s)) return { engine: 'cloudflare', chunk: 'cloudflare', transport: 'byok' };
+  }
+  return { engine: 'openai', chunk: 'openai', transport: 'byok' };
+}
+
+function chunkLimits(plan) {
+  return CHUNK_LIMITS[plan.chunk] || CHUNK_LIMITS.openai;
 }
 
 /** 연결 확인 */
@@ -6530,15 +7286,35 @@ async function testConnection(settings) {
       return { ok: true, engine: 'puter', signedIn, models: PUTER_MODELS, hasKey: Boolean(p) };
     }
     if (settings.transport === 'proxy') {
+      assertProxyUsable(settings);
       const res = await fetch(`${baseOf(settings)}/health`, { signal: ctl.signal });
       if (!res.ok) throw await readError(res);
       const data = await res.json();
-      if (data.hasKey === false) throw new ApiError('proxy has no key', 'auth');
-      return { ok: true, models: data.models || {} };
+      if (data.hasKey === false && data.engines && !Object.values(data.engines).some(Boolean)) throw new ApiError('proxy has no key', 'auth');
+      return { ok: true, models: data.models || {}, engines: data.engines || {} };
+    }
+    const plan = enginePlan(settings);
+    if (plan.engine === 'deepgram') {
+      if (!deepgramReady(settings)) throw new ApiError('Deepgram key missing', 'auth');
+      const res = await fetch('https://api.deepgram.com/v1/projects', {
+        headers: { Authorization: `Token ${String(settings.deepgramKey).trim()}` },
+        signal: ctl.signal,
+      });
+      if (!res.ok) throw new ApiError(`Deepgram ${res.status}`, res.status === 401 || res.status === 403 ? 'auth' : 'api', res.status);
+      return { ok: true, engine: 'deepgram', model: 'nova-3' };
+    }
+    if (plan.engine === 'cloudflare') {
+      if (!cloudflareReady(settings)) throw new ApiError('Cloudflare credentials missing', 'auth');
+      const res = await fetch('https://api.cloudflare.com/client/v4/user/tokens/verify', {
+        headers: { Authorization: `Bearer ${String(settings.cfToken).trim()}` },
+        signal: ctl.signal,
+      });
+      if (!res.ok) throw new ApiError(`Cloudflare ${res.status}`, res.status === 401 || res.status === 403 ? 'auth' : 'api', res.status);
+      return { ok: true, engine: 'cloudflare', model: 'whisper-large-v3-turbo' };
     }
     const res = await fetch(`${OPENAI}/models`, { headers: headersOf(settings), signal: ctl.signal });
     if (!res.ok) throw await readError(res);
-    return { ok: true };
+    return { ok: true, engine: 'openai' };
   } catch (e) {
     if (e.name === 'AbortError') throw new ApiError('timeout', 'timeout');
     if (e instanceof ApiError) throw e;
@@ -6550,29 +7326,52 @@ async function testConnection(settings) {
 
 /* ── 전사 ─────────────────────────────────────────────────── */
 
-/** 음성 → 화자분리 세그먼트 */
-async function transcribe({ blob, filename, settings, lang, signal, onStage }) {
-  if (settings.transport === 'puter') {
+/** 한 청크를 선택된 엔진으로 전사합니다. */
+async function transcribeChunk({ chunk, settings, plan, lang, signal, onStage }) {
+  if (plan.engine === 'puter') {
     try {
-      return await puterTranscribe({ blob, filename, lang, onStage });
+      return await puterTranscribe({ blob: chunk.blob, filename: chunk.filename, lang });
     } catch (e) {
       throw e instanceof PuterError ? new ApiError(e.message, e.code) : e;
     }
   }
 
+  if (plan.engine === 'deepgram') {
+    if (!deepgramReady(settings)) throw new ApiError('Deepgram key is missing', 'no_key');
+    try {
+      return await transcribeDeepgram({ blob: chunk.blob, lang, key: String(settings.deepgramKey).trim(), signal });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new ApiError('aborted', 'abort');
+      if (e && e.code) throw new ApiError(e.message, e.code, e.status);
+      throw networkError(e);
+    }
+  }
+
+  if (plan.engine === 'cloudflare') {
+    if (!cloudflareReady(settings)) throw new ApiError('Cloudflare credentials are missing', 'no_key');
+    try {
+      return await transcribeCloudflare({ blob: chunk.blob, accountId: settings.cfAccountId, token: settings.cfToken, signal });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new ApiError('aborted', 'abort');
+      if (e && e.code) throw new ApiError(e.message, e.code, e.status);
+      throw networkError(e);
+    }
+  }
+
+  // OpenAI(기존 호환) 또는 프록시 — 프록시에는 engine 을 함께 보내 서버가 고릅니다.
   const fd = new FormData();
-  const name = filename || (lang === 'ko' ? 'session.m4a' : 'session.m4a');
-  fd.append('file', blob, name);
+  fd.append('file', chunk.blob, chunk.filename || 'session.wav');
   const model = settings.sttModel || 'gpt-4o-transcribe-diarize';
-  fd.append('model', model);
   fd.append('language', lang === 'ko' ? 'ko' : 'en');
-  if (settings.transport === 'proxy') {
+  if (plan.transport === 'proxy') {
+    fd.append('engine', plan.engine === 'auto' ? 'auto' : plan.engine);
     fd.append('session_no', '1');
+    if (!plan.engine || plan.engine === 'auto') fd.append('model', model);
   } else {
+    fd.append('model', model);
     fd.append('response_format', model.includes('diarize') ? 'diarized_json' : 'verbose_json');
     if (!model.includes('diarize')) fd.append('timestamp_granularities[]', 'segment');
   }
-  if (onStage) onStage('transcribe');
 
   let res;
   try {
@@ -6588,21 +7387,104 @@ async function transcribe({ blob, filename, settings, lang, signal, onStage }) {
   }
   if (!res.ok) throw await readError(res);
   const data = await res.json();
-
-  // 두 응답 형태(diarized_json / proxy 정규화)를 모두 받습니다.
   const segments = data.segments || data.turns || [];
-  const out = segments
-    .map((s) => ({
-      start: Number(s.start || 0),
-      end: Number(s.end || 0),
-      speaker: s.speaker === 'counselor' || s.speaker === 'A' ? 'k' : s.speaker === 'client' || s.speaker === 'B' ? 'c' : s.speaker === 'C' || s.speaker === 'D' || s.speaker === 'other' ? 'x' : s.speaker === 'k' || s.speaker === 'c' || s.speaker === 'x' ? s.speaker : 'c',
-      text: String(s.text || '').trim(),
-    }))
-    .filter((s) => s.text);
+  return {
+    segments,
+    durationSec: Number(data.durationSec || data.duration || 0),
+    engine: data.meta && data.meta.engine ? data.meta.engine : plan.engine,
+  };
+}
 
-  if (!out.length) throw new ApiError(lang === 'ko' ? '전사된 발화가 없습니다.' : 'No speech was transcribed.', 'empty');
-  if (onStage) onStage('transcribed', out.length);
-  return { segments: out, durationSec: Number(data.durationSec || data.duration || out[out.length - 1].end || 0) };
+/**
+ * 음성 → 화자분리 세그먼트 (10분/용량 단위 분할 · 오프셋 병합 · 청크 재시도)
+ * resumeState 를 넘기면 실패한 청크부터 이어서 전사합니다(이미 끝난 청크는 메모리에 유지).
+ */
+async function transcribe({ blob, filename, settings, lang, signal, onStage, resumeState }) {
+  if (!blob) throw new ApiError('음성이 없습니다.', 'empty');
+  assertProxyUsable(settings);
+  const plan = enginePlan(settings);
+  const limits = chunkLimits(plan);
+
+  let chunks;
+  let results;
+  let startAt;
+  let durationSec = 0;
+  if (resumeState && Array.isArray(resumeState.chunks)) {
+    chunks = resumeState.chunks;
+    results = Array.isArray(resumeState.results) ? resumeState.results.slice() : [];
+    startAt = Number(resumeState.index) || results.length;
+    durationSec = Number(resumeState.durationSec) || 0;
+    if (resumeState.plan) Object.assign(plan, resumeState.plan);
+  } else {
+    const prepared = await prepareChunks(blob, limits, {
+      filename: filename || (lang === 'ko' ? 'session.m4a' : 'session.m4a'),
+      onProgress: (p) => { if (onStage) onStage('chunk_plan', p); },
+    });
+    chunks = prepared.chunks;
+    results = [];
+    startAt = 0;
+    durationSec = prepared.durationSec || 0;
+    if (prepared.fallback && blob.size > limits.maxBytes) {
+      throw new ApiError(
+        decoderAvailable()
+          ? '이 녹음을 나누지 못했습니다(파일 형식 확인). Deepgram 축어록 엔진이나 내 키(OpenAI)로 다시 시도해 주세요.'
+          : '이 화면에서는 녹음을 나누는 오디오 기능이 없습니다. 브라우저에서 열거나 다른 엔진을 선택해 주세요.',
+        'decode'
+      );
+    }
+  }
+
+  if (onStage) onStage('transcribe');
+
+  for (let i = startAt; i < chunks.length; i += 1) {
+    if (signal && signal.aborted) throw new ApiError('aborted', 'abort');
+    if (onStage) onStage('chunk', { index: i, done: i, total: chunks.length, offsetSec: chunks[i].offsetSec });
+    let lastErr = null;
+    const attempts = chunks.length > 1 ? 2 : 1;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        lastErr = null;
+        results[i] = await transcribeChunk({ chunk: chunks[i], settings, plan, lang, signal, onStage });
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (e && ['abort', 'auth', 'no_key', 'unavailable'].includes(e.code)) break;
+        if (attempt + 1 < attempts) await new Promise((r) => setTimeout(r, 700));
+      }
+    }
+    if (lastErr) {
+      const err = lastErr instanceof ApiError ? lastErr : new ApiError(String(lastErr.message || lastErr), 'stt_failed');
+      const done = results.filter(Boolean).length;
+      // 한 덩어리뿐이거나 아직 끝난 구간이 없으면, 이어서 전사할 것이 없으므로 원래 오류를 그대로 보여줍니다.
+      if (chunks.length === 1 || done === 0) throw err;
+      if (!['auth', 'abort', 'no_key'].includes(err.code)) err.code = 'partial';
+      err.partial = {
+        done,
+        total: chunks.length,
+        index: i,
+        state: { chunks, results, index: i, durationSec, plan },
+      };
+      throw err;
+    }
+    if (onStage) onStage('chunk_done', { index: i, done: i + 1, total: chunks.length, offsetSec: chunks[i].offsetSec });
+  }
+
+  const parts = chunks.map((c, i) => ({ segments: (results[i] && results[i].segments) || [], offsetSec: c.offsetSec }));
+  const segments = mergeChunkResults(parts);
+  if (!segments.length) {
+    throw new ApiError(lang === 'ko' ? '전사된 발화가 없습니다.' : 'No speech was transcribed.', 'empty');
+  }
+  const engineDuration = Math.max(0, ...results.map((r) => (r && r.durationSec) || 0));
+  const totalSec = durationSec || Math.max(engineDuration, segments[segments.length - 1].end || 0);
+  if (onStage) onStage('transcribed', segments.length);
+  return {
+    segments,
+    durationSec: totalSec,
+    engine: plan.engine,
+    chunkCount: chunks.length,
+    unlabeled: segments.every((s) => s.speaker === 'u'),
+    resumed: startAt > 0,
+  };
 }
 
 /* ── 분석 ─────────────────────────────────────────────────── */
@@ -6616,10 +7498,11 @@ function parseModelJson(content, lang) {
 }
 
 async function analyze({ mode = 'counseling', turns, session, settings, lang, format, signal, onStage, maskText }) {
+  assertProxyUsable(settings);
   const M = maskText || ((x) => x);
   const m = modeConfig(mode);
-  const who = (sp) => speakerTag(mode, lang, sp, session);
-  const lines = turns.map((t, i) => `[${i}] ${t.t} ${who(t.sp)}: ${M(t.text)}`);
+  const who = (sp) => (sp === 'u' ? '' : speakerTag(mode, lang, sp, session));
+  const lines = turns.map((t, i) => `[${i}] ${t.t}${who(t.sp) ? ` ${who(t.sp)}` : ''}: ${M(t.text)}`);
 
   const meta = {
     mode,
@@ -6708,6 +7591,7 @@ async function analyze({ mode = 'counseling', turns, session, settings, lang, fo
 /* ── 연구 모드: 탐침 질문 다시 만들기 ─────────────────────── */
 
 async function probeSuggest({ turns, session, settings, lang, focus, themes, signal, maskText }) {
+  assertProxyUsable(settings);
   const M = maskText || ((x) => x);
   const lines = turns.map((t, i) => `[${i}] ${t.t} ${speakerTag('research', lang, t.sp, session)}: ${M(t.text)}`);
   const themeLines = (themes || []).map((th, i) => `${i + 1}. ${th.title} — ${th.definition || ''} (${(th.codes || []).join(', ')})`);
@@ -6812,9 +7696,10 @@ function toCoachCards(parsed, L) {
 }
 
 async function coach({ turns, session, settings, lang, angle, note, signal, maskText }) {
+  assertProxyUsable(settings);
   const M = maskText || ((x) => x);
   const L = lang === 'ko' ? 'ko' : 'en';
-  const lines = turns.map((t, i) => `[${i}] ${t.t} ${t.sp === 'k' ? (L === 'ko' ? '상담자' : 'Clinician') : L === 'ko' ? '내담자' : 'Client'}: ${M(t.text)}`);
+  const lines = turns.map((t, i) => `[${i}] ${t.t}${t.sp === 'u' ? '' : ` ${speakerTag('counseling', L, t.sp, session)}`}: ${M(t.text)}`);
   const used = [...new Set(turns.filter((t) => t.tech).map((t) => `${t.t} ${t.tech}`))];
   const userContent = [
     (L === 'ko' ? '회기: ' : 'Session: ') + JSON.stringify({ no: session.sessionNo, date: session.date, duration: session.durationLabel, format: session.lang }),
@@ -6868,7 +7753,7 @@ async function coach({ turns, session, settings, lang, angle, note, signal, mask
 }
 
 
-return { hasCredentials, testConnection, transcribe, analyze, probeSuggest, coach, ApiError };
+return { isStaticHostname, proxyBlocked, hasCredentials, enginePlan, testConnection, transcribe, analyze, probeSuggest, coach, ApiError };
 })();
 __mods['lib/contact.js'] = (function() {
 /**
@@ -7948,7 +8833,7 @@ __mods['lib/beta.js'] = (function() {
  */
 
 const BETA = {
-  version: '0.9.0-beta.2',
+  version: '0.9.0-beta.3',
   label: 'Open Beta',
   since: '2026-12-06',
   freeRuns: 3,
@@ -8129,7 +9014,7 @@ const CHARACTERS = {
     id: 'mole',
     name: { ko: '두더지', en: 'Mole' },
     role: { ko: '꼼꼼한 탐색 파트너', en: 'The careful digger' },
-    desc: { ko: '차콜 브라운 털 · 분홍 코 · 동글 안경', en: 'Charcoal fur · pink nose · round glasses' },
+    desc: { ko: '차콜 브라운 털 · 분홍 코 · 동근 앞발', en: 'Charcoal fur · pink nose · round paws' },
     light: '#8E7B70',
     base: '#5E4C42',
     dark: '#332823',
@@ -8214,26 +9099,22 @@ const shadow = () => `<ellipse class="sogon-shadow" cx="36" cy="65.5" rx="19" ry
 function sparrow(c) {
   return `${shadow()}
     <g class="sogon-body">
-      <path d="M23 47c-7 1-12 5-15 10 5 2 11 1 15-3z" fill="${c.dark}"/>
-      <path d="M24 50c-5 1-9 4-11 7.5" stroke="${c.light}" stroke-width="1.2" stroke-linecap="round" opacity="0.4" fill="none"/>
-      <ellipse cx="36" cy="44" rx="20" ry="17.5" fill="url(#sg-${c.id}-body)"/>
-      <circle cx="36" cy="28" r="14.6" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="36" cy="48" rx="12.5" ry="11.5" fill="url(#sg-${c.id}-cream)"/>
-      <path class="sogon-wing wing-l" d="M20 35.5c-4.6 2-7 7-6.3 12.3 2.7 3.2 8 2.4 10.5-.7 2.4-3 1.7-8.4-4.2-11.6z" fill="${c.dark}" opacity="0.94"/>
-      <path class="sogon-wing wing-r" d="M52 35.5c4.6 2 7 7 6.3 12.3-2.7 3.2-8 2.4-10.5-.7-2.4-3-1.7-8.4 4.2-11.6z" fill="${c.dark}" opacity="0.94"/>
-      <path d="M20 41c2 3.4 4.3 5.6 7.2 6.8M52 41c-2 3.4-4.3 5.6-7.2 6.8" stroke="${c.light}" stroke-width="1.1" stroke-linecap="round" opacity="0.45" fill="none"/>
-      <path d="M33 59.5v4.2M33 63.7l-2.2 1.8M33 63.7l2.2 1.8M39.5 59.5v4.2M39.5 63.7l-2.2 1.8M39.5 63.7l2.2 1.8" stroke="${c.accentDark}" stroke-width="1.7" stroke-linecap="round"/>
-      <path d="M48.5 28.4 57.8 31.8 48.5 35.2z" fill="url(#sg-${c.id}-beak)"/>
-      <path d="M48.5 31.9 55 32l-6.5 3.2z" fill="${c.accentDark}" opacity="0.6"/>
-      <ellipse cx="25" cy="33.5" rx="2.7" ry="1.9" fill="#FF9AA2" opacity="0.5"/>
-      <ellipse cx="47" cy="33.5" rx="2.7" ry="1.9" fill="#FF9AA2" opacity="0.5"/>
-      <circle class="sogon-eye" cx="30.5" cy="27.5" r="2.9" fill="${c.ink}"/>
-      <circle class="sogon-eye" cx="41" cy="27.5" r="2.9" fill="${c.ink}"/>
-      <circle cx="29.5" cy="26.3" r="1.05" fill="#fff"/>
-      <circle cx="40" cy="26.3" r="1.05" fill="#fff"/>
-      <path d="M33 14.8c-.7-1.8.2-3.2 1.6-4M38.5 14.4c1-1.5 2.3-2.1 3.5-1.9" stroke="${c.dark}" stroke-width="1.4" stroke-linecap="round" opacity="0.55" fill="none"/>
-      <ellipse cx="27.5" cy="20.5" rx="6.5" ry="3.8" fill="url(#sg-${c.id}-gloss)"/>
-      <ellipse cx="36" cy="60" rx="12" ry="2" fill="#FFFFFF" opacity="0.28"/>
+      <path d="M22 47c-6 2-9.5 6-10.5 10.5 4.8 1 9-1.2 11.6-4.8z" fill="${c.base}"/>
+      <ellipse cx="36" cy="35" rx="20" ry="23" fill="url(#sg-${c.id}-body)"/>
+      <ellipse cx="36" cy="43" rx="12" ry="11.5" fill="url(#sg-${c.id}-cream)"/>
+      <path class="sogon-wing wing-l" d="M19.6 32.8c-2 2.4-1.8 6.6.4 9.4 1.4 1.8 2.8 1 2.8-1.4 0-2.8-.6-5.8-3.2-8z" fill="${c.base}" opacity="0.85"/>
+      <path class="sogon-wing wing-r" d="M52.4 32.8c2 2.4 1.8 6.6-.4 9.4-1.4 1.8-2.8 1-2.8-1.4 0-2.8.6-5.8 3.2-8z" fill="${c.base}" opacity="0.85"/>
+      <path d="M53.6 23.4c4.6 1 7.4 2.4 7.4 3.6 0 1.3-2.8 2.7-7.4 3.7-1.6-2.4-1.6-5 0-7.3z" fill="url(#sg-${c.id}-beak)"/>
+      <circle class="sogon-eye" cx="30.6" cy="27.6" r="2.8" fill="${c.ink}"/>
+      <circle class="sogon-eye" cx="41.4" cy="27.6" r="2.8" fill="${c.ink}"/>
+      <circle cx="29.7" cy="26.6" r="0.95" fill="#fff"/>
+      <circle cx="40.5" cy="26.6" r="0.95" fill="#fff"/>
+      <ellipse cx="26.6" cy="33" rx="2.6" ry="1.6" fill="#FF9AA2" opacity="0.4"/>
+      <ellipse cx="45.4" cy="33" rx="2.6" ry="1.6" fill="#FF9AA2" opacity="0.4"/>
+      <ellipse cx="27.6" cy="18.6" rx="6.4" ry="3.4" fill="url(#sg-${c.id}-gloss)"/>
+      <path d="M32.6 57v4.2" stroke="${c.accentDark}" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M39.4 57v4.2" stroke="${c.accentDark}" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M30.4 61.6h4.4M37.2 61.6h4.4" stroke="${c.accentDark}" stroke-width="2" stroke-linecap="round"/>
     </g>`;
 }
 
@@ -8242,27 +9123,22 @@ function sparrow(c) {
 function mole(c) {
   return `${shadow()}
     <g class="sogon-body">
-      <circle cx="17.5" cy="31" r="5.2" fill="url(#sg-${c.id}-body)"/>
-      <circle cx="54.5" cy="31" r="5.2" fill="url(#sg-${c.id}-body)"/>
-      <circle cx="17.5" cy="31" r="2.6" fill="${c.creamDark}" opacity="0.55"/>
-      <circle cx="54.5" cy="31" r="2.6" fill="${c.creamDark}" opacity="0.55"/>
-      <ellipse cx="36" cy="43" rx="23" ry="19" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="36" cy="48" rx="13.5" ry="10.5" fill="url(#sg-${c.id}-cream)"/>
-      <ellipse cx="26" cy="59" rx="6.2" ry="4" fill="${c.cream}" opacity="0.92"/>
-      <ellipse cx="46" cy="59" rx="6.2" ry="4" fill="${c.cream}" opacity="0.92"/>
-      <path d="M22.5 59.5 21 62M26 60l-1 2.6M46 60l1 2.6M49.5 59.5 51 62" stroke="${c.dark}" stroke-width="1" stroke-linecap="round" opacity="0.55"/>
-      <circle cx="36" cy="41" r="3.7" fill="${c.accent}"/>
-      <circle cx="35" cy="40" r="1.1" fill="#fff" opacity="0.7"/>
-      <circle cx="28" cy="35.5" r="6.2" fill="none" stroke="${c.cream}" stroke-width="1.7" opacity="0.95"/>
-      <circle cx="44" cy="35.5" r="6.2" fill="none" stroke="${c.cream}" stroke-width="1.7" opacity="0.95"/>
-      <path d="M34.2 35.5h3.6" stroke="${c.cream}" stroke-width="1.5"/>
-      <circle class="sogon-eye eye-l" cx="28" cy="35.5" r="2" fill="${c.ink}"/>
-      <circle class="sogon-eye eye-r" cx="44" cy="35.5" r="2" fill="${c.ink}"/>
-      <circle cx="27.3" cy="34.8" r="0.7" fill="#fff"/>
-      <circle cx="43.3" cy="34.8" r="0.7" fill="#fff"/>
-      <path d="M32.5 48c2 1.6 5 1.6 7 0" stroke="${c.dark}" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.7"/>
-      <path d="M22 25c2-2 4-3 6-3M50 25c-2-2-4-3-6-3" stroke="${c.light}" stroke-width="1.2" stroke-linecap="round" opacity="0.45" fill="none"/>
-      <ellipse cx="27" cy="24" rx="8" ry="4" fill="url(#sg-${c.id}-gloss)" opacity="0.75"/>
+      <circle cx="17" cy="27" r="5.6" fill="url(#sg-${c.id}-body)"/>
+      <circle cx="55" cy="27" r="5.6" fill="url(#sg-${c.id}-body)"/>
+      <circle cx="17" cy="27" r="2.2" fill="${c.creamDark}" opacity="0.45"/>
+      <circle cx="55" cy="27" r="2.2" fill="${c.creamDark}" opacity="0.45"/>
+      <ellipse cx="36" cy="39" rx="21.5" ry="20" fill="url(#sg-${c.id}-body)"/>
+      <ellipse cx="36" cy="43.5" rx="13" ry="10.5" fill="url(#sg-${c.id}-cream)"/>
+      <ellipse cx="30.5" cy="57.4" rx="6.6" ry="4" fill="${c.cream}"/>
+      <ellipse cx="41.5" cy="57.4" rx="6.6" ry="4" fill="${c.cream}"/>
+      <ellipse cx="36" cy="36.5" rx="3.8" ry="2.8" fill="${c.accent}"/>
+      <ellipse cx="34.8" cy="35.7" rx="1" ry="0.7" fill="#fff" opacity="0.75"/>
+      <circle class="sogon-eye eye-l" cx="28.6" cy="32.4" r="2" fill="${c.ink}"/>
+      <circle class="sogon-eye eye-r" cx="43.4" cy="32.4" r="2" fill="${c.ink}"/>
+      <circle cx="27.9" cy="31.7" r="0.65" fill="#fff"/>
+      <circle cx="42.7" cy="31.7" r="0.65" fill="#fff"/>
+      <path d="M33.6 43.4c1.5 1.2 3.3 1.2 4.8 0" stroke="${c.dark}" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="0.38"/>
+      <ellipse cx="27" cy="20" rx="7.2" ry="3.4" fill="url(#sg-${c.id}-gloss)" opacity="0.7"/>
     </g>`;
 }
 
@@ -8271,30 +9147,23 @@ function mole(c) {
 function trex(c) {
   return `${shadow()}
     <g class="sogon-body">
-      <path class="sogon-tail" d="M25 46c-8 0-14 3-19 8 4 4 10 5 15 2 4-2.5 5-6.5 4-10z" fill="url(#sg-${c.id}-body)"/>
-      <path d="M9 52c3-.5 6 0 8 1.5" stroke="${c.dark}" stroke-width="1.3" stroke-linecap="round" opacity="0.45" fill="none"/>
-      <path d="M41 51c4 0 6 3 6 7l3.5 4.5h-8c-3 0-5-2-5-5z" fill="${c.dark}"/>
-      <ellipse cx="36" cy="43" rx="17" ry="14.5" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="37" cy="47.5" rx="10.5" ry="9" fill="url(#sg-${c.id}-cream)"/>
-      <path d="M29 51c4 0 6 3 6 6l3.2 4.5h-7.6c-3 0-5-2-5-5z" fill="${c.base}"/>
-      <path d="M30.5 62.5h6M42.5 62.5h5.5" stroke="${c.ink}" stroke-width="1.6" stroke-linecap="round" opacity="0.55"/>
-      <path d="M23 28c-.8-4 1-7 4.5-7.5-.8 3 .2 5.6 2.5 7.5zM30.5 24.5c0-4 2.4-6.6 6-6.4-1.6 2.7-1 5.4 1 7.4zM39 23.5c.6-3.6 3-5.6 6.2-5-1.6 2.3-1.4 4.8.2 6.6z" fill="${c.creamDark}" opacity="0.95"/>
-      <path d="M26 42c-3.2 0-5.5 2-6.6 5.2 2.4 1.2 4.8.3 6-2.1z" fill="${c.base}"/>
-      <path d="M43.5 43c3.2 0 5.5 2 6.6 5.2-2.4 1.2-4.8.3-6-2.1z" fill="${c.base}"/>
-      <path d="M24.5 45.5 22 48M49 46.5 51 49" stroke="${c.ink}" stroke-width="1.2" stroke-linecap="round" opacity="0.4"/>
-      <circle cx="49" cy="28.5" r="12" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="57" cy="33.5" rx="8.6" ry="6.2" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="57.5" cy="35.8" rx="6" ry="3.4" fill="${c.cream}" opacity="0.95"/>
-      <path d="M52 34.2c2.2 2.4 6.5 2.3 9.2-.2" stroke="${c.ink}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.7"/>
-      <path d="M58 35.2 59.6 38l1.2-1.7z" fill="#FFFFFF"/>
-      <circle cx="61.5" cy="30.2" r="1" fill="${c.ink}" opacity="0.55"/>
-      <path d="M43.5 21.8c2-1.5 5-1.7 7.2-.4" stroke="${c.ink}" stroke-width="1.7" stroke-linecap="round" opacity="0.5" fill="none"/>
-      <circle class="sogon-eye" cx="51.5" cy="26" r="3.4" fill="#FFFFFF"/>
-      <circle cx="52.3" cy="26.3" r="1.9" fill="${c.ink}"/>
-      <circle cx="51.6" cy="25.5" r="0.65" fill="#fff"/>
-      <ellipse cx="54" cy="37.8" rx="2.6" ry="1.7" fill="#FF9AA2" opacity="0.45"/>
-      <ellipse cx="30" cy="26" rx="8" ry="4.4" fill="url(#sg-${c.id}-gloss)"/>
-      <ellipse cx="36" cy="59" rx="11" ry="2" fill="#FFFFFF" opacity="0.25"/>
+      <path class="sogon-tail" d="M22 48c-5.5.5-9 4-11 9.5 4.6 1.6 9.4-.6 12.6-4.6z" fill="url(#sg-${c.id}-body)"/>
+      <circle cx="27" cy="33" r="3" fill="${c.creamDark}"/>
+      <circle cx="33" cy="30" r="3.2" fill="${c.creamDark}"/>
+      <circle cx="39" cy="28.4" r="3" fill="${c.creamDark}"/>
+      <ellipse cx="30" cy="56" rx="6" ry="4.4" fill="${c.base}"/>
+      <ellipse cx="41" cy="56" rx="5.8" ry="4.2" fill="${c.base}"/>
+      <ellipse cx="35" cy="41" rx="17" ry="15" fill="url(#sg-${c.id}-body)"/>
+      <ellipse cx="33" cy="45" rx="9.5" ry="8.5" fill="url(#sg-${c.id}-cream)"/>
+      <ellipse cx="48" cy="25" rx="12" ry="10.6" fill="url(#sg-${c.id}-body)"/>
+      <path d="M56 21.5c3.4 0 6.2 2.2 6.6 5.6.4 3.4-2 6.4-5.4 6.8l-3.2.4c-2.4-1.4-3.8-3.6-3.8-6.4 0-3.6 2.4-6.4 5.8-6.4z" fill="url(#sg-${c.id}-body)"/>
+      <path d="M55.4 31.2c2.2 1.2 4.8.8 6.4-.8" stroke="${c.ink}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.45"/>
+      <circle cx="59.6" cy="27.4" r="0.8" fill="${c.ink}" opacity="0.4"/>
+      <circle class="sogon-eye" cx="51.6" cy="22.4" r="3.3" fill="#FFFFFF"/>
+      <circle cx="52.3" cy="22.7" r="1.75" fill="${c.ink}"/>
+      <circle cx="51.6" cy="21.9" r="0.62" fill="#fff"/>
+      <path d="M41.6 42.6c2.6.4 4.2 2 4 4-1.5 1.2-3.2.5-4.2-1.5z" fill="${c.base}"/>
+      <ellipse cx="27" cy="24" rx="7.4" ry="3.6" fill="url(#sg-${c.id}-gloss)"/>
     </g>`;
 }
 
@@ -8316,28 +9185,21 @@ function sogon(size = 56, tone = 'blue', cls = '', idOverride = '') {
   </span>`;
 }
 
-/** 상단 24px 브랜드 마크 — 앱 아이콘과 같은 스퀴클(작은 자리에서도 선명) */
-function sogonMark(size = 22) {
+/** 상단 브랜드 마크 — 앱 아이콘과 같은 사운드 웨이브(작은 자리에서도 선명) */
+function sogonMark(size = 26) {
   return `<span class="sogon sogon-mark" style="--sogon-size:${size}px" aria-hidden="true">
     <svg viewBox="0 0 24 24" fill="none" focusable="false">
       <defs>
-        <linearGradient id="sg-mark-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#132A6B"/>
-          <stop offset="0.6" stop-color="#1E4FB8"/>
-          <stop offset="1" stop-color="#3182F6"/>
+        <linearGradient id="sg-mark-bg" x1="0.15" y1="0" x2="0.85" y2="1">
+          <stop offset="0" stop-color="#1D4ED8"/>
+          <stop offset="0.6" stop-color="#2563EB"/>
+          <stop offset="1" stop-color="#60A5FA"/>
         </linearGradient>
       </defs>
       <rect width="24" height="24" rx="7" fill="url(#sg-mark-bg)"/>
-      <rect x="0.7" y="0.7" width="22.6" height="22.6" rx="6.4" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="0.7"/>
-      <circle cx="10.6" cy="11.2" r="5.4" fill="#F8E9CE"/>
-      <path d="M15.2 9.4 20.2 11.2 15.2 13z" fill="#FFB43A"/>
-      <circle cx="9" cy="10.2" r="1.05" fill="#1B2433"/>
-      <circle cx="12.8" cy="10" r="1.05" fill="#1B2433"/>
-      <circle cx="8.7" cy="9.85" r="0.34" fill="#fff"/>
-      <circle cx="12.5" cy="9.65" r="0.34" fill="#fff"/>
-      <path d="M9.7 14.2c0.9 0.7 2.3 0.7 3.2 0" stroke="#B9784A" stroke-width="0.7" stroke-linecap="round"/>
-      <ellipse cx="7.8" cy="12.4" rx="1" ry="0.7" fill="#FF9AA2" opacity="0.5"/>
-      <ellipse cx="13.8" cy="12.3" rx="1" ry="0.7" fill="#FF9AA2" opacity="0.5"/>
+      <rect x="6.2" y="8.6" width="2.7" height="7.2" rx="1.35" fill="#FFFFFF" opacity="0.85"/>
+      <rect x="10.65" y="5.9" width="2.7" height="12.2" rx="1.35" fill="#FFFFFF"/>
+      <rect x="15.1" y="7.9" width="2.7" height="8.6" rx="1.35" fill="#FFFFFF" opacity="0.92"/>
     </svg>
   </span>`;
 }
@@ -8826,21 +9688,12 @@ function topbar(state) {
   const freeAi = live && state.settings?.transport === 'puter';
   const chipLabel = freeAi ? t(lang, 'mode.puter') : live ? t(lang, 'mode.live') : t(lang, 'mode.demo');
   const chipTitle = freeAi ? t(lang, 'settings.puterNote') : live ? t(lang, 'mode.live') : t(lang, 'mode.demoHint');
-  const fs = state.fontScale || 'n';
-  const sizes = [
-    ['n', '13px', t(lang, 'fs.normal')],
-    ['l', '16px', t(lang, 'fs.large')],
-    ['xl', '19px', t(lang, 'fs.xl')],
-  ];
   return `
   <header class="top">
     <div class="top-l">
       <button class="brand" data-action="new" title="${esc(t(lang, 'nav.new'))}">
-        <span class="mark">${mark(22)}</span>
-        <span class="brand-txt">
-          <b>${esc(t(lang, 'app.brand'))}</b>
-          <i>${esc(t(lang, 'app.brandSub'))}</i>
-        </span>
+        <span class="mark">${mark(26)}</span>
+        <span class="brand-txt"><b>${esc(t(lang, 'app.brand'))}</b></span>
       </button>
       ${betaPill(lang)}
     </div>
@@ -8848,9 +9701,6 @@ function topbar(state) {
       <button class="mode-chip" data-action="modal:modes" title="${esc(L(lang, '기록 모드 바꾸기', 'Change record mode'))}">
         ${icon(m.icon, 'sm')}<span class="mc-t">${esc(m.label[lang])}</span>${icon('chevron', 'xs')}
       </button>
-      <div class="fs" role="group" aria-label="${esc(t(lang, 'fs.label'))}">
-        ${sizes.map(([id, px, title], i) => `<button data-action="fs:${id}" class="${fs === id ? 'on' : ''}" aria-pressed="${fs === id}" title="${esc(title)}" style="font-size:${px}">${esc(lang === 'ko' ? '가' : ['M', 'L', 'XL'][i])}</button>`).join('')}
-      </div>
       <span class="chip ${live ? 'on' : ''}" data-action="modal:settings" title="${esc(chipTitle)}">
         <span class="dot"></span>${esc(chipLabel)}
       </span>
@@ -8858,11 +9708,8 @@ function topbar(state) {
         <button data-action="lang:ko" class="${lang === 'ko' ? 'on' : ''}" aria-pressed="${lang === 'ko'}">KR</button>
         <button data-action="lang:en" class="${lang === 'en' ? 'on' : ''}" aria-pressed="${lang === 'en'}">EN</button>
       </div>
-      <button class="ibtn" data-action="theme:toggle" title="${esc(state.settings?.theme === 'dark' ? L(lang, '라이트 모드로', 'Light mode') : L(lang, '다크 모드로', 'Dark mode'))}">${icon(state.settings?.theme === 'dark' ? 'sun' : 'moon')}</button>
-      <button class="ibtn hide-sm" data-action="modal:settings" title="${esc(t(lang, 'nav.settings'))}">${icon('gear')}</button>
-      <button class="ibtn hide-sm" data-action="lock" title="${esc(t(lang, 'nav.lock'))}">${icon('lock')}</button>
-      <button class="ibtn only-sm" data-action="modal:menu" title="${esc(t(lang, 'nav.more'))}">${icon('more')}</button>
-      <button class="ibtn hide-sm" data-action="modal:pricing" title="${esc(t(lang, 'nav.pricing'))}">${icon('doc')}</button>
+      <button class="ibtn" data-action="modal:settings" title="${esc(t(lang, 'nav.settings'))}" aria-label="${esc(t(lang, 'nav.settings'))}">${icon('gear')}</button>
+      <button class="ibtn only-sm" data-action="modal:menu" title="${esc(t(lang, 'nav.more'))}" aria-label="${esc(t(lang, 'nav.more'))}">${icon('more')}</button>
     </div>
   </header>`;
 }
@@ -9038,7 +9885,7 @@ __mods['views/research.js'] = (function() {
 /** 연구·인터뷰 모드 패널 — 요약·테마 매트릭스 · 질적 분석 · 탐침 질문 */
 const { t, L, formatDate } = __req('i18n.js');
 const { icon } = __req('lib/icons.js');
-const { modeConfig, roleLabel } = __req('lib/modes.js');
+const { modeConfig, roleLabel, speakerTag } = __req('lib/modes.js');
 const { esc } = __req('views/shell.js');
 const { ed, addBtn, delBtn, mSeg } = __req('views/fields.js');
 const plain = (state, text) => esc(state.masker ? state.masker.maskText(text) : text);
@@ -9197,13 +10044,13 @@ function researchPrint(state) {
   const lang = state.lang;
   const r = s.research || {};
   const m = modeConfig('research');
-  const spk = (sp) => roleLabel('research', lang, sp);
+  const spk = (sp) => speakerTag('research', lang, sp, s);
   const M = (x) => plain(state, x);
   const num = (t) => t;
 
   const turns = (s.turns || []).map((x) => `
-    <div class="pt ${x.sp}">
-      <div class="pt-h"><span class="ptm">${esc(x.t)}</span> ${esc(x.sp === 'k' ? spk('k') : spk('c'))}${(x.codes || []).length ? ` · ${esc(x.codes.join(' / '))}` : ''}</div>
+    <div class="pt ${x.sp === 'k' ? 'k' : x.sp === 'c' ? 'c' : 'x'}">
+      <div class="pt-h"><span class="ptm">${esc(x.t)}</span> ${esc(spk(x.sp))}${(x.codes || []).length ? ` · ${esc(x.codes.join(' / '))}` : ''}</div>
       <div class="pt-b">${M(x.text)}</div>
     </div>`).join('');
 
@@ -9257,7 +10104,7 @@ __mods['views/structured.js'] = (function() {
 /** 법률·HR·입시 모드 패널 — 모드별 결과 탭을 같은 구조로 그립니다. */
 const { t, L, formatDate } = __req('i18n.js');
 const { icon } = __req('lib/icons.js');
-const { modeConfig } = __req('lib/modes.js');
+const { modeConfig, roleLabel } = __req('lib/modes.js');
 const { esc } = __req('views/shell.js');
 const { ed, addBtn, delBtn, mSeg } = __req('views/fields.js');
 const blank = (state, text) => esc(state.masker ? state.masker.maskText(text) : text);
@@ -9269,7 +10116,7 @@ const SOURCE = {
 function sourceLabel(mode, lang, source) {
   const m = modeConfig(mode);
   if (source === 'client') return m.roles.c.label[lang];
-  if (source === 'other') return (m.roles.x || m.roles.c).label[lang];
+  if (source === 'other') return roleLabel(mode, lang, 'x').replace(/^\[|\]$/g, '');
   if (source === 'counselor') return m.roles.k.label[lang];
   return '';
 }
@@ -9541,7 +10388,7 @@ __mods['views/work.js'] = (function() {
 const { t, L, formatDate } = __req('i18n.js');
 const { icon, mark } = __req('lib/icons.js');
 const { renderMaskedHTML } = __req('lib/masking.js');
-const { SPEAKER, speakerStats, buildNumbering, formatSections, availableFormats } = __req('model.js');
+const { speakerStats, buildNumbering, formatSections, availableFormats } = __req('model.js');
 const { modeConfig, roleLabel, speakerTag, modeTabs, MODE_IDS } = __req('lib/modes.js');
 const { esc } = __req('views/shell.js');
 const { coachPanel } = __req('views/coach.js');
@@ -9552,6 +10399,9 @@ const { artShieldDoc, artSheet } = __req('lib/art.js');
 const { sogonSays, currentCharacter } = __req('lib/sogon.js');
 const { HOTLINES, SAFETY_CHECKLIST } = __req('lib/crisis.js');
 const { betaRow, legalFooter } = __req('views/beta.js');
+/* 화면 클래스용 화자 키 — k/c/u 만 그대로, 그 밖의 등장인물은 x */
+const speakerKey = (sp) => (sp === 'k' || sp === 'c' || sp === 'u' ? sp : 'x');
+
 /* ── 첫 화면: 대화형 시작 ───────────────────────────────── */
 
 function onboarding(state) {
@@ -9600,7 +10450,7 @@ function onboarding(state) {
             <b>${esc(L(lang, '파일 올리기', 'Upload a file'))}</b>
             <i>${esc(primary === 'file'
               ? L(lang, 'mp3 · m4a · wav 파일을 골라 주세요', 'Choose an mp3 · m4a · wav file')
-              : L(lang, 'mp3 · m4a · wav — 끌어다 놓아도 돼요', 'mp3 · m4a · wav — drag and drop works too'))}</i>
+              : L(lang, 'mp3 · m4a · wav · 50분까지 자동 분할', 'mp3 · m4a · wav · split automatically up to 50 min'))}</i>
           </span>
           <span class="sc-go">${icon('chevronRight', 'sm')}</span>
         </button>
@@ -9996,7 +10846,7 @@ function verbatim(state) {
 
   const rows = turns
     .map((turn) => {
-      const sp = turn.sp === 'x' ? 'x' : turn.sp === 'k' ? 'k' : 'c';
+      const sp = speakerKey(turn.sp);
       return `
       <li class="turn ${sp}" data-turn="${esc(turn.id)}">
         <span class="tt">${esc(turn.t)}</span>
@@ -10233,13 +11083,12 @@ function printRoot(state) {
   const c = s.concept || { sections: [], questions: [] };
   const fmt = state.noteFormat || 'soap';
   const num = state.numbering ? buildNumbering(s, lang) : null;
-  const sp = SPEAKER[lang] || SPEAKER.ko;
   const plain = (text) => esc(state.masker ? state.masker.maskText(text) : text);
 
   const turns = s.turns
     .map(
-      (x) => `<div class="pt ${x.sp}">
-        <div class="pt-h">${num ? `<span class="pn">${esc(num[x.id] || '')}</span>` : ''}<span class="ptm">${esc(x.t)}</span> ${esc(x.sp === 'k' ? sp.k : sp.c)}${x.tech ? ` · ${esc(x.tech)}` : ''}</div>
+      (x) => `<div class="pt ${speakerKey(x.sp)}">
+        <div class="pt-h">${num ? `<span class="pn">${esc(num[x.id] || '')}</span>` : ''}<span class="ptm">${esc(x.t)}</span> ${esc(speakerTag(mode, lang, x.sp, s))}${x.tech ? ` · ${esc(x.tech)}` : ''}</div>
         <div class="pt-b">${plain(x.text)}</div>
       </div>`
     )
@@ -10334,6 +11183,8 @@ const head = (lang, title, sub) => `
 
 function modal(state) {
   const lang = state.lang;
+  // 다이얼로그는 어떤 화면/모달 위에도 뜨는 확인 창입니다.
+  if (state.dialog) return dialogModal(state, lang);
   switch (state.modal) {
     case 'settings': return settingsModal(state, lang);
     case 'modes': return modesModal(state, lang);
@@ -10461,12 +11312,40 @@ function settingsModal(state, lang) {
           <button class="${s.transport === 'proxy' ? 'on' : ''}" data-action="set:transport:proxy">${esc(t(lang, 'settings.proxy'))}</button>
         </div>
         <p class="fhint">${esc(hint)}</p>
+        ${state.staticHost ? `<p class="fhint warn">${esc(L(lang, '이 주소는 정적 호스팅(GitHub Pages 등)입니다. 서버 프록시(/api)는 Vercel·Cloud Run처럼 API가 함께 배포된 곳에서만 동작합니다. 지금은 무료 AI 또는 내 키(BYOK)를 쓰세요.', 'This is a static host (GitHub Pages etc.). The server proxy (/api) works only where the API is deployed too, such as Vercel or Cloud Run. Use the free AI or your own key here.'))}</p>` : ''}
       </div>
 
-      ${s.transport === 'byok' ? `
+      ${s.transport === 'puter' ? '' : `
+      <div class="field">
+        <label for="set-engine">${esc(t(lang, 'settings.engine'))}</label>
+        <select id="set-engine" data-action="set:engine">
+          ${[['auto', t(lang, 'settings.engineAuto')], ['deepgram', t(lang, 'settings.engineDeepgram')], ['cloudflare', t(lang, 'settings.engineCloudflare')], ['openai', t(lang, 'settings.engineOpenai')]].map(([id, label]) => `<option value="${id}" ${(s.sttEngine || 'auto') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+        </select>
+        <p class="fhint">${esc(t(lang, 'settings.engineHint'))}</p>
+      </div>`}
+
+      ${s.transport === 'byok' && ['auto', 'openai'].includes(s.sttEngine || 'auto') ? `
       <div class="field">
         <label for="set-key">${esc(t(lang, 'settings.key'))} <em>${esc(t(lang, 'settings.keyHint'))}</em></label>
         <input id="set-key" type="password" autocomplete="off" spellcheck="false" value="${esc(s.apiKey || '')}" placeholder="sk-...">
+      </div>` : ''}
+
+      ${s.transport === 'byok' && ['auto', 'deepgram'].includes(s.sttEngine || 'auto') ? `
+      <div class="field">
+        <label for="set-deepgram">${esc(t(lang, 'settings.deepgramKey'))} <em>${esc(t(lang, 'settings.keyHint'))}</em></label>
+        <input id="set-deepgram" type="password" autocomplete="off" spellcheck="false" value="${esc(s.deepgramKey || '')}" placeholder="Deepgram API key">
+      </div>` : ''}
+
+      ${s.transport === 'byok' && ['auto', 'cloudflare'].includes(s.sttEngine || 'auto') ? `
+      <div class="two">
+        <div class="field">
+          <label for="set-cf-account">${esc(t(lang, 'settings.cfAccount'))}</label>
+          <input id="set-cf-account" type="text" autocomplete="off" spellcheck="false" value="${esc(s.cfAccountId || '')}" placeholder="Account ID">
+        </div>
+        <div class="field">
+          <label for="set-cf-token">${esc(t(lang, 'settings.cfToken'))}</label>
+          <input id="set-cf-token" type="password" autocomplete="off" spellcheck="false" value="${esc(s.cfToken || '')}" placeholder="API token">
+        </div>
       </div>` : ''}
 
       ${s.transport === 'proxy' ? `
@@ -10476,12 +11355,12 @@ function settingsModal(state, lang) {
       </div>` : ''}
 
       <div class="two">
-        <div class="field">
+        ${['auto', 'openai'].includes(s.sttEngine || 'auto') || s.transport === 'puter' ? `<div class="field">
           <label for="set-stt">${esc(t(lang, 'settings.stt'))}</label>
           <select id="set-stt">
             ${['gpt-4o-transcribe-diarize', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe*', 'whisper-1'].map((m) => `<option value="${m.replace('*', '')}" ${s.sttModel === m.replace('*', '') ? 'selected' : ''}>${m}</option>`).join('')}
           </select>
-        </div>
+        </div>` : ''}
         <div class="field">
           <label for="set-llm">${esc(t(lang, 'settings.llm'))}</label>
           <select id="set-llm">
@@ -10507,7 +11386,11 @@ function settingsModal(state, lang) {
           ${[0, 1, 3, 5, 10].map((m) => `<option value="${m}" ${Number(s.autoLockMin) === m ? 'selected' : ''}>${m ? m + ' ' + t(lang, 'common.minutes') : t(lang, 'sec.idleOff')}</option>`).join('')}
         </select>
       </div>
-      <button class="mini" data-action="modal:security">${icon('lock', 'xs')} ${esc(L(lang, 'PIN · 자동 잠금 · 전체 삭제', 'PIN, auto-lock, erase all'))}</button>
+      <div class="row-actions">
+        <button class="mini" data-action="modal:security">${icon('lock', 'xs')} ${esc(L(lang, 'PIN · 자동 잠금 · 전체 삭제', 'PIN, auto-lock, erase all'))}</button>
+        <button class="mini" data-action="lock">${icon('lock', 'xs')} ${esc(t(lang, 'nav.lock'))}</button>
+        <button class="mini" data-action="modal:pricing">${icon('doc', 'xs')} ${esc(t(lang, 'nav.pricing'))}</button>
+      </div>
 
       <div class="sub"><span>${esc(L(lang, '문의 수신', 'Inquiry delivery'))}</span></div>
       <div class="field">
@@ -10998,7 +11881,7 @@ const { loadSettings, saveSettings, wipeAll, uid, clone, todayISO, nowHM } = __r
 const { maskerFor, auditTexts, renderMaskedHTML } = __req('lib/masking.js');
 const { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER, normalizeResearch, emptyStructured } = __req('model.js');
 const { toMarkdown, toText, toWordHTML, toResearchMarkdown, toStructuredMarkdown, toCodingCSV, toStructuredCSV, toJSON, downloadFile, copyText, fileName } = __req('lib/export.js');
-const { transcribe, analyze, coach: coachApi, probeSuggest, testConnection, hasCredentials, ApiError } = __req('lib/pipeline.js');
+const { transcribe, analyze, coach: coachApi, probeSuggest, testConnection, hasCredentials, ApiError, proxyBlocked, isStaticHostname } = __req('lib/pipeline.js');
 const { MODE_IDS, modeConfig, isMode } = __req('lib/modes.js');
 const { buildInquiry, issueUrl, mailtoUrl, sendToForm } = __req('lib/contact.js');
 const { secureInit, info: cryptoInfo, hasPin, setPin: cryptoSetPin, unlock: cryptoUnlock, lockNow: cryptoLock, put, putJSON, get, getJSON, drop, purge, isUnlocked } = __req('lib/crypto.js');
@@ -11077,12 +11960,20 @@ function modeFor(settings) {
   if (!settings) return 'demo';
   if (settings.transport === 'puter') return 'live';
   if (settings.transport === 'proxy') return 'live';
-  return settings.apiKey && settings.apiKey.trim() ? 'live' : 'demo';
+  return hasCredentials(settings) ? 'live' : 'demo';
 }
 
 async function boot() {
   state.crypto = await secureInit();
   state.settings = loadSettings();
+  state.staticHost = (globalThis.__SG_STATIC_HOST__ === true) || isStaticHostname(globalThis.location && globalThis.location.hostname);
+  // 정적 호스팅(GitHub Pages)에 남아 있던 '서버 프록시' 설정은 절대 /api 로 나가 405가 됩니다.
+  // 그런 설정을 만나면 무료 AI로 자동 복구합니다(사용자 데이터·다른 설정은 그대로).
+  if (proxyBlocked(state.settings)) {
+    state.settings.transport = 'puter';
+    state.proxyAutoFallback = true;
+    saveSettings(state.settings);
+  }
   state.lang = state.settings.lang || 'ko';
   state.mode = isMode(state.settings.mode) ? state.settings.mode : 'counseling';
   state.fontScale = state.settings.fontScale || 'n';
@@ -11104,6 +11995,12 @@ async function boot() {
   await loadVault();
   preloadFreeAi();
   render({ scroll: 'top' });
+  if (state.proxyAutoFallback) {
+    state.proxyAutoFallback = false;
+    toast(L(state.lang,
+      '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없어 무료 AI로 바꿨습니다.',
+      'This is a static host, so server proxy is unavailable. Switched to the free AI.'), 'warn');
+  }
 }
 
 /** 무료 AI(Puter) 스크립트를 미리 받아 둡니다 — 첫 처리 때 로그인 창이 바로 뜨도록. */
@@ -11117,6 +12014,9 @@ function preloadFreeAi() {
 async function loadVault() {
   const scope = state.settings.keyInMemory ? 'session' : 'local';
   state.settings.apiKey = (await get('apikey', '', scope)) || '';
+  state.settings.deepgramKey = (await get('deepgram', '', scope)) || '';
+  state.settings.cfAccountId = (await get('cfaccount', '', scope)) || '';
+  state.settings.cfToken = (await get('cftoken', '', scope)) || '';
   const custom = await getJSON('pii', null);
   state.settings.customPii = custom || { ko: [], en: [] };
   state.hasKey = hasCredentials(state.settings);
@@ -11179,6 +12079,12 @@ function persist() {
   const scope = state.settings.keyInMemory ? 'session' : 'local';
   if (state.settings.apiKey) put('apikey', state.settings.apiKey, scope);
   else drop('apikey');
+  if (state.settings.deepgramKey) put('deepgram', state.settings.deepgramKey, scope);
+  else drop('deepgram');
+  if (state.settings.cfAccountId) put('cfaccount', state.settings.cfAccountId, scope);
+  else drop('cfaccount');
+  if (state.settings.cfToken) put('cftoken', state.settings.cfToken, scope);
+  else drop('cftoken');
   putJSON('pii', state.settings.customPii || { ko: [], en: [] });
   putJSON('draft', { session: state.session, sessions: state.sessions, savedAt: new Date().toISOString() });
 }
@@ -11529,6 +12435,28 @@ async function handleAudio(blob, filename) {
     return;
   }
 
+  // 정적 호스팅에서 프록시가 남아 있으면 POST 대신 무료 AI로 안내합니다(405 방지).
+  if (proxyBlocked(state.settings)) {
+    state.dialog = {
+      title: L(state.lang, '이 주소에서는 서버 프록시를 쓸 수 없습니다', 'Server proxy is unavailable on this host'),
+      body: L(state.lang,
+        'GitHub Pages 같은 정적 호스팅에는 /api 서버가 없습니다. 무료 AI로 이 녹음을 전사할까요?',
+        'Static hosting such as GitHub Pages has no /api server. Transcribe this recording with the free AI?'),
+      confirm: L(state.lang, '무료 AI로 실행', 'Use the free AI'),
+      cancel: t(state.lang, 'common.cancel'),
+      onOk: () => {
+        state.settings.transport = 'puter';
+        state.dialog = null;
+        persist();
+        state.link = modeFor(state.settings);
+        render();
+        processAudio(blob, safeName, risky);
+      },
+    };
+    render();
+    return;
+  }
+
   // 무료 AI: 처음 한 번은 사용자 클릭에서 이어져야 로그인 창이 뜽니다(팝업 차단 방지).
   if (state.settings.transport === 'puter') {
     let signed = false;
@@ -11562,7 +12490,7 @@ async function handleAudio(blob, filename) {
   processAudio(blob, safeName, risky);
 }
 
-async function processAudio(blob, safeName, risky) {
+async function processAudio(blob, safeName, risky, resumeState) {
   state.busy = true;
   state.busyLabel = L(state.lang, '음성을 전사하는 중…', 'Transcribing the audio…');
   render({ scroll: 'keep' });
@@ -11573,8 +12501,17 @@ async function processAudio(blob, safeName, risky) {
       filename: safeName,
       settings: state.settings,
       lang: state.lang,
-      onStage: (stage, n) => {
-        if (stage === 'transcribed') state.busyLabel = L(state.lang, `${n}개 발화 · 개인정보를 확인하세요`, `${n} turns · check for identifiers`);
+      resumeState,
+      onStage: (stage, info) => {
+        if (stage === 'chunk' && info) {
+          state.busyLabel = L(state.lang, `${info.index + 1}/${info.total} 구간 전사 중…`, `Transcribing part ${info.index + 1}/${info.total}…`);
+          render({ scroll: 'keep' });
+        }
+        if (stage === 'chunk_plan' && info && info.total > 1) {
+          state.busyLabel = L(state.lang, `${info.total}개 구간으로 나눠 전사합니다…`, `Splitting into ${info.total} parts…`);
+          render({ scroll: 'keep' });
+        }
+        if (stage === 'transcribed') state.busyLabel = L(state.lang, `${info}개 발화 · 개인정보를 확인하세요`, `${info} turns · check for identifiers`);
       },
     });
     const s = blankSession(state.lang, state.mode);
@@ -11582,6 +12519,9 @@ async function processAudio(blob, safeName, risky) {
     s.title = safeName;
     s.fileLabel = safeName;
     s.filenameRedacted = risky;
+    s.engine = res.engine;
+    s.chunkCount = res.chunkCount;
+    s.unlabeled = !!res.unlabeled;
     s.durationMin = Math.round((res.durationSec || 0) / 60);
     s.durationLabel = s.durationMin ? `${s.durationMin}${L(state.lang, '분', ' min')}` : '—';
     s.turns = res.segments.map((seg) => ({
@@ -11602,17 +12542,41 @@ async function processAudio(blob, safeName, risky) {
     state.pendingAnalysis = true;
     persist();
     render({ scroll: 'top' });
+    if (s.unlabeled) {
+      toast(L(state.lang,
+        '빠른정리 엔진은 화자를 나누지 않습니다. 축어록에는 화자 라벨이 없습니다.',
+        'The fast engine does not separate speakers; the verbatim has no speaker labels.'), 'warn');
+    }
     openAudit();
   } catch (e) {
     state.busy = false;
     render({ scroll: 'keep' });
+    if (e && e.code === 'partial' && e.partial) {
+      const { done, total, state: resume } = e.partial;
+      state.dialog = {
+        title: L(state.lang, '일부 구간을 전사하지 못했습니다', 'Some parts were not transcribed'),
+        body: L(state.lang,
+          `${done}/${total} 구간까지 완료했습니다. 실패한 구간부터 이어서 다시 시도할 수 있어요.`,
+          `${done}/${total} parts are done. You can resume from the part that failed.`),
+        confirm: L(state.lang, '이어서 전사', 'Resume'),
+        cancel: t(state.lang, 'common.cancel'),
+        onOk: () => {
+          state.dialog = null;
+          render();
+          processAudio(blob, safeName, risky, resume);
+        },
+      };
+      render();
+      return;
+    }
     toast(errMessage(e), 'warn');
   }
 }
 
 function canProcess() {
   if (state.settings.transport === 'puter') return true;   // 키 없이 무료 AI
-  return state.settings.transport === 'proxy' || !!(state.settings.apiKey && state.settings.apiKey.trim());
+  if (state.settings.transport === 'proxy') return true;
+  return hasCredentials(state.settings);
 }
 
 function errMessage(e) {
@@ -11620,6 +12584,9 @@ function errMessage(e) {
   if (e instanceof ApiError || e.code) {
     if (e.code === 'network') return t(lang, 'err.sandbox');
     if (e.code === 'auth') return L(lang, 'API 키가 거부되었습니다. 연결 설정에서 확인하세요.', 'The API key was rejected. Check your connection settings.');
+    if (e.code === 'no_key') return L(lang, '선택한 전사 엔진의 키가 없습니다. 연결 설정에서 키를 넣거나 다른 엔진을 고르세요.', 'The selected transcription engine has no key. Add one in Connection settings or choose another engine.');
+    if (e.code === 'proxy_unavailable') return L(lang, '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없습니다. 무료 AI나 내 키(BYOK)로 실행하세요.', 'This is a static host; the server proxy cannot work here. Use the free AI or your own key.');
+    if (e.code === 'decode') return e.message || L(lang, '이 녹음을 나누지 못했습니다.', 'This recording could not be split.');
     if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
     if (e.code === 'unavailable') {
       return L(lang,
@@ -12453,6 +13420,8 @@ document.addEventListener('change', (e) => {
     state.safetyChecks = { ...(state.safetyChecks || {}), [action.slice(5)]: el.checked };
   } else if (action === 'set:defaultMode') {
     setSetting('defaultMode', el.value);
+  } else if (action === 'set:engine') {
+    setSetting('engine', el.value);
   } else if (action === 'set:autolock') {
     state.settings.autoLockMin = Number(el.value) || 0;
     persist();
@@ -12520,6 +13489,10 @@ function readSettingsForm() {
   const g = (id) => document.getElementById(id);
   const s = state.settings;
   if (g('set-key')) s.apiKey = g('set-key').value.trim();
+  if (g('set-deepgram')) s.deepgramKey = g('set-deepgram').value.trim();
+  if (g('set-cf-account')) s.cfAccountId = g('set-cf-account').value.trim();
+  if (g('set-cf-token')) s.cfToken = g('set-cf-token').value.trim();
+  if (g('set-engine')) s.sttEngine = g('set-engine').value;
   if (g('set-proxy')) s.proxyBase = g('set-proxy').value.trim() || '/api';
   if (g('set-stt')) s.sttModel = g('set-stt').value;
   if (g('set-llm')) s.llmModel = g('set-llm').value;
@@ -12560,6 +13533,7 @@ function setSetting(key, value) {
   readSettingsForm();
   const s = state.settings;
   if (key === 'transport') { s.transport = value; state.link = modeFor(s); preloadFreeAi(); render(); }
+  if (key === 'engine') { s.sttEngine = value; state.hasKey = hasCredentials(s); state.link = modeFor(s); render(); }
   if (key === 'scope') {
     s.keyInMemory = value === 'memory';
     render();
@@ -12687,7 +13661,7 @@ async function wipeEverything() {
   Object.assign(state, {
     sessions: [], session: null, view: 'work', start: 'onboard', modal: null, dialog: null, audit: null,
     pinSet: false, locked: false, pinEntry: '', hasKey: false, link: 'demo', coach: null,
-    settings: { ...state.settings, apiKey: '', customPii: { ko: [], en: [] }, disabledRules: [], autoLockMin: 0, transport: 'puter' },
+    settings: { ...state.settings, apiKey: '', deepgramKey: '', cfAccountId: '', cfToken: '', customPii: { ko: [], en: [] }, disabledRules: [], autoLockMin: 0, transport: 'puter' },
   });
   state.crypto = await secureInit();
   render({ scroll: 'top' });
