@@ -1031,8 +1031,11 @@ async function runAnalysis() {
   const mode = s.mode || state.mode;
   state.modal = null;
   state.pendingAnalysis = false;
+  const instant = state.settings.transport === 'instant' || !state.settings.transport;
   state.busy = true;
-  state.busyLabel = L(lang, '마스킹된 발화로 분석하는 중…', 'Analyzing the redacted turns…');
+  state.busyLabel = instant
+    ? L(lang, '무료 AI로 분석하는 중… (응답이 없으면 이 기기에서 초안을 만듭니다)', 'Drafting with the free AI… (if it does not answer, the draft is made on this device)')
+    : L(lang, '마스킹된 발화로 분석하는 중…', 'Analyzing the redacted turns…');
   render();
 
   try {
