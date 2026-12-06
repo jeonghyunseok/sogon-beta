@@ -58,6 +58,21 @@ async def main():
         print("preview-mobile.png")
         await ctx3.close()
 
+        # 3b) 즉시 모드 — 텍스트 붙여넣기
+        ctx3b = await b.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
+        p3b = await ctx3b.new_page()
+        await p3b.goto(BASE)
+        await p3b.wait_for_timeout(500)
+        await p3b.click('[data-action="start:file"]')
+        await p3b.wait_for_timeout(350)
+        await p3b.click('[data-action="itab:text"]')
+        await p3b.wait_for_timeout(300)
+        await p3b.fill("#paste-text", "상담자: 지난주는 어떻게 지내셨어요?\n내담자: 또 야근을 세 번 했어요. 집에 가면 아무것도 못 하겠어요.\n상담자: 한 주에 세 번 야근을 하면서 아무것도 못 할 만큼 지쳐 있었던 거군요.\n내담자: 회의 전에 손이 떨려요.")
+        await settle(p3b, 300)
+        await p3b.screenshot(path="preview-instant.png")
+        print("preview-instant.png")
+        await ctx3b.close()
+
         # 4) English — BIRP 일지
         ctx4 = await b.new_context(viewport={"width": 1440, "height": 980}, device_scale_factor=2)
         p4 = await ctx4.new_page()

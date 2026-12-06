@@ -27,6 +27,11 @@ export const STR = {
   'mode.demo': { ko: '샘플 모드', en: 'Sample mode' },
   'mode.live': { ko: 'API 연결됨', en: 'API connected' },
   'mode.puter': { ko: '무료 AI', en: 'Free AI' },
+  'mode.instant': { ko: '로그인 없이 · 0원', en: 'No login · ₩0' },
+  'mode.instantHint': {
+    ko: '회원가입·로그인·API 키 없이 바로 시작합니다. 음성은 이 기기에서 전사하고, 분석에는 개인정보를 가린 글만 무료 AI로 보냅니다(막히면 이 기기에서 초안).',
+    en: 'Start with no sign-up, no login and no API key. Audio is transcribed on this device; only redacted text goes to the free AI for analysis (drafted on-device if it is unreachable).',
+  },
   'mode.local': { ko: '이 기기에서만', en: 'On this device' },
   'mode.demoHint': {
     ko: 'API 키를 넣지 않아도 샘플로 전체 흐름을 확인할 수 있습니다.',
@@ -49,15 +54,15 @@ export const STR = {
 
   'wb.title': { ko: '새 회기', en: 'New session' },
   'wb.subtitle': {
-    ko: '녹음 파일을 올리거나, 브라우저에서 바로 녹음하세요. 변환된 기록은 이 탭 안에만 남습니다.',
-    en: 'Upload a recording or record in the browser. The transcript stays inside this tab.',
+    ko: '파일을 올리거나, 바로 녹음하거나, 이미 있는 축어록을 붙여넣으세요. 변환된 기록은 이 탭 안에만 남습니다.',
+    en: 'Upload a file, record right here, or paste a transcript you already have. The record stays inside this tab.',
   },
   'wb.input': { ko: '녹음 가져오기', en: 'Add a recording' },
   'wb.tab.file': { ko: '파일', en: 'File' },
   'wb.tab.mic': { ko: '마이크 녹음', en: 'Record' },
   'wb.tab.sample': { ko: '샘플', en: 'Sample' },
   'wb.drop.title': { ko: '녹음 파일을 여기에 놓으세요', en: 'Drop the session audio here' },
-  'wb.drop.hint': { ko: 'mp3 · m4a · wav · webm · 50분까지 자동 분할', en: 'mp3 · m4a · wav · webm · split up to 50 min' },
+  'wb.drop.hint': { ko: 'mp3 · m4a · wav · webm · 이 기기에서 전사', en: 'mp3 · m4a · wav · webm · transcribed on this device' },
   'wb.choose': { ko: '파일 선택', en: 'Choose file' },
   'wb.mic.title': { ko: '마이크로 바로 녹음', en: 'Record with the microphone' },
   'wb.mic.hint': { ko: '녹음은 메모리에만 있고, 전사가 끝나면 즉시 버립니다.', en: 'Audio stays in memory and is discarded the moment transcription ends.' },
@@ -65,12 +70,12 @@ export const STR = {
   'wb.mic.stop': { ko: '녹음 끝내기', en: 'Stop' },
   'wb.mic.recording': { ko: '녹음 중', en: 'Recording' },
   'wb.mic.denied': {
-    ko: '이 화면에서는 마이크를 쓸 수 없어요. 파일을 올리거나 샘플로 먼저 확인해 보세요.',
-    en: 'The microphone is not available here. Upload a file, or open a sample first.',
+    ko: '이 화면에서는 마이크를 쓸 수 없어요. 파일을 올리거나, 이미 있는 축어록을 ‘텍스트’ 탭에 붙여넣어 주세요.',
+    en: 'The microphone is not available here. Upload a file, or paste an existing transcript in the Text tab.',
   },
   'wb.mic.unsupported': {
-    ko: '이 브라우저에는 녹음 기능(MediaRecorder)이 없습니다. 파일을 올려 주세요.',
-    en: 'This browser has no MediaRecorder support. Upload a file instead.',
+    ko: '이 브라우저에는 녹음 기능(MediaRecorder)이 없습니다. 파일을 올리거나 ‘텍스트’ 탭에 축어록을 붙여넣어 주세요.',
+    en: 'This browser has no MediaRecorder support. Upload a file, or paste a transcript in the Text tab.',
   },
   'wb.mic.ready': { ko: '녹음이 끝났습니다. 전사합니다.', en: 'Recording finished. Transcribing.' },
   'wb.sample.title': { ko: '샘플 회기 불러오기', en: 'Load a sample session' },
@@ -92,7 +97,7 @@ export const STR = {
   'wb.empty.f1': { ko: '축어록 — 화자 · 시간 · 개입기법', en: 'Verbatim — speaker, timestamp, technique' },
   'wb.empty.f2': { ko: '상담일지 — SOAP · 정서 · 위험 신호 점검', en: 'Progress note — SOAP · affect · risk check' },
   'wb.empty.f3': { ko: '사례개념화 — 가설과 수퍼비전 질문', en: 'Conceptualization — hypotheses and supervision questions' },
-  'wb.empty.hint': { ko: 'API 키가 없으면 아래 샘플로 전체 흐름을 확인하세요.', en: 'Without an API key, open a sample below to see the whole flow.' },
+  'wb.empty.hint': { ko: '로그인 없이 바로 시작할 수 있어요. 샘플로 전체 흐름을 먼저 볼 수도 있습니다.', en: 'You can start with no login at all — or open a sample to see the whole flow first.' },
 
   'sess.no': { ko: '회기', en: 'Session' },
   'sess.date': { ko: '일시', en: 'Date' },
@@ -196,13 +201,19 @@ export const STR = {
 
   'settings.title': { ko: '연결 설정', en: 'Connection settings' },
   'settings.sub': {
-    ko: '기본은 키 입력 없이 쓰는 무료 AI입니다. 내 키나 자체 서버로 바꿀 수도 있습니다.',
-    en: 'The default is a free AI that needs no key. You can switch to your own key or your own server.',
+    ko: '기본은 로그인·키가 필요 없는 즉시 모드입니다. 내 키나 자체 서버로 바꿀 수도 있습니다.',
+    en: 'The default is instant mode with no login or key. You can switch to your own key or your own server.',
   },
   'settings.key': { ko: 'OpenAI API 키', en: 'OpenAI API key' },
   'settings.keyHint': { ko: 'sk-… · 서버로 보내지 않습니다', en: 'sk-… · never sent to our server' },
   'settings.transport': { ko: 'AI 연결 방식', en: 'AI engine' },
-  'settings.puter': { ko: '무료 AI', en: 'Free AI' },
+  'settings.instant': { ko: '즉시 모드', en: 'Instant' },
+  'settings.instantNote': {
+    ko: '기본값입니다. 회원가입·로그인·키 입력이 0번이고, 음성은 이 브라우저 안에서만 전사합니다. 분석은 개인정보를 가린 글만 무료 AI(Pollinations)로 보내며, 응답이 없으면 이 기기의 규칙 기반 엔진이 초안을 만듭니다.',
+    en: 'The default. No sign-up, login or key; audio is transcribed inside this browser. Only redacted text goes to the free AI (Pollinations) for analysis, and an on-device rule engine drafts it if that fails.',
+  },
+  'settings.puter': { ko: 'Puter 무료 AI (Puter 로그인 필요)', en: 'Puter free AI (Puter login needed)' },
+  'settings.testOkInstant': { ko: '즉시 모드로 동작합니다 — 로그인·키 없이 전사하고 정리합니다.', en: 'Instant mode works — transcription and drafting need no login or key.' },
   'settings.byok': { ko: '내 키 (BYOK)', en: 'My key (BYOK)' },
   'settings.proxy': { ko: '서버 프록시', en: 'Server' },
   'settings.puterNote': {
@@ -249,12 +260,12 @@ export const STR = {
   },
   'settings.testFail': { ko: '연결하지 못했습니다: {msg}', en: 'Could not connect: {msg}' },
   'settings.sandbox': {
-    ko: '이 화면(앱 안의 미니앱)은 외부 네트워크가 차단되어 있어 무료 AI·API·마이크를 쓸 수 없습니다. 같은 파일을 컴퓨터 브라우저에서 열거나 배포 주소로 접속하면, 키 입력 없이 무료 AI로 바로 동작합니다.',
-    en: 'This screen runs inside the app with the network blocked, so the free AI, API and microphone are unavailable. Open the same file in a desktop browser or use the deployed address and it runs on the free AI with no key at all.',
+    ko: '이 화면(앱 안의 미니앱)은 외부 네트워크와 마이크가 막혀 있어 음성 인식·무료 AI를 쓸 수 없습니다. 이미 있는 축어록을 ‘텍스트’ 탭에 붙여넣으면 로그인 없이 일지·개념화까지 만들 수 있고, 같은 파일을 컴퓨터 브라우저에서 열거나 배포 주소로 접속하면 녹음·파일 전사까지 됩니다.',
+    en: 'This screen (a mini-app inside the app) has no network or microphone access, so speech recognition and the free AI are unavailable. Paste an existing transcript in the Text tab to draft the note with no login; open the same file in a desktop browser or use the deployed address for recording and file transcription.',
   },
   'settings.dataNote': {
-    ko: '음성과 축어록은 서버에 저장하지 않습니다. 무료 AI를 쓰면 브라우저에서 무료 AI로 직접 나가고, 텍스트 분석에는 항상 마스킹된 발화만 전송합니다.',
-    en: 'Audio and transcripts are never stored on a server. With the free AI the call goes from your browser, and text analysis always receives redacted turns only.',
+    ko: '음성과 축어록은 서버에 저장하지 않습니다. 음성은 이 기기에서 전사하고, 텍스트 분석에는 항상 마스킹된 발화만 전송합니다(분석이 막히면 전송 없이 이 기기에서 초안).',
+    en: 'Audio and transcripts are never stored on a server. Audio is transcribed on this device, and text analysis always receives redacted turns only (if analysis is unreachable, the draft is made on-device with no upload).',
   },
   'settings.saved': { ko: '설정을 저장했습니다.', en: 'Settings saved.' },
 

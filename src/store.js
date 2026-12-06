@@ -32,8 +32,10 @@ export const DEFAULT_SETTINGS = {
   lang: 'ko',
   // 기록 모드: counseling | research | legal | hr | edu
   mode: 'counseling',
-  // 1순위: 무료 AI(Puter, 키 입력 없음) → 2순위: 내 키(BYOK) → 3순위: 자체 서버
-  transport: 'puter',
+  // 1순위: 무로그인 즉시 모드(로그인·키 없음) → 원하면 무료 AI(Puter) · 내 키(BYOK) · 자체 서버
+  transport: 'instant',
+  // 로컬 Whisper 크기: tiny(빠름) | base(정확) — 한국어는 base 가 기본
+  localSttSize: 'base',
   // 전사 엔진: auto | deepgram(축어록·화자분리) | cloudflare(빠른정리) | openai(기존)
   sttEngine: 'auto',
   proxyBase: '/api',

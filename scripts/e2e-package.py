@@ -229,8 +229,9 @@ async def main():
         for path in ("index.html", "BETA-GUIDE.md", "LEGAL.md", "legal/privacy.ko.md", "legal/consent.ko.md"):
             text += open(os.path.join(KIT, path), encoding="utf-8").read()
         ok(not EMOJI.search(text), "no emoji in shipped text", str(EMOJI.findall(text))[:60])
-        ok("무료 AI" in text, "free AI is named in the guide and app")
-        ok("Puter" in text, "Puter is disclosed by name")
+        ok("로그인 없이" in text, "no-login instant mode is named in the guide and app")
+        ok("Pollinations" in text, "free AI provider is disclosed by name")
+        ok("Puter" in text, "optional Puter path is still disclosed by name")
 
     finally:
         server.terminate()

@@ -1,6 +1,6 @@
 # Terms of Service
 
-Effective 6 December 2026 · Version 0.9 (free open beta)
+Effective 7 December 2026 · Version 0.9.1 (free open beta)
 
 ## 1. Purpose
 
@@ -33,7 +33,7 @@ The service turns a session recording into:
 ## 5. Fees and payment
 
 1. No checkout is connected during the beta. Prices shown in the app describe the intended structure and are not charged.
-2. The service offers a free AI route that needs no key, and the operator charges nothing for it. The free limits and policies of that provider apply.
+2. The service offers an instant mode that needs no sign-up, login or key, and the operator charges nothing for it. In instant mode audio is transcribed on your device and only redacted text is sent to the free AI (that provider's limits and policies apply). If you turn on live browser dictation, audio processing follows the browser or operating system vendor's policy.
 3. If you connect your own OpenAI API key, usage charges are between you and OpenAI. The operator does not pay them on your behalf.
 4. If paid plans are introduced, payment, refund and cancellation terms will be published separately.
 

@@ -1,6 +1,6 @@
 # 소곤 · Sogon — 법적 문서 모음
 
-- 버전 0.9 · 시행일 2026-12-06
+- 버전 0.9.1 · 시행일 2026-12-07
 - 이 파일은 `legal/*.md`에서 자동 생성됩니다 (`python3 scripts/build-legal.py`).
 - 앱 안에서는 설정 · 첫 화면 하단의 링크로 같은 내용을 모달에서 읽을 수 있습니다.
 - 배포 전에 운영자 문의처(이메일)를 실제 주소로 바꾸세요. 현재는 "배포 페이지에 표시된 문의처"로 적혀 있습니다.
@@ -15,7 +15,7 @@
 
 # 개인정보 처리방침
 
-시행일: 2026년 12월 6일 · 버전 0.9 (무료 베타)
+시행일: 2026년 12월 7일 · 버전 0.9.1 (무료 베타)
 
 소곤(Sogon, 이하 "서비스")은 상담사가 회기 녹음을 축어록·상담일지·사례개념화 초안으로 정리하도록 돕는 웹 애플리케이션입니다. 서비스는 상담 기록이라는 민감한 정보를 다루므로, 무엇을 받고 무엇을 받지 않는지를 먼저 적습니다.
 
@@ -23,10 +23,12 @@
 
 ## 1. 핵심 요약
 
-- 회기 음성과 축어록은 운영자의 서버에 저장하지 않습니다. 전사·분석 요청을 처리한 뒤 즉시 파기합니다.
+- 기본 설정(무로그인 즉시 모드)은 회원가입·로그인·API 키를 요구하지 않습니다.
+- 회기 음성은 기본적으로 **이용자의 브라우저(기기) 안에서** 전사됩니다. 오디오 파일은 어디에도 업로드하지 않습니다. 마이크 녹음의 실시간 받아쓰기를 켜면 브라우저·운영체제의 음성 인식 기능이 쓰이며, 그 처리는 해당 제공자의 정책을 따릅니다(기기 밖으로 전송될 수 있음).
+- 분석에는 개인정보를 가린(비식별화한) 텍스트만 무료 AI(Pollinations)로 전송합니다. 응답이 없거나 한도에 걸리면 전송 없이 이 기기의 규칙 기반 엔진이 초안을 만듭니다.
+- 회기 음성과 축어록은 운영자의 서버에 저장하지 않습니다.
 - 작성 중인 기록 초안, API 키, 비식별화 사전은 이용자의 브라우저 안에만, AES-GCM 256으로 암호화되어 보관됩니다.
-- 분석에는 개인정보를 가린(비식별화한) 텍스트만 전송합니다. 음성은 전사 단계에서 전송되며 마스킹되지 않습니다.
-- 기본 엔진은 키 입력이 필요 없는 무료 AI(Puter.js)입니다. 그 호출은 이용자 브라우저에서 무료 AI 서비스로 직접 나가고, 운영자 서버를 거치지 않습니다.
+- Puter 무료 AI는 설정에서 직접 고를 때만 쓰이며, 그 경로만 로그인 창이 한 번 뜹니다.
 - 광고·행태 추적 도구를 쓰지 않습니다. 쿠키를 이용한 프로파일링을 하지 않습니다.
 - 무료 베타 기간에는 계정·결제·이용 기록 데이터베이스가 기본으로 켜져 있지 않습니다.
 
@@ -36,7 +38,7 @@
 
 | 항목 | 어디에 있는가 | 목적 |
 |---|---|---|
-| 회기 음성 파일 또는 마이크 녹음 | 이용자 기기 메모리 → 전사 요청 시 전송 | 축어록 생성 |
+| 회기 음성 파일 또는 마이크 녹음 | 이용자 기기 메모리 (기본: 기기 안에서 전사, 업로드 없음) | 축어록 생성 |
 | 축어록·일지·개념화 초안 | 이용자 브라우저 저장소(암호화) | 새로고침·실수로 인한 유실 방지 |
 | 비식별화 사전(가릴 이름·단어) | 이용자 브라우저 저장소(암호화) | 전송 전 개인정보 가리기 |
 | OpenAI API 키(선택) | 이용자 브라우저 저장소(암호화) 또는 메모리만 | 이용자 키로 직접 호출(BYOK) |
@@ -44,18 +46,19 @@
 
 ### 2.2 운영 서버가 처리하는 것
 
-- 전사 요청: 음성 파일을 받아 OpenAI 전사 API로 전달하고, 응답을 돌려준 뒤 임시 사본을 삭제합니다. 서버 디스크에 남기지 않습니다(Vercel 서버리스 함수는 파일 시스템이 일시적이며, 함수 종료와 함께 사라집니다).
-- 분석 요청: 이미 비식별화된 텍스트를 받아 OpenAI 채팅 완성 API로 전달합니다.
+- 무로그인 즉시 모드에서는 운영 서버가 전사·분석 요청을 받지 않습니다. 전사는 브라우저에서, 분석은 브라우저에서 무료 AI로 직접 이뤄집니다.
+- 이용자가 자체 서버(프록시)를 고른 경우에만: 음성 파일을 받아 전사 API로 전달하고 응답을 돌려준 뒤 임시 사본을 삭제합니다(서버리스 함수의 파일 시스템은 함수 종료와 함께 사라집니다). 분석 요청은 이미 비식별화된 텍스트만 전달합니다.
 - 접속 기록: 호스팅 사업자(Vercel)가 표준 접속 로그(IP 주소, 시각, 경로, 상태 코드, 사용자 에이전트)를 남길 수 있습니다. 이는 서비스 운영·장애 대응 목적이며, 요청 본문(음성·텍스트)은 로그에 남지 않습니다.
 
-### 2.3 무료 AI(Puter.js)를 쓸 때
+### 2.3 무로그인 즉시 모드에서 정보가 가는 곳
 
-기본 설정은 **키 입력이 필요 없는 무료 AI(Puter.js)** 입니다. 이때는
+기본 설정은 **무로그인 즉시 모드** 입니다.
 
-- 음성과 마스킹된 텍스트가 **운영자 서버를 거치지 않고** 이용자 브라우저에서 Puter의 무료 AI 서비스로 직접 전송됩니다.
-- 처음 한 번 무료 로그인 창이 뜨며, 그 로그인 상태는 Puter 도메인의 쿠키·저장소에 남습니다.
-- 운영자는 이 경로의 요청 본문을 받지도, 저장하지도 않습니다. Puter의 처리 방식은 Puter의 약관·개인정보 정책을 따릅니다.
-- 무료 AI를 쓰지 않으려면 설정에서 **내 키(BYOK)** 또는 **자체 서버**로 바꿀 수 있습니다.
+- **음성 → 글**: 오디오 파일은 브라우저 안의 Whisper 모델(처음 한 번 내려받아 캐시)로 이 기기에서 전사합니다. 파일 자체는 전송되지 않습니다. 모델 파일만 공개 CDN(Hugging Face/ jsDelivr)에서 내려받으며, 그 요청에는 회기 내용이 담기지 않습니다.
+- **마이크 실시간 받아쓰기**: 브라우저 내장 음성 인식(Web Speech)을 씁니다. 이 기능은 브라우저·운영체제 제공자(예: Google, Apple)의 음성 인식 서비스를 사용할 수 있어, **음성이 기기 밖으로 전송될 수 있습니다.** 해당 처리는 그 제공자의 정책을 따릅니다. 기기 밖으로 내보내지 않으려면 실시간 받아쓰기를 끄고 파일 업로드(기기 전사)를 쓰면 됩니다.
+- **텍스트 분석**: 비식별화가 끝난 텍스트만 무료 AI(Pollinations, text.pollinations.ai)로 보냅니다. 요청이 402·429·타임아웃·오프라인이면 보내지 않고 이 기기의 규칙 기반 엔진이 초안을 만듭니다.
+- **Puter 무료 AI(선택)**: 설정에서 직접 고를 때만 씁니다. 처음 한 번 로그인 창이 뜨고, 로그인 상태는 Puter 도메인에 남습니다.
+- 무료 AI를 쓰지 않으려면 설정에서 **내 키(BYOK)** 또는 **자체 서버**, 또는 즉시 모드(로컬 분석)를 고를 수 있습니다.
 
 ### 2.4 수집하지 않는 것
 
@@ -69,7 +72,10 @@
 
 | 받는 자 | 이전 항목 | 목적 | 이전 시점·방법 |
 |---|---|---|---|
-| Puter Technologies (미국, 무료 AI 기본 경로) | 음성, 비식별화된 텍스트 | 무료 음성 인식·문장 생성 | 이용자가 처리 버튼을 누를 때 브라우저에서 직접 |
+| Pollinations (text.pollinations.ai, 무료 AI 기본 경로) | 비식별화된 텍스트 | 문장 생성(일지·개념화 초안) | 분석 버튼을 누를 때 브라우저에서 HTTPS로 직접(실패 시 전송 없음) |
+| 브라우저·운영체제 음성 인식 제공자 (예: Google, Apple) | 마이크 음성 | 실시간 받아쓰기 | 실시간 받아쓰기를 켰을 때 브라우저가 처리 |
+| Hugging Face / jsDelivr (CDN) | 모델 파일 요청(회기 내용 없음) | 브라우저 전사 모델 내려받기 | 파일 전사 시 모델 최초 1회 |
+| Puter Technologies (미국, 선택) | 음성, 비식별화된 텍스트 | 무료 음성 인식·문장 생성 | 설정에서 Puter를 골랐을 때 브라우저에서 직접 |
 | OpenAI, L.L.C. (미국) | 음성 파일(전사 단계), 비식별화된 텍스트(분석 단계) | 음성 인식, 문장 생성 | 내 키 또는 자체 서버를 골랐을 때 HTTPS로 전송 |
 | Vercel Inc. (미국) | 요청 본문(일시 처리), 접속 로그 | 웹 호스팅, 서버리스 실행 | 서비스 접속 시 |
 | Supabase Inc. (미국, 선택 사항) | 이메일 등 계정 정보, 크레딧 잔액, 사용 횟수 | 베타 크레딧 관리 | 운영자가 계정 기능을 켠 경우에만 |
@@ -82,6 +88,7 @@ OpenAI API로 전송된 데이터의 보관 기간과 학습 이용 여부는 Op
 
 - 서버: 회기 음성·텍스트를 보관하지 않습니다(요청 처리 직후 파기).
 - 브라우저: 탭을 닫으면 초안과 키가 사라집니다. PIN을 설정한 경우 저장된 암호문은 PIN 없이 복호화할 수 없습니다. 이용자는 언제든 "모든 데이터 지우기"로 즉시 삭제할 수 있습니다.
+- 전사 모델 캐시: 브라우저 캐시에 모델 파일(수십 MB)이 남을 수 있습니다. 회기 내용은 포함되지 않으며 브라우저 설정에서 지울 수 있습니다.
 - 내보낸 파일(Word·Markdown·PDF): 이용자의 기기에 저장되며, 보관과 파기는 이용자의 책임입니다.
 - 접속 로그: 호스팅 사업자의 기본 보관 정책을 따릅니다.
 
@@ -90,6 +97,7 @@ OpenAI API로 전송된 데이터의 보관 기간과 학습 이용 여부는 Op
 상담 기록에는 내담자의 민감한 정보가 포함됩니다. 서비스는 이를 돕기 위해 다음을 제공합니다.
 
 - 전송 전 자동 비식별화(전화·이메일·주민등록번호·카드·계좌 및 이용자가 등록한 이름·직장·지역)
+- 기기 안 전사(파일 업로드) — 음성 원본이 밖으로 나가지 않는 기본 경로
 - 전송 전 점검 화면에서 남은 노출이 0건인지 확인
 - 업로드 파일명 즉시 비식별화
 - 화면 잠금(PIN), 자동 잠금, 전체 삭제
@@ -131,7 +139,7 @@ OpenAI API로 전송된 데이터의 보관 기간과 학습 이용 여부는 Op
 
 ---
 
-Effective 6 December 2026 · Version 0.9 (free open beta)
+Effective 7 December 2026 · Version 0.9.1 (free open beta)
 
 Sogon ("the service") is a web application that helps counselors turn a session recording into a verbatim transcript, a progress note and a conceptualization draft. It handles clinical material, so this document starts with what the service does and does not receive.
 
@@ -139,10 +147,12 @@ Sogon ("the service") is a web application that helps counselors turn a session 
 
 ## 1. In short
 
-- Session audio and transcripts are not stored on the operator's servers. They are discarded as soon as the request is processed.
+- The default setting (no-login instant mode) asks for no sign-up, no login and no API key.
+- Session audio is transcribed **inside your browser (device)** by default. Audio files are not uploaded anywhere. If you turn on live dictation, the browser or operating system's speech service is used, and that provider's policy applies (audio may leave the device).
+- Analysis receives redacted text only, sent to a free AI (Pollinations). If it does not answer or is rate-limited, no text is sent and an on-device rule engine drafts the note.
+- Session audio and transcripts are not stored on the operator's servers.
 - Draft notes, your API key and your redaction list live only in your browser, encrypted with AES-GCM 256.
-- Analysis receives redacted text only. Audio is sent once, for transcription, and is not redacted.
-- The default engine is a free AI (Puter.js) that needs no key; those calls go from your browser straight to that service and never through the operator's server.
+- The Puter free AI is used only when you choose it in the settings, and only that path shows a sign-in window once.
 - No advertising or behavioural tracking, and no cookie-based profiling.
 - During the free beta there is no account, payment or usage database turned on by default.
 
@@ -152,7 +162,7 @@ Sogon ("the service") is a web application that helps counselors turn a session 
 
 | Item | Where it lives | Purpose |
 |---|---|---|
-| Session audio or microphone recording | Your device's memory, sent for transcription | Produce the verbatim |
+| Session audio or microphone recording | Your device's memory (on-device transcription by default; no upload) | Produce the verbatim |
 | Verbatim, note and conceptualization drafts | Your browser storage (encrypted) | Survive a reload or an accidental close |
 | Redaction list (names and words to hide) | Your browser storage (encrypted) | Remove identifiers before sending |
 | OpenAI API key (optional) | Your browser storage (encrypted) or memory only | Call OpenAI directly with your own key (BYOK) |
@@ -160,18 +170,19 @@ Sogon ("the service") is a web application that helps counselors turn a session 
 
 ### 2.2 What the server processes
 
-- Transcription: the audio is received, passed to the OpenAI transcription API, and the response is returned. Temporary copies are deleted; nothing is kept on disk. Serverless functions have an ephemeral file system that ends with the invocation.
-- Analysis: already-redacted text is received and passed to the OpenAI chat completions API.
+- In no-login instant mode the operator's server receives no transcription or analysis request: transcription runs in the browser and analysis goes from the browser to the free AI.
+- Only if you choose your own server (proxy): the audio is received, passed to the transcription API and returned, and the temporary copy is deleted (a serverless file system ends with the invocation). Analysis receives redacted text only.
 - Access logs: the hosting provider (Vercel) may record standard request metadata (IP address, time, path, status code, user agent) for operations and incident response. Request bodies (audio, text) are not part of those logs.
 
-### 2.3 When you use the free AI (Puter.js)
+### 2.3 Where data goes in no-login instant mode
 
-The default engine is the **free AI (Puter.js), which needs no key**. In that mode:
+The default setting is **no-login instant mode**.
 
-- Audio and redacted text go **from your browser straight to Puter's free AI service**, not through the operator's server.
-- A free sign-in window appears once; that session stays in cookies and storage on Puter's domain.
-- The operator neither receives nor stores the request bodies on this path. Puter's own terms and privacy policy govern its processing.
-- If you would rather not use it, switch to **your own key (BYOK)** or **your own server** in the settings.
+- **Audio to text**: the audio file is transcribed on this device by a Whisper model running in the browser (downloaded once and cached). The file itself is not sent. Only the model files are downloaded from a public CDN (Hugging Face / jsDelivr); those requests contain no session content.
+- **Live dictation**: the browser's built-in speech recognition is used. That feature may rely on the browser or operating system vendor's speech service (for example Google or Apple), so **audio may leave the device** and that vendor's policy applies. To keep audio on the device, leave live dictation off and use file upload (on-device transcription).
+- **Text analysis**: only redacted text is sent to the free AI (Pollinations, text.pollinations.ai). On 402, 429, timeout or offline, nothing is sent and the on-device rule engine drafts the note.
+- **Puter free AI (optional)**: only when you choose it. A sign-in window appears once and the session stays on Puter's domain.
+- To avoid the free AI entirely, choose **your own key (BYOK)**, **your own server**, or instant mode with local analysis.
 
 ### 2.4 What is never collected
 
@@ -185,7 +196,10 @@ The service calls the following providers, and only when you start processing in
 
 | Recipient | Data | Purpose | When and how |
 |---|---|---|---|
-| Puter Technologies (USA, default free AI) | Audio, redacted text | Free speech recognition and text generation | From your browser when you press the processing button |
+| Pollinations (text.pollinations.ai, default free AI) | Redacted text | Text generation (note and conceptualization drafts) | From your browser over HTTPS when you press analyze (nothing sent if it fails) |
+| Browser/OS speech provider (e.g. Google, Apple) | Microphone audio | Live dictation | When live dictation is on, handled by the browser |
+| Hugging Face / jsDelivr (CDN) | Model file requests (no session content) | Download the in-browser transcription model | First file transcription (one download) |
+| Puter Technologies (USA, optional) | Audio, redacted text | Free speech recognition and text generation | Only when you choose Puter in the settings |
 | OpenAI, L.L.C. (USA) | Audio (transcription), redacted text (analysis) | Speech recognition, text generation | Only when you choose your own key or your own server, over HTTPS |
 | Vercel Inc. (USA) | Request bodies (transient), access logs | Web hosting, serverless execution | When you open or use the service |
 | Supabase Inc. (USA, optional) | Account email, credit balance, usage counts | Beta credit accounting | Only if the operator turns on accounts |
@@ -198,6 +212,7 @@ Retention and model-training use by OpenAI are governed by OpenAI's API data pol
 
 - Server: audio and text are not retained; they are discarded after the request is handled.
 - Browser: drafts and keys disappear when the tab closes. With a PIN set, the stored ciphertext cannot be decrypted without that PIN. "Erase everything" deletes it immediately.
+- Transcription model cache: model files (tens of MB) may remain in the browser cache. They contain no session content and can be cleared in the browser settings.
 - Exported files (Word, Markdown, PDF) are saved on your device; keeping and deleting them is your responsibility.
 - Access logs follow the hosting provider's standard retention.
 
@@ -251,7 +266,7 @@ Questions and access or deletion requests go to the operator contact shown on th
 
 # 서비스 이용약관
 
-시행일: 2026년 12월 6일 · 버전 0.9 (무료 베타)
+시행일: 2026년 12월 7일 · 버전 0.9.1 (무료 베타)
 
 ## 제1조 목적
 
@@ -284,7 +299,7 @@ Questions and access or deletion requests go to the operator contact shown on th
 ## 제5조 요금과 결제
 
 1. 베타 기간에는 결제 기능이 연결되어 있지 않습니다. 화면에 표시되는 요금제는 구조 안내이며 청구가 발생하지 않습니다.
-2. 서비스는 키 입력이 필요 없는 무료 AI 경로를 기본으로 제공하며, 이 경로에 대해 운영자는 이용료를 받지 않습니다. 무료 AI의 무료 한도와 정책은 해당 사업자의 것을 따릅니다.
+2. 서비스는 회원가입·로그인·키 입력이 필요 없는 즉시 모드를 기본으로 제공하며, 이 경로에 대해 운영자는 이용료를 받지 않습니다. 즉시 모드에서 음성은 이용자 기기에서 전사되고, 분석은 비식별화된 텍스트만 무료 AI로 전송됩니다(무료 AI의 한도와 정책은 해당 사업자의 것을 따릅니다). 브라우저 실시간 받아쓰기를 켠 경우 음성 처리는 브라우저·운영체제 제공자의 정책을 따릅니다.
 3. 이용자가 자기 OpenAI API 키를 연결한 경우, 그 호출 요금은 이용자와 OpenAI 사이의 계약에 따라 이용자에게 부과됩니다. 운영자는 이를 대신 결제하지 않습니다.
 4. 정식 서비스에서 유료 결제를 도입할 경우, 결제·환불·해지 조건을 별도로 고지합니다.
 
@@ -326,7 +341,7 @@ Questions and access or deletion requests go to the operator contact shown on th
 
 ---
 
-Effective 6 December 2026 · Version 0.9 (free open beta)
+Effective 7 December 2026 · Version 0.9.1 (free open beta)
 
 ## 1. Purpose
 
@@ -359,7 +374,7 @@ The service turns a session recording into:
 ## 5. Fees and payment
 
 1. No checkout is connected during the beta. Prices shown in the app describe the intended structure and are not charged.
-2. The service offers a free AI route that needs no key, and the operator charges nothing for it. The free limits and policies of that provider apply.
+2. The service offers an instant mode that needs no sign-up, login or key, and the operator charges nothing for it. In instant mode audio is transcribed on your device and only redacted text is sent to the free AI (that provider's limits and policies apply). If you turn on live browser dictation, audio processing follows the browser or operating system vendor's policy.
 3. If you connect your own OpenAI API key, usage charges are between you and OpenAI. The operator does not pay them on your behalf.
 4. If paid plans are introduced, payment, refund and cancellation terms will be published separately.
 
@@ -405,7 +420,7 @@ Questions about these terms go to the operator contact shown on the deployment p
 
 # 내담자 녹음·전사 동의서
 
-버전 0.9 · 2026년 12월 6일
+버전 0.9.1 · 2026년 12월 7일
 
 이 문서는 상담사가 회기를 녹음하고 전사·정리 도구를 사용할 때, 내담자에게 설명하고 동의를 받기 위한 양식입니다. 상담사는 아래 설명을 소리 내어 읽고, 내담자가 이해했는지 확인한 뒤 서명을 받습니다.
 
@@ -414,7 +429,7 @@ Questions about these terms go to the operator contact shown on the deployment p
 안녕하세요. 오늘 상담 내용을 정확히 기록으로 남기기 위해 녹음과 기록 정리 도구를 함께 사용하려고 합니다.
 
 - 녹음은 상담 기록을 작성하기 위해서만 사용합니다. 전사가 끝나면 원본 음성은 바로 삭제하고, 별도로 보관하지 않습니다.
-- 음성은 전사를 위해 음성 인식 서비스(OpenAI)로 전송됩니다. 정리된 글은 이름·연락처·직장·가족 같은 개인정보를 가린 뒤 분석 서비스로 전송합니다.
+- 음성은 원칙적으로 제 기기(브라우저) 안에서 글로 바뀌며, 원본 파일을 외부로 올리지 않습니다. 실시간 받아쓰기를 켜면 브라우저·운영체제의 음성 인식 기능이 쓰여 음성이 기기 밖으로 전송될 수 있습니다. 정리된 글은 이름·연락처·직장·가족 같은 개인정보를 가린 뒤에만 분석 서비스로 전송합니다.
 - 정리된 기록은 제가 직접 확인하고 고친 뒤, 수퍼비전과 상담 기록 보관 목적으로만 사용합니다.
 - 녹음을 원하지 않으시면 지금 말씀해 주세요. 상담은 그대로 진행되고, 기록은 제가 손으로 작성합니다. 녹음을 거부하셔도 상담이나 제 관계에 어떤 불이익도 없습니다.
 - 한 번 동의하셨어도 언제든 철회하실 수 있습니다. 철회하시면 그 시점 이후의 녹음은 하지 않고, 이미 만든 기록의 처리 방법도 함께 상의하겠습니다.
@@ -458,7 +473,7 @@ Questions about these terms go to the operator contact shown on the deployment p
 
 ---
 
-Version 0.9 · 6 December 2026
+Version 0.9.1 · 7 December 2026
 
 This form is for the counselor to explain recording and transcription assistance and to obtain consent. Read the explanation aloud, check that the client understands, then sign.
 
@@ -467,7 +482,7 @@ This form is for the counselor to explain recording and transcription assistance
 Before we start, I would like to record this session and use a note-taking tool to help me write the record accurately.
 
 - The recording is used only to prepare the session record. As soon as it has been transcribed, the original audio is deleted and not kept.
-- The audio is sent to a speech recognition service (OpenAI) for transcription. The written text has identifying details removed — name, contact, employer, family — before it is sent to the analysis service.
+- As a rule the audio is turned into text on my own device (in the browser) and the original file is not uploaded. If live dictation is on, the browser or operating system speech service is used and audio may leave the device. The written text has identifying details removed — name, contact, employer, family — before it is sent to the analysis service.
 - I review and correct the note myself, and use it only for supervision and my clinical records.
 - If you would rather not be recorded, tell me now. We continue as usual and I write the note by hand. Refusing makes no difference to your care or to our work together.
 - You may withdraw consent at any time. If you do, I stop recording from that point and we agree together how to handle any record already made.

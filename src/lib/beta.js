@@ -14,9 +14,9 @@
  */
 
 export const BETA = {
-  version: '0.9.0-beta.3',
+  version: '0.9.0-beta.4',
   label: 'Open Beta',
-  since: '2026-12-06',
+  since: '2026-12-07',
   freeRuns: 3,
   price: '0',
   docs: ['privacy', 'terms', 'consent'],
@@ -63,15 +63,16 @@ export function installHintHidden() {
  */
 export function snapshot(s = {}) {
   const mode = s.mode || (s.hasKey ? 'live' : 'demo');
+  const instant = s.transport === 'instant' || !s.transport;
   const freeAi = s.transport === 'puter';
   const proxy = s.transport === 'proxy';
-  const byok = !freeAi && !proxy && !!s.hasKey;
+  const byok = !instant && !freeAi && !proxy && !!s.hasKey;
   const used = usedRuns();
   const left = Math.max(0, BETA.freeRuns - used);
   return {
-    kind: freeAi ? 'puter' : byok ? 'byok' : proxy ? 'proxy' : 'sample',
+    kind: instant ? 'instant' : freeAi ? 'puter' : byok ? 'byok' : proxy ? 'proxy' : 'sample',
     live: mode === 'live',
-    unlimited: freeAi || byok,
+    unlimited: instant || freeAi || byok,
     used,
     left,
     freeRuns: BETA.freeRuns,
@@ -82,6 +83,7 @@ export function snapshot(s = {}) {
 /** 한 줄 상태 문구 */
 export function statusLine(lang, snap) {
   const ko = lang === 'ko';
+  if (snap.kind === 'instant') return ko ? '로그인 없이 · 이 기기에서 전사 · 0원' : 'No login · on-device transcription · ₩0';
   if (snap.kind === 'puter') return ko ? '무료 AI · 키 입력 없음 · 0원' : 'Free AI · no key · no fee';
   if (snap.kind === 'byok') return ko ? '내 OpenAI 키로 무제한 · 이용료 0원' : 'Unlimited with your own key · no fee';
   if (snap.kind === 'proxy') {

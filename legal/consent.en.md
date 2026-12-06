@@ -1,6 +1,6 @@
 # Client Consent for Recording and Transcription
 
-Version 0.9 · 6 December 2026
+Version 0.9.1 · 7 December 2026
 
 This form is for the counselor to explain recording and transcription assistance and to obtain consent. Read the explanation aloud, check that the client understands, then sign.
 
@@ -9,7 +9,7 @@ This form is for the counselor to explain recording and transcription assistance
 Before we start, I would like to record this session and use a note-taking tool to help me write the record accurately.
 
 - The recording is used only to prepare the session record. As soon as it has been transcribed, the original audio is deleted and not kept.
-- The audio is sent to a speech recognition service (OpenAI) for transcription. The written text has identifying details removed — name, contact, employer, family — before it is sent to the analysis service.
+- As a rule the audio is turned into text on my own device (in the browser) and the original file is not uploaded. If live dictation is on, the browser or operating system speech service is used and audio may leave the device. The written text has identifying details removed — name, contact, employer, family — before it is sent to the analysis service.
 - I review and correct the note myself, and use it only for supervision and my clinical records.
 - If you would rather not be recorded, tell me now. We continue as usual and I write the note by hand. Refusing makes no difference to your care or to our work together.
 - You may withdraw consent at any time. If you do, I stop recording from that point and we agree together how to handle any record already made.

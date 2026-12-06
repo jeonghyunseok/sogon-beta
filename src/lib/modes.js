@@ -40,8 +40,8 @@ export const MODES = {
       h1: cfg('녹음 하나면', 'One recording is'),
       h1b: cfg('충분해요', 'all it takes'),
       sub: cfg(
-        'API 키 없이 무료 AI로, 축어록부터 상담일지·기법 제안까지 한 번에 정리돼요.',
-        'No API key. The free AI turns the recording into a transcript, a progress note and technique suggestions.',
+        '로그인 없이, 이 기기에서 축어록부터 상담일지·기법 제안까지 한 번에 정리돼요.',
+        'No login. This device turns the recording into a transcript, a progress note and technique suggestions.',
       ),
       step3: cfg('일지 확인', 'Review the note'),
       sample: cfg('상담 샘플', 'A counseling sample'),

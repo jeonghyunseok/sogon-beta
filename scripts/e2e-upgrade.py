@@ -135,6 +135,8 @@ async def main():
             r = await page.evaluate("""async () => {
               const P = await import('/src/lib/pipeline.js');
               const plans = {
+                instant: P.enginePlan({ transport: 'instant' }),
+                noTransport: P.enginePlan({}),
                 puter: P.enginePlan({ transport: 'puter' }),
                 openai: P.enginePlan({ transport: 'byok', apiKey: 'k' }),
                 deepgram: P.enginePlan({ transport: 'byok', deepgramKey: 'd' }),
@@ -145,7 +147,9 @@ async def main():
               };
               return Object.fromEntries(Object.entries(plans).map(([k, v]) => [k, [v.engine, v.chunk, v.transport]]));
             }""")
-            ok(r["puter"][0] == "puter", "free AI uses Puter")
+            ok(r["instant"][0] == "instant", "no-login instant mode is the on-device engine", str(r["instant"]))
+            ok(r["noTransport"][0] == "instant", "missing transport defaults to instant", str(r["noTransport"]))
+            ok(r["puter"][0] == "puter", "optional free AI uses Puter")
             ok(r["openai"][0] == "openai" and r["openai"][1] == "openai", "OpenAI key → OpenAI path", str(r["openai"]))
             ok(r["deepgram"][0] == "deepgram" and r["deepgram"][1] == "deepgram", "Deepgram key → diarized verbatim path", str(r["deepgram"]))
             ok(r["autoBoth"][0] == "deepgram", "auto prefers the diarizing engine", str(r["autoBoth"]))

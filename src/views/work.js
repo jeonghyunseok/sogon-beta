@@ -66,7 +66,7 @@ export function onboarding(state) {
             <b>${esc(L(lang, '파일 올리기', 'Upload a file'))}</b>
             <i>${esc(primary === 'file'
               ? L(lang, 'mp3 · m4a · wav 파일을 골라 주세요', 'Choose an mp3 · m4a · wav file')
-              : L(lang, 'mp3 · m4a · wav · 50분까지 자동 분할', 'mp3 · m4a · wav · split automatically up to 50 min'))}</i>
+              : L(lang, 'mp3 · m4a · wav · 이 기기에서 전사', 'mp3 · m4a · wav · transcribed on this device'))}</i>
           </span>
           <span class="sc-go">${icon('chevronRight', 'sm')}</span>
         </button>
@@ -82,7 +82,7 @@ export function onboarding(state) {
       </div>
 
       <p class="start-safe">${icon('shield', 'sm')}
-        <span>${esc(L(lang, '개인정보를 먼저 가려요 · 서버에 저장하지 않아요', 'We mask personal details first · nothing is stored on a server'))}</span>
+        <span>${esc(L(lang, '회원가입·로그인 없이 · 0원 · 개인정보를 먼저 가려요', 'No sign-up or login · ₩0 · we mask personal details first'))}</span>
       </p>
       <ol class="start-steps">
         <li><span>01</span>${esc(L(lang, '녹음 넣기', 'Add the recording'))}</li>
@@ -158,7 +158,8 @@ export function workbench(state) {
           <div class="drop-txt"><b>${esc(t(lang, 'wb.drop.title'))}</b><i>${esc(t(lang, 'wb.drop.hint'))}</i></div>
           <span class="btn">${esc(t(lang, 'wb.choose'))}</span>
           <input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg,.mp4" hidden>
-        </div>`
+        </div>
+        <p class="hint">${esc(L(lang, '파일은 서버로 올라가지 않고 이 기기에서 전사됩니다. 처음 한 번만 전사 모델(수십 MB)을 내려받습니다.', 'Files are transcribed on this device, not uploaded. The speech model (tens of MB) is downloaded once.'))}</p>`
       : tab === 'mic'
         ? `<div class="mic">
             <div class="mic-l">
@@ -170,10 +171,23 @@ export function workbench(state) {
             </div>
             <div class="mic-r">
               <canvas id="wave" class="wave" width="480" height="56" aria-hidden="true"></canvas>
-              <p class="hint">${esc(t(lang, 'wb.mic.hint'))}</p>
+              <p class="hint">${esc(state.sttSpeech === false
+                ? L(lang, '이 화면은 실시간 받아쓰기를 지원하지 않습니다. 녹음을 마치면 이 기기에서 전사합니다.', 'This screen has no live dictation. When you stop, the audio is transcribed on this device.')
+                : t(lang, 'wb.mic.hint'))}</p>
             </div>
+            <div class="live-transcript" id="live-transcript" aria-live="polite">${state.liveTranscript ? esc(state.liveTranscript) : `<span class="lt-empty">${esc(L(lang, '말씀하시면 여기에 바로 받아 적습니다.', 'Speak and the words appear here.'))}</span>`}</div>
+            ${state.sttSpeech === false ? '' : `<p class="fhint">${esc(L(lang, '실시간 받아쓰기는 브라우저·운영체제의 음성 인식을 쓰므로 음성이 기기 밖으로 전송될 수 있습니다. 기기 안에서만 처리하려면 파일로 올려 주세요.', 'Live dictation uses the browser or operating system speech service, so audio may leave the device. To keep it on this device, upload the file instead.'))}</p>`}
             <p class="mic-warn" id="mic-warn" hidden></p>
           </div>`
+        : tab === 'text'
+          ? `<div class="paste">
+              <label class="paste-label" for="paste-text">${esc(L(lang, '이미 있는 축어록이나 메모를 붙여넣으세요', 'Paste a transcript or notes you already have'))}</label>
+              <textarea id="paste-text" rows="8" placeholder="${esc(L(lang, '한 줄에 한 발화씩. 화자와 시간을 앞에 적으면 그대로 살립니다.\n예) 00:12 상담자: 지난주는 어떠셨어요?\n    00:20 내담자: 계속 잠을 못 잤어요.', 'One turn per line. Speaker and time at the start are kept.\n00:12 Counselor: How was last week?\n00:20 Client: I still could not sleep.'))}"></textarea>
+              <div class="paste-row">
+                <p class="hint">${esc(L(lang, '로그인도, 음성 전송도 없이 이 글만으로 일지·개념화를 만듭니다.', 'No login and no audio upload — the note is drafted from this text alone.'))}</p>
+                <button class="btn ink" data-action="paste:create">${esc(L(lang, '이 텍스트로 시작', 'Start from this text'))}</button>
+              </div>
+            </div>`
         : `<div class="samples">
             ${samples
               .map(
@@ -199,9 +213,10 @@ export function workbench(state) {
         <div class="seg-tab" role="tablist">
           <button role="tab" class="${tab === 'file' ? 'on' : ''}" data-action="itab:file">${esc(t(lang, 'wb.tab.file'))}</button>
           <button role="tab" class="${tab === 'mic' ? 'on' : ''}" data-action="itab:mic">${esc(t(lang, 'wb.tab.mic'))}</button>
+          <button role="tab" class="${tab === 'text' ? 'on' : ''}" data-action="itab:text">${esc(L(lang, '텍스트', 'Text'))}</button>
           <button role="tab" class="${tab === 'sample' ? 'on' : ''}" data-action="itab:sample">${esc(t(lang, 'wb.tab.sample'))}</button>
         </div>
-        ${noKey ? `<button class="mini" data-action="modal:settings">${icon('key', 'xs')} ${esc(t(lang, 'nav.settings'))}</button>` : `<span class="chip on sm"><span class="dot"></span>${esc(t(lang, 'mode.live'))}</span>`}
+        ${noKey ? `<button class="mini" data-action="modal:settings">${icon('key', 'xs')} ${esc(t(lang, 'nav.settings'))}</button>` : `<span class="chip on sm"><span class="dot"></span>${esc(state.settings?.transport === 'instant' || !state.settings?.transport ? t(lang, 'mode.instant') : t(lang, 'mode.live'))}</span>`}
       </div>
       <div class="card-body">${body}</div>
       <div class="consent-row">
@@ -230,6 +245,20 @@ export function workbench(state) {
 }
 
 /* ── 회기 화면 ───────────────────────────────────────────── */
+
+/** 분석을 어디서 했는지 숨기지 않습니다 — 무료 AI 초안 / 이 기기 초안. */
+function analysisSource(state, s) {
+  const lang = state.lang;
+  const engine = s.analysis && s.analysis.engine;
+  if (!s.analysis || !s.analysis.done) return '';
+  const instant = state.settings?.transport === 'instant' || !state.settings?.transport;
+  const label = engine === 'local'
+    ? L(lang, '이 기기 초안 · 규칙 기반', 'On-device draft · rule-based')
+    : engine === 'pollinations'
+      ? L(lang, '무료 AI 초안', 'Free AI draft')
+      : engine === 'puter' ? L(lang, '무료 AI 초안', 'Free AI draft') : (instant ? '' : L(lang, '모델 초안', 'Model draft'));
+  return label ? `<span class="doc-src">${esc(label)}</span>` : '';
+}
 
 /* ── 위기 신호 배너 · 보안 바 ────────────────────────────── */
 
@@ -378,6 +407,7 @@ export function sessionView(state) {
           <span>${esc(s.setting || '')}</span>
           <span>${esc(roleLabel(mode, lang, 'k'))}${s.counselor && s.counselor.replace(/[[\]]/g, '') !== roleLabel(mode, lang, 'k').replace(/[[\]]/g, '') ? ` ${esc(s.counselor)}` : ''}</span>
           <span>${st.total} ${esc(t(lang, 'sess.turns'))} · ${esc(roleStats)}</span>
+          ${analysisSource(state, s)}
         </div>
       </div>
       <div class="sh-r">
@@ -592,7 +622,7 @@ function notePanel(state) {
       <div>
         <div class="doc-kicker">${esc(L(lang, '회기 상담일지', 'Progress note'))} · ${esc(t(lang, 'fmt.' + fmt))}</div>
         ${ed(state, 'note/headline', n.headline || '', 'doc-h2')}
-        <div class="doc-meta">${esc(s.client?.label || '')} · ${esc(formatDate(s.date, lang))} · ${esc(s.durationLabel || '')} · ${esc(t(lang, 'sess.counselor'))} ${esc(s.counselor || '')}</div>
+        <div class="doc-meta">${esc(s.client?.label || '')} · ${esc(formatDate(s.date, lang))} · ${esc(s.durationLabel || '')} · ${esc(t(lang, 'sess.counselor'))}${s.counselor && s.counselor !== t(lang, 'sess.counselor') ? ` ${esc(s.counselor)}` : ''}</div>
       </div>
       ${fmtPicker}
     </header>
@@ -728,7 +758,7 @@ export function printRoot(state) {
       <div class="p-head">
         <div class="p-brand">${esc(t(lang, 'app.brand'))} · ${esc(t(lang, 'app.brandSub'))}</div>
         <h2>${esc(s.client?.label || '')} · ${esc(t(lang, 'sess.no'))} ${s.sessionNo}</h2>
-        <div class="p-meta">${esc(formatDate(s.date, lang))} ${esc(s.time || '')} · ${esc(s.durationLabel || '')} · ${esc(s.setting || '')} · ${esc(t(lang, 'sess.counselor'))} ${esc(s.counselor || '')}</div>
+        <div class="p-meta">${esc(formatDate(s.date, lang))} ${esc(s.time || '')} · ${esc(s.durationLabel || '')} · ${esc(s.setting || '')} · ${esc(t(lang, 'sess.counselor'))}${s.counselor && s.counselor !== t(lang, 'sess.counselor') ? ` ${esc(s.counselor)}` : ''}</div>
       </div>
       <h3>${esc(t(lang, 'tabs.verbatim'))}</h3>
       ${turns}

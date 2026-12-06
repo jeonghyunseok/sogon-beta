@@ -78,7 +78,9 @@ function modesModal(state, lang) {
 
 function settingsModal(state, lang) {
   const s = state.settings;
-  const hint = s.transport === 'puter' ? t(lang, 'settings.puterNote') : s.transport === 'byok' ? t(lang, 'settings.keyHint2') : t(lang, 'settings.proxyHint');
+  const hint = s.transport === 'instant'
+    ? t(lang, 'settings.instantNote')
+    : s.transport === 'puter' ? t(lang, 'settings.puterNote') : s.transport === 'byok' ? t(lang, 'settings.keyHint2') : t(lang, 'settings.proxyHint');
   const fmts = availableFormats(lang);
   const themeDark = s.theme === 'dark';
   const charCard = (id) => {
@@ -146,14 +148,24 @@ function settingsModal(state, lang) {
 
       <div class="sub"><span>${esc(t(lang, 'settings.transport'))}</span></div>
       <div class="field">
-        <div class="seg wide three">
+        <div class="seg wide four">
+          <button class="${s.transport === 'instant' || !s.transport ? 'on' : ''}" data-action="set:transport:instant">${esc(t(lang, 'settings.instant'))}</button>
           <button class="${s.transport === 'puter' ? 'on' : ''}" data-action="set:transport:puter">${esc(t(lang, 'settings.puter'))}</button>
           <button class="${s.transport === 'byok' ? 'on' : ''}" data-action="set:transport:byok">${esc(t(lang, 'settings.byok'))}</button>
           <button class="${s.transport === 'proxy' ? 'on' : ''}" data-action="set:transport:proxy">${esc(t(lang, 'settings.proxy'))}</button>
         </div>
         <p class="fhint">${esc(hint)}</p>
-        ${state.staticHost ? `<p class="fhint warn">${esc(L(lang, '이 주소는 정적 호스팅(GitHub Pages 등)입니다. 서버 프록시(/api)는 Vercel·Cloud Run처럼 API가 함께 배포된 곳에서만 동작합니다. 지금은 무료 AI 또는 내 키(BYOK)를 쓰세요.', 'This is a static host (GitHub Pages etc.). The server proxy (/api) works only where the API is deployed too, such as Vercel or Cloud Run. Use the free AI or your own key here.'))}</p>` : ''}
+        ${state.staticHost ? `<p class="fhint warn">${esc(L(lang, '이 주소는 정적 호스팅(GitHub Pages 등)입니다. 무로그인 즉시 모드와 내 키는 그대로 동작하고, 서버 프록시만 Vercel·Cloud Run처럼 API가 함께 배포된 곳에서 동작합니다.', 'This is a static host (GitHub Pages etc.). Instant mode and your own key work as-is; only the server proxy needs a deployed API such as Vercel or Cloud Run.'))}</p>` : ''}
       </div>
+
+      ${s.transport === 'instant' || !s.transport ? `
+      <div class="field">
+        <label for="set-local-stt">${esc(L(lang, '이 기기 전사 엔진', 'On-device speech engine'))}</label>
+        <select id="set-local-stt" data-action="set:localStt">
+          ${[['base', L(lang, 'Whisper base — 정확도 우선 (처음 한 번 내려받음)', 'Whisper base — accuracy first (one download)')], ['tiny', L(lang, 'Whisper tiny — 빠름 (작은 모델)', 'Whisper tiny — faster (small model)')]].map(([id, label]) => `<option value="${id}" ${(s.localSttSize || 'base') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+        </select>
+        <p class="fhint">${esc(L(lang, '파일 업로드는 이 모델로 전사합니다. 마이크 녹음은 브라우저 받아쓰기가 되면 그 결과를 바로 씁니다(둘 다 기기 안에서만).', 'Uploaded files use this model. Live recording uses the browser’s built-in dictation when available. Both stay on this device.'))}</p>
+      </div>` : ''}
 
       ${s.transport === 'puter' ? '' : `
       <div class="field">

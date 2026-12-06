@@ -10,9 +10,10 @@ export function topbar(state) {
   const lang = state.lang;
   const m = modeConfig(state.mode);
   const live = state.link === 'live';
+  const instant = live && (state.settings?.transport === 'instant' || !state.settings?.transport);
   const freeAi = live && state.settings?.transport === 'puter';
-  const chipLabel = freeAi ? t(lang, 'mode.puter') : live ? t(lang, 'mode.live') : t(lang, 'mode.demo');
-  const chipTitle = freeAi ? t(lang, 'settings.puterNote') : live ? t(lang, 'mode.live') : t(lang, 'mode.demoHint');
+  const chipLabel = instant ? t(lang, 'mode.instant') : freeAi ? t(lang, 'mode.puter') : live ? t(lang, 'mode.live') : t(lang, 'mode.demo');
+  const chipTitle = instant ? t(lang, 'mode.instantHint') : freeAi ? t(lang, 'settings.puterNote') : live ? t(lang, 'mode.live') : t(lang, 'mode.demoHint');
   return `
   <header class="top">
     <div class="top-l">

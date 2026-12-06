@@ -106,8 +106,25 @@ async def main():
                 accept_downloads=True,
                 permissions=["microphone"],
             )
-            # 무료 AI 스텁 + 정적 호스팅 표시 + '서버 프록시'가 저장된 사용자 상태 재현
-            await ctx.add_init_script(path=os.path.join(ROOT, "scripts", "puter-stub.js"))
+            # 브라우저 받아쓰기 스텁 + 정적 호스팅 표시 + '서버 프록시'가 저장된 사용자 상태 재현
+            await ctx.add_init_script("""
+              class FakeSpeech {
+                constructor() { this.lang=''; window.__spoken = 0; }
+                start() {
+                  const lines = ['지난주에 또 야근을 세 번 했어요.', '집에 가면 아무것도 못 하겠어요.', '회의 전에 손이 떨려요.'];
+                  this.timer = setInterval(() => {
+                    const i = window.__spoken++;
+                    if (i >= lines.length) return;
+                    const ev = { resultIndex: 0, results: [ Object.assign([{ transcript: lines[i] }], { isFinal: true }) ] };
+                    if (this.onresult) this.onresult(ev);
+                  }, 500);
+                }
+                stop() { clearInterval(this.timer); if (this.onend) this.onend(); }
+                abort() { this.stop(); }
+              }
+              window.SpeechRecognition = FakeSpeech;
+              window.webkitSpeechRecognition = FakeSpeech;
+            """)
             await ctx.add_init_script("""
               window.__SG_STATIC_HOST__ = true;
               try {
@@ -124,13 +141,15 @@ async def main():
             await page.goto(f"{base}/dist/index.html")
             await page.wait_for_timeout(900)
 
-            print("1. 정적 호스팅 — 저장된 프록시 설정 자동 복구")
+            print("1. 정적 호스팅 — 저장된 프록시 설정이 즉시 모드로 자동 복구")
             chip = await page.inner_text(".chip")
-            ok("무료 AI" in chip, "chip recovered to the free AI", chip)
+            ok("로그인 없이" in chip, "chip recovered to no-login instant mode", chip)
             toast = await page.inner_text(".toast") if await page.locator(".toast").count() else ""
-            ok("정적 호스팅" in toast or "무료 AI" in toast, "explains the automatic fallback", toast[:60])
+            ok("서버가 없어" in toast or "즉시 모드" in toast, "explains the automatic fallback", toast[:70])
             stored = json.loads(await page.evaluate("localStorage.getItem('mg.v2.settings')"))
-            ok(stored.get("transport") == "puter", "saved transport is now puter", str(stored.get("transport")))
+            ok(stored.get("transport") == "instant", "saved transport is now instant", str(stored.get("transport")))
+            reqs = await page.evaluate("() => performance.getEntriesByType('resource').map(r => r.name)")
+            ok(not [u for u in reqs if "puter" in u], "no Puter script loaded", str([u for u in reqs if "puter" in u][:2]))
 
             print("2. 진짜 마이크 녹음 → 청크 전사 → 축어록")
             await page.click('[data-action="start:mic"]')
@@ -139,17 +158,21 @@ async def main():
             await page.click('[data-action="rec:stop"]')
             await page.wait_for_timeout(2500)
             turns = await page.locator(".turn").count()
-            ok(turns == 2, "transcribed turns rendered", str(turns))
+            ok(turns == 3, "live dictation turns rendered", str(turns))
             ok("야근" in await page.inner_text("#doc-verbatim"), "verbatim text present")
-            calls = await page.evaluate("() => window.__puterCalls.transcribe.length")
-            ok(calls == 1, "free AI transcribed the real recording", str(calls))
-            opts = await page.evaluate("() => window.__puterCalls.transcribe[0].opts")
-            ok(opts.get("model") == "gpt-4o-transcribe-diarize", "diarizing model used", str(opts.get("model")))
+            ok(await page.locator(".turn.u").count() == 3, "live turns are honestly unlabeled until the counselor assigns speakers")
 
             print("3. 비식별 감사 → 일지·개념화")
             ok(await page.locator('[data-action="audit:send"]').count() == 1, "pre-flight audit opened")
             audit = await page.inner_text(".modal")
             ok("010-9876-5432" not in audit, "phone number is masked before it leaves")
+            NOTE = {"techniques": [], "note": {"headline": "야근과 소진을 다룬 회기", "chief": "야근으로 소진.", "focus": "일-회복 균형.", "s": ["야근 세 번"], "o": ["지침"], "a": ["소진(가설)"], "p": ["기록 과제"], "response": ["응함"], "emotions": [{"label": "소진", "intensity": 7, "note": "야근"}], "interventions": [], "risk": "없음", "next": ["과제 확인"], "consentNote": "확인"}, "concept": {"headline": "일-회복 균형", "sections": [{"title": "패턴", "items": ["야근-소진"]}], "questions": ["회복을 막는 것은?"]}}
+
+            async def mock_pollinations(route):
+                await route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                    "choices": [{"message": {"role": "assistant", "content": json.dumps(NOTE, ensure_ascii=False)}}]
+                }))
+            await page.route("https://text.pollinations.ai/**", mock_pollinations)
             await page.click('[data-action="audit:send"]')
             await page.wait_for_timeout(1800)
             ok(await page.locator('[data-action="tab:note"]').count() >= 1, "session screen ready after analysis")
@@ -180,7 +203,7 @@ async def main():
             ok(txt_name.endswith(".txt") and "야근" in txt, "TXT export", txt_name)
             js_name, js = await download("json")
             parsed = json.loads(js)
-            ok(js_name.endswith(".json") and len(parsed["turns"]) == 2, "JSON export", js_name)
+            ok(js_name.endswith(".json") and len(parsed["turns"]) == 3, "JSON export", js_name)
 
             print("5. 설정 · 캐릭터 — 프록시 경고와 무료 AI 유지")
             await page.click('[data-action="modal:settings"]')
@@ -191,7 +214,7 @@ async def main():
             await page.wait_for_timeout(350)
             await page.click('[data-action="settings:save"]')
             await page.wait_for_timeout(500)
-            # 저장은 사용자의 선택이지만, 정적 호스트에서는 POST 하지 않고 무료 AI로 안내해야 합니다.
+            # 저장은 사용자의 선택이지만, 정적 호스트에서는 POST 하지 않고 이 기기 전사로 돌아갑니다.
             await page.click('[data-action="new"]')
             await page.wait_for_timeout(400)
             probe_file = os.path.join(ROOT, ".probe", "static-proxy.m4a")
@@ -201,12 +224,11 @@ async def main():
             await page.click('[data-action="start:file"]')
             await page.wait_for_timeout(350)
             await page.set_input_files("#file-input", probe_file)
-            await page.wait_for_timeout(1200)
-            dialog_body = await page.inner_text(".modal") if await page.locator(".modal").count() else ""
-            ok("정적 호스팅" in dialog_body or "무료 AI" in dialog_body, "proxy on a static host offers the free AI", dialog_body[:80])
-            if await page.locator('.modal [data-action="dialog:ok"]').count():
-                await page.click('.modal [data-action="dialog:ok"]')
-                await page.wait_for_timeout(2500)
+            await page.wait_for_timeout(1500)
+            toast = await page.inner_text(".toast") if await page.locator(".toast").count() else ""
+            ok("이 기기에서" in toast or "서버가 없어" in toast or "읽지 못했습니다" in toast, "proxy on a static host falls back on-device (never /api)", toast[:80])
+            stored = json.loads(await page.evaluate("localStorage.getItem('mg.v2.settings')"))
+            ok(stored.get("transport") == "instant", "static host switches the saved transport to instant", str(stored.get("transport")))
             # 무료 AI로 넘어간 뒤 감사 창이 뜨면 닫고 설정으로 이동합니다.
             if await page.locator('[data-action="audit:skip"]').count():
                 await page.click('[data-action="audit:skip"]')

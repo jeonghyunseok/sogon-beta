@@ -28,6 +28,8 @@ EXCLUDE_DIRS = {
 }
 EXCLUDE_FILES = {
     ".DS_Store", ".env", "Thumbs.db",
+    # 로컬 검증 실행기(이 컨테이너 전용)는 배포본에 넣지 않습니다
+    "run-e2e.sh",
     # 공개 배포 폴더에는 넣지 않는 내부 문서 (brief: BUSINESS_BLUEPRINT_V2·B2B·GROWTH·PLAN 제외)
     "BUSINESS_BLUEPRINT_V2.md", "B2B_PROPOSAL.md", "GROWTH_PLAYBOOK.md", "PLAN.md",
 }
@@ -36,7 +38,7 @@ EXCLUDE_SUFFIX = (".pyc", ".log")
 PKG = {
     "name": "sogon-free-beta",
     "private": True,
-    "version": "0.9.0-beta.3",
+    "version": "0.9.0-beta.4",
     "type": "module",
     "description": "소곤 · Sogon — 무료 베타 (정적 앱 + Vercel 서버리스 함수)",
     "engines": {"node": ">=20"},
@@ -76,6 +78,9 @@ REQUIRED = [
     "src/lib/audio-chunker.js",
     "src/services/deepgram.js",
     "src/services/cloudflare.js",
+    "src/services/instant.js",
+    "src/lib/instant-analysis.js",
+    "src/lib/stt-local.js",
     "api/chat/completions.js",
     "supabase/schema.sql",
     "LEGAL.md",

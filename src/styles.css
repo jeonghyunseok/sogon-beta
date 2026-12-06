@@ -2603,3 +2603,54 @@ h1, h2, h3, h4 { letter-spacing: -0.03em; line-height: 1.25; }
 
 /* v0.9.0-beta.3 — 경고 힌트(정적 호스팅에서 프록시 불가 안내) */
 .fhint.warn { color: #9a5b00; background: #fff7e8; border-radius: 10px; padding: 8px 10px; line-height: 1.5; }
+
+/* v0.9.0-beta.4 — 무로그인 즉시 모드: 실시간 축어록 · 텍스트 붙여넣기 */
+.live-transcript {
+  grid-column: 1 / -1;
+  margin-top: 10px;
+  min-height: 52px;
+  max-height: 132px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--sheet-2, #f6f7f9);
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.live-transcript i { color: var(--muted); font-style: normal; }
+.live-transcript .lt-empty { color: var(--muted); }
+.paste { display: flex; flex-direction: column; gap: 10px; }
+.paste-label { font-weight: 650; font-size: 0.95rem; }
+.paste textarea {
+  width: 100%;
+  min-height: 168px;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sheet-2, #f6f7f9);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+.paste textarea:focus { background: #fff; border-color: var(--blue); outline: none; }
+.paste-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.paste-row .hint { flex: 1 1 220px; margin: 0; }
+.seg.wide.four { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 560px) { .seg.wide.four { grid-template-columns: repeat(4, 1fr); } }
+
+/* 분석 출처 — 숨기지 않고 한 줄로 */
+.doc-src {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--sheet-2, #f2f4f7);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}

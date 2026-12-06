@@ -61,8 +61,8 @@ export function betaModal(state) {
       <div class="beta-hero">
         <div class="bh-l">
           <span class="beta-tag">${esc(BETA.label)}</span>
-          <b class="bh-free">${esc(L(lang, '무료 AI', 'Free AI'))}</b>
-          <p>${esc(L(lang, 'API 토큰을 발급받지 않아도 됩니다. 처음 한 번 무료 로그인만 하면, 누를 때마다 바로 정리됩니다.', 'No API token to issue. Sign in once for free, then every run is one tap.'))}</p>
+          <b class="bh-free">${esc(L(lang, '로그인 없이 바로', 'No login, straight in'))}</b>
+          <p>${esc(L(lang, '회원가입·로그인·API 키가 필요 없습니다. 음성은 이 기기에서 전사하고, 개인정보를 가린 글만 무료 AI로 보내 초안을 만듭니다.', 'No sign-up, login or API key. Audio is transcribed on this device, and only redacted text goes to the free AI for the draft.'))}</p>
         </div>
         <div class="bh-r">
           <span class="bh-v">v${esc(BETA.version)}</span>
@@ -80,7 +80,9 @@ export function betaModal(state) {
             ${snap.unlimited
               ? `<b>${esc(L(lang, '무제한', 'Unlimited'))}</b><i>${snap.kind === 'puter'
                 ? esc(L(lang, '무료 AI · 이용료 0원', 'Free AI · no fee'))
-                : esc(L(lang, '내 키로 호출 · 요금은 OpenAI 계정', 'Calls with your key · billed by OpenAI'))}</i>`
+                : snap.kind === 'instant'
+                  ? esc(L(lang, '로그인 없이 · 이용료 0원', 'No login · no fee'))
+                  : esc(L(lang, '내 키로 호출 · 요금은 OpenAI 계정', 'Calls with your key · billed by OpenAI'))}</i>`
               : `<b>${snap.left} / ${snap.freeRuns}</b><i>${esc(L(lang, '무료 실행 남음', 'free runs left'))}</i>`}
             <span class="bcr-dots">${dots}</span>
           </div>
@@ -97,7 +99,7 @@ export function betaModal(state) {
       <div class="beta-actions">
         <button class="btn ink" data-action="modal:install">${icon('download', 'sm')} ${esc(L(lang, '앱으로 설치', 'Install app'))}</button>
         <button class="btn" data-action="start:sample">${icon('play', 'sm')} ${esc(L(lang, '샘플 열기', 'Open a sample'))}</button>
-        <button class="btn" data-action="modal:settings">${icon('key', 'sm')} ${esc(L(lang, '키 연결', 'Connect a key'))}</button>
+        <button class="btn" data-action="modal:settings">${icon('key', 'sm')} ${esc(L(lang, '연결 설정', 'Connection'))}</button>
       </div>
 
       <div class="sub"><span>${esc(L(lang, '문서', 'Documents'))}</span></div>
@@ -109,7 +111,7 @@ export function betaModal(state) {
 
       <div class="note-box soft">
         <b>${icon('info', 'xs')} ${esc(L(lang, '베타라서 먼저 알려 드려요', 'What to know first'))}</b>
-        <p>${esc(L(lang, '무료 AI(Puter.js)는 이용자 브라우저에서 무료로 호출되고, 한국어 전사·정리에 바로 씁니다. 내 OpenAI 키(BYOK)나 자체 서버를 고르면 그 경로로 나갑니다. 어느 쪽이든 회기 음성과 축어록을 우리 서버에 저장하지 않습니다.', 'The free AI (Puter.js) runs from your browser at no cost and handles Korean transcription and drafting. Choose your own OpenAI key or your own server to use those routes instead. Either way, session audio and transcripts are never stored on our server.'))}</p>
+        <p>${esc(L(lang, '기본 즉시 모드는 로그인·키 없이 동작합니다. 음성은 이 브라우저 안에서 전사하고, 분석에는 개인정보를 가린 글만 무료 AI(Pollinations)로 보냅니다. 무료 AI가 막히면 이 기기의 규칙 기반 엔진이 초안을 만듭니다. 내 OpenAI 키(BYOK)나 자체 서버로 바꿀 수도 있으며, 어느 쪽이든 회기 음성과 축어록을 운영자 서버에 저장하지 않습니다.', 'The default instant mode needs no login or key. Audio is transcribed inside this browser, and only redacted text goes to the free AI (Pollinations) for analysis; if it is unreachable, an on-device rule engine drafts the note. You can switch to your own OpenAI key (BYOK) or your own server; either way, session audio and transcripts are never stored on the operator’s server.'))}</p>
       </div>
     </div>
     <div class="m-foot">

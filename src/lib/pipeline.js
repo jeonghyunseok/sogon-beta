@@ -1,11 +1,14 @@
 /**
  * 실제 API 파이프라인
  * ------------------------------------------------------------------
- * 두 가지 연결 방식을 같은 인터페이스로 다룹니다.
- *   byok  : 브라우저 → api.openai.com  (키는 이 브라우저 밖으로 나가지 않음)
- *   proxy : 브라우저 → 내 서버(server/app.py) → OpenAI (키는 서버 환경변수)
+ * 네 가지 연결 방식을 같은 인터페이스로 다룹니다.
+ *   instant : 로그인·키 없이 — 음성은 이 브라우저에서, 분석은 Pollinations(실패 시 로컬)
+ *   byok    : 브라우저 → api.openai.com  (키는 이 브라우저 밖으로 나가지 않음)
+ *   proxy   : 브라우저 → 내 서버(server/app.py) → OpenAI (키는 서버 환경변수)
+ *   puter   : 원하는 사용자만 고르는 무료 AI(Puter 로그인 1회)
  *
  * 음성은 ① 전사 단계에서만 외부로 나가고, ② 텍스트 분석에는 마스킹된 발화만 보냅니다.
+ * 즉시 모드의 로컬 전사·로컬 분석은 어디로도 나가지 않습니다.
  */
 
 const OPENAI = 'https://api.openai.com/v1';
@@ -13,6 +16,10 @@ const OPENAI = 'https://api.openai.com/v1';
 import { systemPrompt as modeSystemPrompt, probesPrompt, modeConfig, speakerTag } from './modes.js';
 import { parseJSON } from './safe.js';
 import { prepareChunks, mergeChunkResults, CHUNK_LIMITS, decoderAvailable } from './audio-chunker.js';
+import { localAnalyze, localProbesFrom } from './instant-analysis.js';
+import { suggest as suggestLocal } from './coach.js';
+import { transcribeWhisper, SttError } from './stt-local.js';
+import { chatInstant, probeInstant, extractJson, InstantError } from '../services/instant.js';
 import { transcribeDeepgram, deepgramReady, deepgramUrl } from '../services/deepgram.js';
 import { transcribeCloudflare, cloudflareReady, cloudflareUrl } from '../services/cloudflare.js';
 
@@ -95,6 +102,7 @@ function networkError(e) {
 
 export function hasCredentials(settings) {
   if (!settings) return false;
+  if (settings.transport === 'instant') return true; // 로그인·키 0번
   if (settings.transport === 'puter') return true;   // 무료 AI — 키 없이 동작(첫 사용 시 로그인 1회)
   if (settings.transport === 'proxy') return true; // 서버에 키가 있는지는 health로 확인
   if (String(settings.apiKey || '').trim()) return true;
@@ -111,10 +119,12 @@ export function hasCredentials(settings) {
 export function enginePlan(settings) {
   const s = settings || {};
   const pref = ['deepgram', 'cloudflare', 'openai'].includes(s.sttEngine) ? s.sttEngine : 'auto';
+  // 무로그인 즉시 모드 — 음성은 브라우저 안에서만 처리합니다.
+  if (s.transport === 'instant' || !s.transport) return { engine: 'instant', chunk: 'instant', transport: 'instant' };
   if (s.transport === 'puter') return { engine: 'puter', chunk: 'puter', transport: 'puter' };
   if (s.transport === 'proxy') {
-    // 정적 호스팅에서 상대 /api 는 405 — 자동으로 무료 AI로 내려앉습니다.
-    if (proxyBlocked(s)) return { engine: 'puter', chunk: 'puter', transport: 'puter', fallbackFrom: 'proxy' };
+    // 정적 호스팅에서 상대 /api 는 405 — 자동으로 로컬(즉시) 전사로 내려앉습니다.
+    if (proxyBlocked(s)) return { engine: 'instant', chunk: 'instant', transport: 'instant', fallbackFrom: 'proxy' };
     return { engine: pref === 'auto' ? 'auto' : pref, chunk: pref === 'auto' ? 'proxy' : pref, transport: 'proxy' };
   }
   if (pref === 'deepgram' && deepgramReady(s)) return { engine: 'deepgram', chunk: 'deepgram', transport: 'byok' };
@@ -136,6 +146,15 @@ export async function testConnection(settings) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 12000);
   try {
+    if (settings.transport === 'instant') {
+      try {
+        const r = await probeInstant(9000);
+        return { ok: true, engine: 'instant', models: r.models, local: true };
+      } catch (e) {
+        // 분석 서버가 막혀 있어도 이 기기의 로컬 엔진으로 끝까지 동작합니다.
+        return { ok: true, engine: 'instant', models: [], local: true, offline: true, note: e.message };
+      }
+    }
     if (settings.transport === 'puter') {
       const p = await puterPreload();
       let signedIn = false;
@@ -256,11 +275,54 @@ async function transcribeChunk({ chunk, settings, plan, lang, signal, onStage })
  * 음성 → 화자분리 세그먼트 (10분/용량 단위 분할 · 오프셋 병합 · 청크 재시도)
  * resumeState 를 넘기면 실패한 청크부터 이어서 전사합니다(이미 끝난 청크는 메모리에 유지).
  */
-export async function transcribe({ blob, filename, settings, lang, signal, onStage, resumeState }) {
-  if (!blob) throw new ApiError('음성이 없습니다.', 'empty');
+export async function transcribe({ blob, filename, settings, lang, signal, onStage, resumeState, liveSegments }) {
   assertProxyUsable(settings);
   const plan = enginePlan(settings);
+
+  /* ── 무로그인 즉시 모드 ──────────────────────────────────
+   * ① 마이크 녹음 중 브라우저가 받아쓴 발화가 있으면 그대로 씑니다(전송 0).
+   * ② 파일은 브라우저 안 Whisper 로 전사합니다(업로드 0).
+   */
+  if (plan.engine === 'instant') {
+    if (Array.isArray(liveSegments) && liveSegments.length) {
+      const segments = liveSegments
+        .filter((s) => s && String(s.text || '').trim())
+        .map((s) => ({ start: Number(s.start) || 0, end: Number(s.end) || Number(s.start) || 0, speaker: s.speaker || 'u', text: String(s.text).trim() }));
+      if (segments.length) {
+        if (onStage) onStage('transcribed', segments.length);
+        const last = segments[segments.length - 1];
+        return {
+          segments,
+          durationSec: Math.max(last.end || 0, last.start || 0),
+          engine: 'browser-speech',
+          chunkCount: 1,
+          unlabeled: segments.every((s) => s.speaker === 'u'),
+          resumed: false,
+          live: true,
+        };
+      }
+    }
+    if (!blob) throw new ApiError('음성이 없습니다.', 'empty');
+    if (onStage) onStage('local_stt');
+    try {
+      const out = await transcribeWhisper({
+        blob,
+        lang,
+        size: settings.localSttSize,
+        signal,
+        onProgress: (p) => { if (onStage) onStage('local_progress', p); },
+      });
+      if (onStage) onStage('transcribed', out.segments.length);
+      return { ...out, chunkCount: 1, resumed: false };
+    } catch (e) {
+      if (e instanceof SttError) throw new ApiError(e.message, e.code);
+      if (e && e.name === 'AbortError') throw new ApiError('aborted', 'abort');
+      throw new ApiError(String(e && e.message ? e.message : e), 'local_stt');
+    }
+  }
+
   const limits = chunkLimits(plan);
+  if (!blob) throw new ApiError('음성이 없습니다.', 'empty');
 
   let chunks;
   let results;
@@ -354,6 +416,89 @@ function parseModelJson(content, lang) {
   return parsed;
 }
 
+/** 한 줄을 자르되 발화 인덱스는 유지합니다. */
+function clipLine(line, cap) {
+  const s = String(line || '');
+  const m = s.match(/^(\[\d+\][^:]{0,40}:\s*)([\s\S]*)$/);
+  if (!m) return s.length > cap ? `${s.slice(0, cap)}…` : s;
+  const body = m[2];
+  return body.length > cap ? `${m[1]}${body.slice(0, cap)}…` : s;
+}
+
+/**
+ * Pollinations 용 축어록 본문 — 16,000자 제한 안에서 발화 인덱스를 보존하며 압축합니다.
+ * 가운데를 덜어내도 [i] 는 원래 번호를 유지하므로 모델이 인용 위치를 맞힐 수 있습니다.
+ */
+function instantTranscript({ mode, turns, session, lang, lines }) {
+  const m = modeConfig(mode);
+  const meta = {
+    mode,
+    unit: m.unit[lang],
+    sessionNo: session.sessionNo,
+    date: session.date,
+    duration: session.durationLabel,
+    setting: session.setting,
+    lang,
+  };
+  const hint = mode === 'research'
+    ? (lang === 'ko'
+      ? `참여자 코드는 ${session.client?.code || 'P01'}이다. coding 의 i 와 themes[].quotes[].i 는 0~${turns.length - 1} 범위만 쓴다.`
+      : `The participant code is ${session.client?.code || 'P01'}. Use only indices 0-${turns.length - 1} in coding and quotes.`)
+    : mode === 'counseling'
+      ? (lang === 'ko'
+        ? `발화 수는 ${turns.length}개다. techniques 의 i 는 0~${turns.length - 1} 범위만 쓴다.`
+        : `There are ${turns.length} turns. Use only indices 0-${turns.length - 1} in techniques.`)
+      : (lang === 'ko'
+        ? `발화 수는 ${turns.length}개다. timeline 의 time 은 발화에 나온 시각·날짜만 쓰고, 없으면 "확인 필요"로 둔다.`
+        : `There are ${turns.length} turns. In the timeline, use only times or dates spoken in the transcript; otherwise write "needs verification".`);
+
+  const head = (lang === 'ko' ? `${m.name.ko} 정보: ` : `${m.name.en}: `) + JSON.stringify(meta)
+    + '\n\n' + (lang === 'ko' ? '축어록(비식별화됨):' : 'Transcript (de-identified):') + '\n';
+  const build = (arr, cap) => head + arr.map((l) => clipLine(l, cap)).join('\n') + '\n\n' + hint;
+
+  const BUDGET = 12500;
+  let out = build(lines, 200);
+  if (out.length > BUDGET) out = build(lines, 110);
+  if (out.length > BUDGET) out = build(lines, 60);
+  if (out.length > BUDGET) {
+    // 그래도 길면 가운데 발화를 덜어냅니다(인덱스는 그대로).
+    const keepHead = Math.max(4, Math.ceil(lines.length * 0.45));
+    const keepTail = Math.max(4, Math.ceil(lines.length * 0.25));
+    const kept = [...lines.slice(0, keepHead), `[… ${lines.length - keepHead - keepTail}개 발화 생략 — 인덱스는 원문 기준 …]`, ...lines.slice(-keepTail)];
+    out = build(kept, 60);
+  }
+  return out.slice(0, 15200);
+}
+
+/** 즉시 모드 분석 — Pollinations 성공 시 그 초안, 실패 시 이 기기의 구조화 엔진. */
+async function analyzeInstantMode({ system, mode, turns, session, lang, format, signal, onStage, lines }) {
+  const content = instantTranscript({ mode, turns, session, lang, lines });
+  try {
+    const raw = await chatInstant({
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content },
+      ],
+      temperature: mode === 'research' || mode !== 'counseling' ? 0.25 : 0.3,
+      json: true,
+      signal,
+    });
+    const parsed = extractJson(raw);
+    if (!parsed) throw new InstantError('model did not return JSON', 'parse');
+    parsed.__engine = 'pollinations';
+    if (onStage) onStage('analyzed');
+    return parsed;
+  } catch (e) {
+    if (e && e.code === 'abort') throw new ApiError('aborted', 'abort');
+    const data = localAnalyze({ mode, turns, session, lang, format });
+    data.__engine = 'local';
+    data.__reason = (e && e.code) || 'error';
+    data.__reasonMessage = String((e && e.message) || e).slice(0, 160);
+    if (onStage) onStage('analyzed');
+    return data;
+  }
+}
+
 export async function analyze({ mode = 'counseling', turns, session, settings, lang, format, signal, onStage, maskText }) {
   assertProxyUsable(settings);
   const M = maskText || ((x) => x);
@@ -395,6 +540,11 @@ export async function analyze({ mode = 'counseling', turns, session, settings, l
   if (onStage) onStage('analyze');
 
   const system = modeSystemPrompt(mode, lang, format);
+
+  // 무로그인 즉시 모드 — Pollinations(비식별화 텍스트만) → 실패하면 로컬 엔진.
+  if (settings.transport === 'instant' || !settings.transport) {
+    return analyzeInstantMode({ system, userContent, mode, turns, session, lang, format, signal, onStage, lines, who });
+  }
 
   // 1순위 — 무료 AI (Puter). 키도 서버도 없이 바로.
   if (settings.transport === 'puter') {
@@ -460,6 +610,27 @@ export async function probeSuggest({ turns, session, settings, lang, focus, them
     lines.join('\n'),
   ].join('\n');
   const system = probesPrompt(lang, focus);
+
+  // 무로그인 즉시 모드 — 실패하면 테마에서 로컬로 만듭니다.
+  if (settings.transport === 'instant' || !settings.transport) {
+    try {
+      const raw = await chatInstant({
+        messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
+        temperature: 0.4,
+        json: true,
+        signal,
+      });
+      const parsed = extractJson(raw);
+      if (!parsed) throw new InstantError('no JSON', 'parse');
+      parsed.__engine = 'pollinations';
+      return parsed;
+    } catch (e) {
+      if (e && e.code === 'abort') throw new ApiError('aborted', 'abort');
+      const out = localProbesFrom(themes, lang, focus);
+      out.__engine = 'local';
+      return out;
+    }
+  }
 
   if (settings.transport === 'puter') {
     let content;
@@ -564,6 +735,29 @@ export async function coach({ turns, session, settings, lang, angle, note, signa
     (L === 'ko' ? '축어록(비식별화됨):' : 'Transcript (de-identified):'),
     lines.join('\n'),
   ].join('\n');
+
+  if (settings.transport === 'instant' || !settings.transport) {
+    try {
+      const raw = await chatInstant({
+        messages: [
+          { role: 'system', content: coachPrompt(L, angle, note) },
+          { role: 'user', content: userContent },
+        ],
+        temperature: 0.4,
+        json: true,
+        signal,
+      });
+      const parsed = extractJson(raw);
+      if (!parsed) throw new InstantError('no JSON', 'parse');
+      const out = toCoachCards(parsed, L);
+      out.__engine = 'pollinations';
+      return out;
+    } catch (e) {
+      if (e && e.code === 'abort') throw new ApiError('aborted', 'abort');
+      const res = suggestLocal({ ...session, turns }, L, { limit: 3 });
+      return { cards: res.cards, __engine: 'local' };
+    }
+  }
 
   if (settings.transport === 'puter') {
     let content;

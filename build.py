@@ -108,7 +108,7 @@ def csp_meta(html):
     styles = re.findall(r"<style[^>]*>(.*?)</style>", html, re.S)
     sh = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode() for s in scripts]
     st = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode() for s in styles]
-    script_src = " ".join(["'self'"] + sh + ["https://js.puter.com"])
+    script_src = " ".join(["'self'"] + sh + ["https://js.puter.com", "https://cdn.jsdelivr.net", "'wasm-unsafe-eval'", "blob:"])
     style_src = " ".join(["'self'"] + st)
     return (
         '<meta http-equiv="Content-Security-Policy" content="'
@@ -119,10 +119,11 @@ def csp_meta(html):
         "img-src 'self' data: blob:; "
         "font-src 'self' data:; "
         "connect-src 'self' https://api.openai.com https://api.deepgram.com https://api.cloudflare.com https://js.puter.com https://puter.com https://*.puter.com "
+        "https://text.pollinations.ai https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co "
         "https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so "
         "https://docs.google.com https://script.google.com https://api.web3forms.com; "
         "media-src 'self' blob:; "
-        "worker-src 'self'; "
+        "worker-src 'self' blob:; "
         "frame-src 'self' https://js.puter.com https://*.puter.com; "
         "object-src 'none'; base-uri 'self'; form-action 'self'"
         '">'

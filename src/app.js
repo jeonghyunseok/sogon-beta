@@ -20,6 +20,7 @@ import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js
 import { setCharacter as applyCharacter, currentCharacter, CHARACTERS } from './lib/sogon.js';
 import { LEGAL } from './lib/legal-text.js';
 import { preload as puterPreload, available as puterAvailable, isSignedIn as puterSignedIn } from './services/puter.js';
+import { speechAvailable, startSpeechRecognition } from './lib/stt-local.js';
 import * as views from './views/work.js';
 import * as shell from './views/shell.js';
 import * as modals from './views/modals.js';
@@ -49,6 +50,8 @@ const state = {
   busy: false,
   busyLabel: '',
   rec: { active: false, seconds: 0, label: '00:00' },
+  liveTranscript: '',
+  sttSpeech: true,
   audit: null,
   auditReveal: false,
   pendingAnalysis: false,
@@ -84,9 +87,10 @@ const state = {
 
 /* ── 초기화 ───────────────────────────────────────────────── */
 
-/** 연결 방식 → 화면 상태. 무료 AI 는 키가 없어도 '연결됨'입니다. */
+/** 연결 방식 → 화면 상태. 즉시 모드와 무료 AI 는 키가 없어도 '연결됨'입니다. */
 function modeFor(settings) {
   if (!settings) return 'demo';
+  if (settings.transport === 'instant') return 'live';
   if (settings.transport === 'puter') return 'live';
   if (settings.transport === 'proxy') return 'live';
   return hasCredentials(settings) ? 'live' : 'demo';
@@ -97,9 +101,9 @@ async function boot() {
   state.settings = loadSettings();
   state.staticHost = (globalThis.__SG_STATIC_HOST__ === true) || isStaticHostname(globalThis.location && globalThis.location.hostname);
   // 정적 호스팅(GitHub Pages)에 남아 있던 '서버 프록시' 설정은 절대 /api 로 나가 405가 됩니다.
-  // 그런 설정을 만나면 무료 AI로 자동 복구합니다(사용자 데이터·다른 설정은 그대로).
+  // 그런 설정을 만나면 무로그인 즉시 모드로 자동 복구합니다(사용자 데이터·다른 설정은 그대로).
   if (proxyBlocked(state.settings)) {
-    state.settings.transport = 'puter';
+    state.settings.transport = 'instant';
     state.proxyAutoFallback = true;
     saveSettings(state.settings);
   }
@@ -112,6 +116,7 @@ async function boot() {
   state.pinSet = hasPin();
   state.locked = state.pinSet;
   state.installed = isStandalone();
+  state.sttSpeech = speechAvailable();
   applyFontScale();
 
   if (state.locked) {
@@ -127,8 +132,8 @@ async function boot() {
   if (state.proxyAutoFallback) {
     state.proxyAutoFallback = false;
     toast(L(state.lang,
-      '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없어 무료 AI로 바꿨습니다.',
-      'This is a static host, so server proxy is unavailable. Switched to the free AI.'), 'warn');
+      '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없어 로그인 없는 즉시 모드로 바꿨습니다.',
+      'This is a static host, so the server proxy is unavailable. Switched to the no-login instant mode.'), 'warn');
   }
 }
 
@@ -508,7 +513,7 @@ async function askCoach(text) {
     state.coach.loading = true;
     render();
     try {
-      const { cards } = await coachApi({
+      const res = await coachApi({
         turns: s.turns,
         session: s,
         settings: state.settings,
@@ -517,8 +522,8 @@ async function askCoach(text) {
         note: text,
         maskText: (x) => state.masker.maskText(x),
       });
-      state.coach.cards = cards;
-      state.coach.source = 'live';
+      state.coach.cards = res.cards;
+      state.coach.source = res.__engine === 'local' ? 'library' : 'live';
       state.coach.loading = false;
       pushThread('ai', L(lang, '이 장면에 맞는 제안을 골랐어요. 근거를 확인하고 골라 주세요.', 'Picked for this scene. Check the reasoning, then choose.'));
     } catch (e) {
@@ -533,7 +538,7 @@ async function askCoach(text) {
 
 /* ── 입력 ────────────────────────────────────────────────── */
 
-async function handleAudio(blob, filename) {
+async function handleAudio(blob, filename, liveSegments) {
   if (!state.consent) {
     toast(t(state.lang, 'err.needConsent'), 'warn');
     return;
@@ -564,26 +569,14 @@ async function handleAudio(blob, filename) {
     return;
   }
 
-  // 정적 호스팅에서 프록시가 남아 있으면 POST 대신 무료 AI로 안내합니다(405 방지).
+  // 정적 호스팅에서 프록시가 남아 있으면 POST 대신 로컬(즉시) 전사로 바꿉니다(405 방지).
   if (proxyBlocked(state.settings)) {
-    state.dialog = {
-      title: L(state.lang, '이 주소에서는 서버 프록시를 쓸 수 없습니다', 'Server proxy is unavailable on this host'),
-      body: L(state.lang,
-        'GitHub Pages 같은 정적 호스팅에는 /api 서버가 없습니다. 무료 AI로 이 녹음을 전사할까요?',
-        'Static hosting such as GitHub Pages has no /api server. Transcribe this recording with the free AI?'),
-      confirm: L(state.lang, '무료 AI로 실행', 'Use the free AI'),
-      cancel: t(state.lang, 'common.cancel'),
-      onOk: () => {
-        state.settings.transport = 'puter';
-        state.dialog = null;
-        persist();
-        state.link = modeFor(state.settings);
-        render();
-        processAudio(blob, safeName, risky);
-      },
-    };
-    render();
-    return;
+    state.settings.transport = 'instant';
+    persist();
+    state.link = modeFor(state.settings);
+    toast(L(state.lang,
+      '이 주소는 서버가 없어 이 기기에서 바로 전사합니다.',
+      'This host has no server, so transcription runs on this device.'), 'warn');
   }
 
   // 무료 AI: 처음 한 번은 사용자 클릭에서 이어져야 로그인 창이 뜽니다(팝업 차단 방지).
@@ -596,7 +589,7 @@ async function handleAudio(blob, filename) {
       return;
     }
     if (!signed) {
-      state.pendingAudio = { blob, filename: safeName, risky };
+      state.pendingAudio = { blob, filename: safeName, risky, liveSegments };
       state.dialog = {
         title: L(state.lang, '무료 AI로 시작', 'Start with the free AI'),
         body: L(state.lang,
@@ -608,7 +601,7 @@ async function handleAudio(blob, filename) {
           const p = state.pendingAudio;
           state.pendingAudio = null;
           state.dialog = null;
-          if (p) processAudio(p.blob, p.filename, p.risky);
+          if (p) processAudio(p.blob, p.filename, p.risky, undefined, p.liveSegments);
         },
       };
       render();
@@ -616,12 +609,94 @@ async function handleAudio(blob, filename) {
     }
   }
 
-  processAudio(blob, safeName, risky);
+  processAudio(blob, safeName, risky, undefined, liveSegments);
 }
 
-async function processAudio(blob, safeName, risky, resumeState) {
+/* ── 텍스트 붙여넣기 (음성·마이크가 막힌 화면의 안전 경로) ───────── */
+
+const SPEAKER_ALIASES = {
+  '상담자': 'k', '연구자': 'k', '면담자': 'k', '컨설턴트': 'k', 'counselor': 'k', 'clinician': 'k', 'researcher': 'k', 'consultant': 'k',
+  '내담자': 'c', '참여자': 'c', '의뢰인': 'c', '대상자': 'c', '학생': 'c', 'client': 'c', 'participant': 'c', 'student': 'c',
+  '상대방': 'x', '학부모': 'x', '참석자': 'x', '목격자': 'x', 'parent': 'x', 'other': 'x', 'attendee': 'x',
+  '화자': 'u', '미분리': 'u', 'speaker': 'u',
+};
+
+function parsePastedTurns(raw) {
+  const lines = String(raw || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  return lines.map((line, i) => {
+    let rest = line;
+    let t = '';
+    const time = rest.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*/);
+    if (time) { t = time[1]; rest = rest.slice(time[0].length); }
+    let sp = 'u';
+    const who = rest.match(/^\[?([^\]:：]{1,12})\]?\s*[:：]\s*/);
+    if (who) {
+      const role = SPEAKER_ALIASES[who[1].trim().toLowerCase()] || SPEAKER_ALIASES[who[1].trim()];
+      if (role) { sp = role; rest = rest.slice(who[0].length); }
+    }
+    return { id: uid('t'), t: t || fmtTime(i * 4), sp, text: rest.trim() };
+  }).filter((x) => x.text);
+}
+
+function createFromPaste() {
+  const lang = state.lang;
+  const el = document.getElementById('paste-text');
+  const raw = String(el && el.value ? el.value : '').trim();
+  if (!raw) {
+    toast(L(lang, '붙여넣을 텍스트가 없습니다.', 'There is no text to use.'), 'warn');
+    return;
+  }
+  if (!state.consent) {
+    toast(t(lang, 'err.needConsent'), 'warn');
+    return;
+  }
+  const turns = parsePastedTurns(raw);
+  if (!turns.length) {
+    toast(L(lang, '읽을 수 있는 발화가 없습니다.', 'No readable turns were found.'), 'warn');
+    return;
+  }
+  if (!canProcess()) {
+    state.dialog = {
+      title: t(lang, 'settings.title'),
+      body: t(lang, 'err.noKey'),
+      confirm: t(lang, 'nav.settings'),
+      cancel: t(lang, 'common.cancel'),
+      onOk: () => { state.modal = 'settings'; state.dialog = null; render(); },
+    };
+    render();
+    return;
+  }
+  const s = blankSession(lang, state.mode);
+  s.source = 'paste';
+  s.title = L(lang, '붙여넣은 축어록', 'Pasted transcript');
+  s.fileLabel = '';
+  s.engine = 'paste';
+  s.turns = turns;
+  s.durationSec = turns.length * 4;
+  s.durationMin = Math.max(1, Math.round(s.durationSec / 60));
+  s.durationLabel = `${s.durationMin}${L(lang, '분', ' min')}`;
+  s.unlabeled = turns.every((x) => x.sp === 'u');
+  state.session = s;
+  state.sessions = [s, ...state.sessions].slice(0, 8);
+  state.view = 'session';
+  state.start = 'session';
+  state.tab = 'verbatim';
+  state.coach = null;
+  state.pendingAnalysis = true;
+  persist();
+  render({ scroll: 'top' });
+  if (s.unlabeled) {
+    toast(L(lang, '“상담자:”, “내담자:”처럼 화자를 앞에 적으면 다음부터는 자동으로 나눕니다.', 'Put “Counselor:” or “Client:” at the start of a line to label speakers next time.'), 'warn');
+  }
+  openAudit();
+}
+
+async function processAudio(blob, safeName, risky, resumeState, liveSegments) {
   state.busy = true;
-  state.busyLabel = L(state.lang, '음성을 전사하는 중…', 'Transcribing the audio…');
+  const onDevice = state.settings.transport === 'instant';
+  state.busyLabel = onDevice
+    ? L(state.lang, '이 기기에서 전사하는 중…', 'Transcribing on this device…')
+    : L(state.lang, '음성을 전사하는 중…', 'Transcribing the audio…');
   render({ scroll: 'keep' });
 
   try {
@@ -631,6 +706,7 @@ async function processAudio(blob, safeName, risky, resumeState) {
       settings: state.settings,
       lang: state.lang,
       resumeState,
+      liveSegments,
       onStage: (stage, info) => {
         if (stage === 'chunk' && info) {
           state.busyLabel = L(state.lang, `${info.index + 1}/${info.total} 구간 전사 중…`, `Transcribing part ${info.index + 1}/${info.total}…`);
@@ -638,6 +714,23 @@ async function processAudio(blob, safeName, risky, resumeState) {
         }
         if (stage === 'chunk_plan' && info && info.total > 1) {
           state.busyLabel = L(state.lang, `${info.total}개 구간으로 나눠 전사합니다…`, `Splitting into ${info.total} parts…`);
+          render({ scroll: 'keep' });
+        }
+        if (stage === 'local_stt') {
+          state.busyLabel = L(state.lang, '이 기기에서 음성을 준비하는 중…', 'Preparing the audio on this device…');
+          render({ scroll: 'keep' });
+        }
+        if (stage === 'local_progress' && info) {
+          if (info.stage === 'download') {
+            const mb = info.total ? Math.round(info.total / 1048576) : 0;
+            state.busyLabel = L(state.lang,
+              `전사 모델 내려받는 중 ${info.pct || 0}%${mb ? ` (약 ${mb}MB · 처음 한 번만)` : ' (처음 한 번만)'}`,
+              `Downloading the speech model ${info.pct || 0}%${mb ? ` (about ${mb} MB, once)` : ' (once)'}`);
+          } else if (info.stage === 'transcribe') {
+            state.busyLabel = L(state.lang,
+              `이 기기에서 전사하는 중${info.pct ? ` ${info.pct}%` : '…'}`,
+              `Transcribing on this device${info.pct ? ` ${info.pct}%` : '…'}`);
+          }
           render({ scroll: 'keep' });
         }
         if (stage === 'transcribed') state.busyLabel = L(state.lang, `${info}개 발화 · 개인정보를 확인하세요`, `${info} turns · check for identifiers`);
@@ -649,6 +742,7 @@ async function processAudio(blob, safeName, risky, resumeState) {
     s.fileLabel = safeName;
     s.filenameRedacted = risky;
     s.engine = res.engine;
+    s.durationSec = res.durationSec || 0;
     s.chunkCount = res.chunkCount;
     s.unlabeled = !!res.unlabeled;
     s.durationMin = Math.round((res.durationSec || 0) / 60);
@@ -673,8 +767,8 @@ async function processAudio(blob, safeName, risky, resumeState) {
     render({ scroll: 'top' });
     if (s.unlabeled) {
       toast(L(state.lang,
-        '빠른정리 엔진은 화자를 나누지 않습니다. 축어록에는 화자 라벨이 없습니다.',
-        'The fast engine does not separate speakers; the verbatim has no speaker labels.'), 'warn');
+        '화자는 자동으로 나뉘지 않았습니다. 축어록에서 화자 버튼을 눌러 상담자/내담자를 맞춰 주세요.',
+        'Speakers were not separated. Tap the speaker label on a turn to mark clinician or client.'), 'warn');
     }
     openAudit();
   } catch (e) {
@@ -703,6 +797,7 @@ async function processAudio(blob, safeName, risky, resumeState) {
 }
 
 function canProcess() {
+  if (state.settings.transport === 'instant') return true;  // 로그인·키 없이
   if (state.settings.transport === 'puter') return true;   // 키 없이 무료 AI
   if (state.settings.transport === 'proxy') return true;
   return hasCredentials(state.settings);
@@ -726,6 +821,17 @@ function errMessage(e) {
       return L(lang, '파일이 무료 AI 한도(25MB)를 넘습니다. 파일을 나누거나 내 키로 실행하세요.', 'The file is over the free AI limit (25 MB). Split it, or use your own key.');
     }
     if (e.code === 'empty') return L(lang, '전사된 발화가 없습니다. 다른 파일로 시도해 보세요.', 'No speech was transcribed. Try another file.');
+    if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
+    if (e.code === 'cdn') {
+      return L(lang,
+        '전사 모델을 내려받지 못했습니다(네트워크 차단). 파일은 이 기기에 그대로 있습니다. ‘텍스트’ 탭에 축어록을 붙여넣어 이어가거나, 연결 후 다시 시도하세요.',
+        'The speech model could not be downloaded (network blocked). The file stays on your device. Paste the transcript in the Text tab to continue, or retry when online.');
+    }
+    if (e.code === 'model' || e.code === 'local_stt') {
+      return L(lang,
+        `이 기기에서 전사하지 못했습니다: ${e.message} — ‘텍스트’ 탭에 축어록을 붙여넣어 이어갈 수 있습니다.`,
+        `On-device transcription failed: ${e.message} — you can paste the transcript in the Text tab.`);
+    }
     if (e.code === 'stt_failed') {
       return L(lang,
         `무료 AI 전사에 실패했습니다: ${e.message} — 잠시 뒤 다시 시도하거나, 연결 설정에서 내 키(BYOK)로 실행하세요.`,
@@ -748,7 +854,7 @@ function fmtTime(sec) {
 
 /* ── 마이크 녹음 ─────────────────────────────────────────── */
 
-let rec = { stream: null, recorder: null, chunks: [], ctx: null, analyser: null, raf: null, timer: null, mime: '' };
+let rec = { stream: null, recorder: null, chunks: [], ctx: null, analyser: null, raf: null, timer: null, mime: '', speech: null, liveSegments: [], liveInterim: '', liveEnd: 0 };
 
 async function startRecording() {
   const lang = state.lang;
@@ -764,6 +870,9 @@ async function startRecording() {
     return;
   }
   rec.chunks = [];
+  rec.liveSegments = [];
+  rec.liveInterim = '';
+  rec.liveEnd = 0;
   rec.mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/mp4';
   try {
     rec.recorder = new MediaRecorder(rec.stream, { mimeType: rec.mime });
@@ -776,15 +885,21 @@ async function startRecording() {
     const blob = new Blob(rec.chunks, { type });
     const ext = type.includes('mp4') ? 'm4a' : 'webm';
     stopMeter();
+    if (rec.speech) { try { rec.speech.stop(); } catch { /* ignore */ } rec.speech = null; }
     rec.stream.getTracks().forEach((tr) => tr.stop());
     rec.stream = null;
+    const liveSegments = rec.liveSegments.slice();
+    rec.liveSegments = [];
+    rec.liveInterim = '';
     state.rec = { active: false, seconds: 0, label: '00:00' };
+    state.liveTranscript = '';
     render();
-    if (blob.size > 2000) handleAudio(blob, `recording-${Date.now()}.${ext}`);
+    if (blob.size > 2000 || liveSegments.length) handleAudio(blob, `recording-${Date.now()}.${ext}`, liveSegments);
     else toast(L(lang, '녹음이 너무 짧습니다.', 'That recording is too short.'), 'warn');
   };
   rec.recorder.start(500);
   state.rec = { active: true, seconds: 0, label: '00:00' };
+  state.liveTranscript = '';
   render();
 
   // 레벨 미터
@@ -804,13 +919,52 @@ async function startRecording() {
     if (el) el.textContent = state.rec.label;
     if (state.rec.seconds >= 3 * 3600) stopRecording();
   }, 1000);
+
+  // 실시간 받아쓰기 — 녹음과 동시에 돌립니다. 지원하지 않는 화면이면 녹음 후 로컬 전사로 넘어갑니다.
+  rec.speech = startSpeechRecognition(lang, {
+    onInterim: (text) => {
+      rec.liveInterim = text;
+      paintLive();
+    },
+    onFinal: (text, elapsed) => {
+      const start = rec.liveEnd;
+      rec.liveEnd = Math.max(start + 0.4, elapsed);
+      rec.liveSegments.push({ start, end: rec.liveEnd, sp: 'u', text });
+      rec.liveInterim = '';
+      paintLive();
+    },
+    onError: () => { /* 침묵·중복 시작은 조용히 넘어갑니다 */ },
+  });
   attachHooks();
+}
+
+/** 녹음 중 실시간 축어록을 캔버스 옆에 그립니다(전체 렌더 없이). */
+function paintLive() {
+  const box = document.getElementById('live-transcript');
+  if (!box) return;
+  const last = rec.liveSegments.slice(-3).map((s) => s.text).join(' ');
+  const interim = rec.liveInterim ? `<i>${escapeText(rec.liveInterim)}</i>` : '';
+  box.innerHTML = last || interim
+    ? `${escapeText(last)} ${interim}`
+    : `<span class="lt-empty">${escapeText(L(state.lang, '말씀하시면 여기에 바로 받아 적습니다.', 'Speak and the words appear here.'))}</span>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+function escapeText(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function stopRecording() {
   clearInterval(rec.timer);
-  if (rec.recorder && rec.recorder.state !== 'inactive') rec.recorder.stop();
-  else stopMeter();
+  // 받아쓰기의 마지막 결과가 도착할 시간을 잠깐 줍니다(그 뒤 녹음 파일을 닫음).
+  const hadSpeech = !!rec.speech;
+  if (rec.speech) { try { rec.speech.stop(); } catch { /* ignore */ } rec.speech = null; }
+  const finish = () => {
+    if (rec.recorder && rec.recorder.state !== 'inactive') rec.recorder.stop();
+    else stopMeter();
+  };
+  if (hadSpeech) setTimeout(finish, 450);
+  else finish();
 }
 
 function stopMeter() {
@@ -894,12 +1048,20 @@ async function runAnalysis() {
     if (mode === 'research') mergeResearch(s, data);
     else if (mode === 'legal' || mode === 'hr' || mode === 'edu') mergeStructured(s, data);
     else mergeAnalysis(s, data);
-    s.analysis = { done: true, source: state.settings.transport === 'puter' ? 'free' : 'model' };
+    const engine = data.__engine
+      || (state.settings.transport === 'instant' ? 'pollinations' : state.settings.transport === 'puter' ? 'puter' : 'model');
+    s.analysis = { done: true, source: state.settings.transport === 'puter' ? 'free' : 'model', engine, fallback: engine === 'local', reason: data.__reason || '' };
     if (state.settings.transport === 'proxy') markRun();   // 무료 베타: 서버 키로 한 번 돌았습니다
     state.busy = false;
     persist();
     render({ scroll: 'top' });
-    toast(modeToast(lang, mode), 'ok');
+    if (engine === 'local') {
+      toast(L(lang,
+        '무료 AI가 응답하지 않아 이 기기에서 초안을 만들었습니다. 내용을 확인하고 고쳐 주세요.',
+        'The free AI did not answer, so the draft was made on this device. Review and edit it.'), 'ok');
+    } else {
+      toast(modeToast(lang, mode), 'ok');
+    }
   } catch (e) {
     state.busy = false;
     render();
@@ -1362,6 +1524,9 @@ document.addEventListener('click', (e) => {
         }
       }
       break;
+    case 'paste':
+      createFromPaste();
+      break;
     case 'itab':
       state.inputTab = p1;
       render();
@@ -1647,7 +1812,9 @@ async function testSettings() {
   render();
   try {
     await testConnection(state.settings);
-    state.testResult = { ok: true, message: t(state.lang, state.settings.transport === 'puter' ? 'settings.testOkPuter' : 'settings.testOk') };
+    const okKey = state.settings.transport === 'puter' ? 'settings.testOkPuter'
+      : state.settings.transport === 'instant' ? 'settings.testOkInstant' : 'settings.testOk';
+    state.testResult = { ok: true, message: t(state.lang, okKey) };
     state.link = modeFor(state.settings);
     state.hasKey = true;
   } catch (e) {
@@ -1661,7 +1828,8 @@ async function testSettings() {
 function setSetting(key, value) {
   readSettingsForm();
   const s = state.settings;
-  if (key === 'transport') { s.transport = value; state.link = modeFor(s); preloadFreeAi(); render(); }
+  if (key === 'transport') { s.transport = value; state.hasKey = hasCredentials(s); state.link = modeFor(s); preloadFreeAi(); render(); }
+  if (key === 'localStt') { s.localSttSize = value === 'tiny' ? 'tiny' : 'base'; render(); }
   if (key === 'engine') { s.sttEngine = value; state.hasKey = hasCredentials(s); state.link = modeFor(s); render(); }
   if (key === 'scope') {
     s.keyInMemory = value === 'memory';

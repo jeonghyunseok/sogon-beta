@@ -304,73 +304,133 @@ async def main():
 
         ok(not console, "0 console errors (incl. beta)", json.dumps(console, ensure_ascii=False)[:200])
 
-        # ── 무료 AI (Puter.js) — 키 없이 전사·정리 ──────────────
-        print("14. 무료 AI(Puter) — 키 없이 전사·정리")
-        pctx = await b.new_context(viewport={"width": 1280, "height": 900})
-        await pctx.add_init_script(path=os.path.abspath("scripts/puter-stub.js"))
-        puter_reqs = []
-        pctx.on("request", lambda r: puter_reqs.append(r.url) if "js.puter.com" in r.url else None)
-        p2 = await pctx.new_page()
+        # ── 무로그인 즉시 모드 — 로그인·키·Puter 창 0번 ──────────────
+        print("14. 무로그인 즉시 모드 — 로그인·키 0번")
+        ictx = await b.new_context(viewport={"width": 1280, "height": 900})
+        ireqs = []
+        ictx.on("request", lambda r: ireqs.append(r.url))
+        p2 = await ictx.new_page()
         pcons = []
         p2.on("console", lambda msg: pcons.append(f"[{msg.type}] {msg.text}") if msg.type == "error" else None)
         p2.on("pageerror", lambda e: pcons.append(f"[pageerror] {e}"))
         await p2.goto(BASE)
         await p2.wait_for_timeout(700)
 
-        ok("무료 AI" in await p2.inner_text(".chip"), "engine chip says free AI", await p2.inner_text(".chip"))
-        ok(not puter_reqs, "no CDN request when SDK is already present", str(puter_reqs[:2]))
-        ok("무료 AI" in await p2.inner_text(".beta-row"), "start screen offers free AI")
+        ok("로그인 없이" in await p2.inner_text(".chip"), "default chip says no-login", await p2.inner_text(".chip"))
+        ok("0원" in await p2.inner_text(".chip"), "default chip says 0 won")
+        ok(not [u for u in ireqs if "puter.com" in u], "no Puter script or login window requested", str(ireqs[:3]))
+        ok("로그인 없이" in await p2.inner_text(".beta-row"), "start screen announces no-login mode", await p2.inner_text(".beta-row"))
 
-        audio = ".probe/free-ai-session.m4a"
-        os.makedirs(".probe", exist_ok=True)
-        open(audio, "wb").write(b"\0" * 8000)
+        PASTE = """상담자: 지난주는 어떻게 지내셨어요?
+내담자: 또 야근을 세 번 했어요. 연락은 010-9876-5432로 받았어요.
+상담자: 한 주에 세 번 야근을 하면서 아무것도 못 할 만큼 지쳐 있었던 거군요.
+내담자: 제가 못난 것 같아요. 회의 전에 손이 떨려요.
+상담자: 다음 회기까지 그 문장이 올라오는 순간을 적어 보시겠어요?"""
+
         await p2.click('[data-action="start:file"]')
         await p2.wait_for_timeout(300)
-        await p2.set_input_files("#file-input", audio)
-        await p2.wait_for_timeout(1500)
-
-        calls = await p2.evaluate("() => ({ t: window.__puterCalls.transcribe.length, c: window.__puterCalls.chat.length })")
-        ok(calls["t"] == 1, "speech2txt called once without a key", str(calls))
-        opts = await p2.evaluate("() => window.__puterCalls.transcribe[0].opts")
-        ok(opts.get("model") == "gpt-4o-transcribe-diarize", "diarizing model requested", str(opts.get("model")))
-        ok(opts.get("response_format") == "diarized_json", "diarized_json requested")
-        ok(await p2.locator(".turn").count() == 2, "turns rendered from free AI", str(await p2.locator('.turn').count()))
-        ok(await p2.locator(".turn.k").count() == 1 and await p2.locator(".turn.c").count() == 1, "speaker A/B mapped to clinician/client")
-
+        ok(await p2.locator('[data-action="itab:text"]').count() == 1, "text tab exists (no-speech safe path)")
+        await p2.click('[data-action="itab:text"]')
+        await p2.fill("#paste-text", PASTE)
+        await p2.click(".consent")          # 동의 확인을 끄고
+        await p2.click('[data-action="paste:create"]')
+        await p2.wait_for_timeout(400)
+        t0 = await p2.inner_text(".toast") if await p2.locator(".toast").count() else ""
+        ok("동의" in t0, "paste needs the consent checkbox", t0[:60])
+        await p2.click(".consent")          # 다시 켜고
+        await p2.click('[data-action="paste:create"]')
+        await p2.wait_for_timeout(700)
+        ok(await p2.locator(".turn").count() == 5, "pasted lines become turns", str(await p2.locator(".turn").count()))
+        ok(await p2.locator(".turn.k").count() == 3 and await p2.locator(".turn.c").count() == 2, "speaker prefixes mapped to clinician/client")
         ok(await p2.locator('[data-action="audit:send"]').count() == 1, "pre-flight audit before analysis")
+
+        # Pollinations 응답을 고정해 분석 경로를 검증합니다(실제 무료 한도에 흔들리지 않게).
+        captured = {}
+        NOTE_JSON = {
+            "techniques": [{"i": 2, "technique": "공감적 반영"}],
+            "note": {
+                "headline": "즉시모드 일지 — 야근과 소진",
+                "chief": "야근으로 인한 소진을 호소했다.",
+                "focus": "야근 이후의 소진과 자기비판을 다뤘다.",
+                "s": ["야근을 세 번 했다."],
+                "o": ["정서가 올라왔다."],
+                "a": ["소진과 자기비판이 함께 나타났다(가설)."],
+                "p": ["다음 회기까지 문장을 기록한다."],
+                "response": ["과제 제안에 응했다."],
+                "emotions": [{"label": "소진", "intensity": 7, "note": "야근"}],
+                "interventions": [{"t": "00:08", "name": "공감적 반영", "note": "요약"}],
+                "risk": "명시적 위험 없음.",
+                "next": ["문장 기록 확인"],
+                "consentNote": "동의 확인."
+            },
+            "concept": {"headline": "즉시모드 개념화", "sections": [{"title": "패턴", "items": ["야근-소진"]}], "questions": ["무엇이 회복을 막는가?"]}
+        }
+
+        async def mock_pollinations(route):
+            captured["body"] = route.request.post_data or ""
+            await route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "choices": [{"message": {"role": "assistant", "content": json.dumps(NOTE_JSON, ensure_ascii=False)}}]
+            }))
+
+        await p2.route("https://text.pollinations.ai/**", mock_pollinations)
         await p2.click('[data-action="audit:send"]')
-        await p2.wait_for_timeout(1500)
-        calls = await p2.evaluate("() => window.__puterCalls.chat.length")
-        ok(calls == 1, "chat called once for the note", str(calls))
-        payload = await p2.evaluate("() => window.__puterCalls.chat[0].messages.map(m => m.content).join('\\n')")
-        ok("010-9876-5432" not in payload, "phone number never reaches the free AI")
-        ok("[연락처]" in payload, "masked label is what gets sent")
-        ok("야근" in payload, "transcript content is sent")
-        await p2.click('[data-action="tab:note"]')
-        await p2.wait_for_timeout(400)
-        note = await p2.inner_text("#doc-note")
-        ok("야근과 소진을 다룬 회기" in note, "note drafted by free AI")
-        await p2.screenshot(path=f"{OUT}/48-free-ai-session.png", full_page=True)
-
-        await p2.click('[data-action="tab:coach"]')
-        await p2.wait_for_timeout(400)
-        await p2.fill("#coach-input", "다음 회기에 쓸 기법")
-        await p2.click('[data-action="coach:ask"]')
         await p2.wait_for_timeout(1200)
-        ok(await p2.locator(".ccard").count() >= 2, "coach cards from free AI", str(await p2.locator('.ccard').count()))
+        ok(bool(captured.get("body")), "free AI endpoint called without a key")
+        ok("010-9876-5432" not in captured.get("body", ""), "phone number never leaves", captured.get("body", "")[:0])
+        ok("[연락처]" in captured.get("body", ""), "only the masked label is sent")
+        ok("야근" in captured.get("body", ""), "transcript content is sent")
+        await p2.click('[data-action="tab:note"]')
+        await p2.wait_for_timeout(500)
+        note = await p2.inner_text("#doc-note")
+        ok("즉시모드 일지" in note, "note drafted from the free AI", note[:40])
+        ok("무료 AI 초안" in await p2.inner_text(".sess-head"), "note shows it came from the free AI")
 
-        # 실패 경로 — 무료 AI 전사가 실패해도 앱은 살아 있어야 합니다.
-        await p2.evaluate("() => { window.__puterFail = 'stt'; }")
+        # 402/429 로 막혀도 멈추지 않고 이 기기 초안으로 완성됩니다.
+        async def blocked(route):
+            await route.fulfill(status=402, content_type="application/json", body='{"error":{"code":"FREE_LIMIT","message":"Free limit reached: 1 reply every 45 seconds per IP. Retry after 60s"}}')
+
+        await p2.unroute("https://text.pollinations.ai/**")
+        await p2.route("https://text.pollinations.ai/**", blocked)
+        # 새 회기로 다시 분석 — 무료 AI 가 402 로 막혀도 이 기기 초안이 나옵니다.
         await p2.click('[data-action="new"]')
         await p2.wait_for_timeout(300)
         await p2.click('[data-action="start:file"]')
         await p2.wait_for_timeout(300)
-        await p2.set_input_files("#file-input", audio)
-        await p2.wait_for_timeout(1200)
+        await p2.click('[data-action="itab:text"]')
+        await p2.fill("#paste-text", PASTE)
+        await p2.click('[data-action="paste:create"]')
+        await p2.wait_for_timeout(600)
+        await p2.click('[data-action="audit:send"]')
+        await p2.wait_for_timeout(1500)
+        await p2.click('[data-action="tab:note"]')
+        await p2.wait_for_timeout(400)
+        note2 = await p2.inner_text("#doc-note")
+        ok("야근" in note2 and len(note2) > 200, "free AI failure still yields a full note", note2[:60])
+        ok("이 기기 초안" in await p2.inner_text(".sess-head"), "fallback is labelled honestly")
+        await p2.screenshot(path=f"{OUT}/48-instant-fallback.png", full_page=True)
+
+        # 음성 모델 CDN 이 막힌 화면 — 에러로 멈추지 않고 안내 + 텍스트 경로를 남깁니다.
+        await p2.unroute("https://text.pollinations.ai/**")
+        await p2.route("https://cdn.jsdelivr.net/**", lambda r: r.abort())
+        tone = os.path.join(".probe", "instant-tone.wav")
+        os.makedirs(".probe", exist_ok=True)
+        import wave, struct, math
+        with wave.open(tone, "w") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+            w.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * 320 * i / 16000))) for i in range(16000)))
+        await p2.click('[data-action="new"]')
+        await p2.wait_for_timeout(300)
+        await p2.click('[data-action="start:file"]')
+        await p2.wait_for_timeout(300)
+        await p2.set_input_files("#file-input", tone)
+        await p2.wait_for_timeout(2500)
         toast = await p2.inner_text(".toast") if await p2.locator(".toast").count() else ""
-        ok("실패" in toast, "transcription failure surfaces a warning", toast[:60])
-        ok(await p2.locator("#dropzone").count() == 1, "app still usable after failure")
-        ok(not pcons, "0 console errors on the free AI path", json.dumps(pcons, ensure_ascii=False)[:200])
+        ok("내려받지 못했습니다" in toast or "전사하지 못했습니다" in toast, "blocked model download explains itself", toast[:80])
+        ok(await p2.locator("#dropzone").count() == 1, "app still usable after a blocked model")
+        await p2.click('[data-action="itab:text"]')
+        ok(await p2.locator("#paste-text").count() == 1, "text paste remains available as the safe path")
+        real_errors = [c for c in pcons if "Failed to load resource" not in c]
+        ok(not real_errors, "0 console errors on the no-login path", json.dumps(real_errors, ensure_ascii=False)[:200])
 
         # ── 연구·인터뷰 모드 ─────────────────────────────────
         print("15. 연구·인터뷰 모드 — IRB 라벨 · 코딩 · 테마/인용구 · 탐침 질문")
@@ -429,6 +489,72 @@ async def main():
         await r.screenshot(path=f"{OUT}/58-legal-case.png", full_page=True)
         ok(not EMOJI.search(await r.inner_text("body")), "no emoji in legal mode")
         ok(not console, "0 console errors (incl. research/legal modes)", json.dumps(console, ensure_ascii=False)[:200])
+
+        # ── 이 기기 구조화 엔진 — 5개 모드 ───────────────────────
+        print("16. 로컬 구조화 엔진 — 무료 AI 없이 5개 모드")
+        LOCAL_TURNS = [
+            "지난주는 어떻게 지내셨어요? 천천히 말씀해 주세요.",
+            "또 야근을 세 번 했어요. 집에 가면 아무것도 못 하겠어요.",
+            "한 주에 세 번 야근을 하면서 아무것도 못 할 만큼 지쳐 있었던 거군요.",
+            "제가 못난 것 같아요. 회의 전에 손이 떨려요.",
+            "다음 회기까지 그 문장이 올라오는 순간을 적어 보시겠어요?",
+            "작년에 이직을 준비했는데 면접에서 떨어졌어요.",
+        ]
+        e = await ctx.new_page()
+        e.on("console", lambda m: console.append(f"[local {m.type}] {m.text}") if m.type == "error" else None)
+        e.on("pageerror", lambda ex: console.append(f"[local pageerror] {ex}"))
+        await e.goto(BASE)
+        await e.wait_for_timeout(300)
+        r = await e.evaluate("""
+          async () => {
+            const A = await import('/src/lib/instant-analysis.js');
+            const turns = [
+              { t: '00:05', sp: 'k', text: '지난주는 어떻게 지내셨어요? 천천히 말씀해 주세요.' },
+              { t: '00:20', sp: 'c', text: '또 야근을 세 번 했어요. 집에 가면 아무것도 못 하겠어요.' },
+              { t: '00:45', sp: 'k', text: '한 주에 세 번 야근을 하면서 아무것도 못 할 만큼 지쳐 있었던 거군요.' },
+              { t: '01:10', sp: 'c', text: '제가 못난 것 같아요. 회의 전에 손이 떨려요.' },
+              { t: '01:35', sp: 'k', text: '다음 회기까지 그 문장이 올라오는 순간을 적어 보시겠어요?' },
+              { t: '02:00', sp: 'c', text: '작년에 이직을 준비했는데 면접에서 떨어졌어요.' }
+            ];
+            const session = { sessionNo: 2, date: '2026-12-07', durationLabel: '2분', setting: '대면', lang: 'ko', client: { code: 'P01' } };
+            const out = {};
+            for (const mode of ['counseling', 'research', 'legal', 'hr', 'edu']) {
+              out[mode] = A.localAnalyze({ mode, turns, session, lang: 'ko', format: 'soap' });
+            }
+            out.en = A.localAnalyze({ mode: 'counseling', turns, session: { ...session, lang: 'en' }, lang: 'en', format: 'soap' });
+            return out;
+          }
+        """)
+        c = r["counseling"]
+        ok(bool(c["note"]["headline"]) and len(c["note"]["s"]) >= 2 and len(c["note"]["o"]) >= 2, "counseling: S/O filled from the transcript")
+        ok(len(c["note"]["a"]) >= 2 and len(c["note"]["p"]) >= 2, "counseling: hypotheses and plan present")
+        ok(len(c["concept"]["sections"]) >= 3 and len(c["concept"]["questions"]) >= 2, "counseling: conceptualization sections + supervision questions")
+        ok(len(c["techniques"]) >= 2 and all(0 <= x["i"] < 6 for x in c["techniques"]), "counseling: technique indices stay in range", str(c["techniques"])[:80])
+        ok("야근" in json.dumps(c, ensure_ascii=False), "counseling: grounded in actual words")
+
+        rs = r["research"]
+        ok(len(rs["coding"]) == 3, "research: one coding row per participant turn", str(len(rs["coding"])))
+        ok(len(rs["themes"]) >= 3 and all(t["quotes"] for t in rs["themes"]), "research: themes with quotes", str(len(rs["themes"])))
+        ok(all(0 <= q["i"] < 6 for t in rs["themes"] for q in t["quotes"]), "research: quote indices stay in range")
+        ok(all(LOCAL_TURNS[q["i"]].startswith(q["text"].rstrip("…")) for t in rs["themes"] for q in t["quotes"]), "research: quotes are verbatim from the transcript")
+        ok(len(rs["probes"]) >= 3, "research: probing questions")
+
+        lg = r["legal"]
+        ok(len(lg["issues"]) >= 2 and len(lg["checklist"]) >= 5, "legal: issues and evidence checklist")
+        ok(all(x["source"] in ("client", "counselor", "other") for x in lg["timeline"]), "legal: timeline carries sources")
+        ok(len(lg["questions"]) >= 2, "legal: follow-up questions")
+
+        hr = r["hr"]
+        ok(len(hr["summary"]) > 60 and len(hr["checklist"]) >= 5, "hr: factual summary and checklist")
+        ed = r["edu"]
+        ok(len(ed["letter"]) > 60, "edu: parent letter")
+        ok(len(ed["curriculum"]) == 4, "edu: four-week curriculum", str(len(ed["curriculum"])))
+        ok(len(ed["issues"]) >= 2, "edu: strengths/gaps list")
+
+        en = r["en"]
+        ok(bool(en["note"]["headline"]) and len(en["note"]["s"]) >= 1, "english local draft works")
+        ok("김서연" not in json.dumps(r, ensure_ascii=False), "no invented names in local output")
+        ok(not console, "0 console errors (incl. local engine)", json.dumps(console, ensure_ascii=False)[:200])
 
         await b.close()
 
