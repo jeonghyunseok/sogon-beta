@@ -7,7 +7,7 @@ import { SAMPLES_KO } from './data/samples-ko.js';
 import { SAMPLES_EN } from './data/samples-en.js';
 import { loadSettings, saveSettings, wipeAll, uid, clone, todayISO, nowHM } from './store.js';
 import { maskerFor, auditTexts, renderMaskedHTML } from './lib/masking.js';
-import { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER, normalizeResearch, emptyStructured } from './model.js';
+import { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER, normalizeResearch, normalizeStructured, emptyStructured } from './model.js';
 import { toMarkdown, toText, toWordHTML, toResearchMarkdown, toStructuredMarkdown, toCodingCSV, toStructuredCSV, toJSON, downloadFile, copyText, fileName } from './lib/export.js';
 import { transcribe, analyze, coach as coachApi, probeSuggest, testConnection, hasCredentials, ApiError, proxyBlocked, isStaticHostname } from './lib/pipeline.js';
 import { MODE_IDS, modeConfig, isMode } from './lib/modes.js';
@@ -1066,6 +1066,8 @@ async function runAnalysis() {
       toast(modeToast(lang, mode), 'ok');
     }
   } catch (e) {
+    // 오류 원인을 콘솔에 남깁니다(화면에는 친절한 한 줄만).
+    if (typeof console !== 'undefined' && console.error) console.error('[sogon] analysis failed', e);
     state.busy = false;
     render();
     toast(errMessage(e), 'warn');

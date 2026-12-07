@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uDV5GEMEwDd8Z+DAiXURLs1FKFNvoDFA5in5LIEsGn4=' 'sha256-n9ayJ/R3Rhi0kJRfjDcXWiJ2OCqsvEX8+Qyq1eEkAZU=' https://js.puter.com https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; style-src 'self' 'sha256-5KrKCwdtbK8xHUxveNBYCjLDR+VkRiQZl+/QsClHds8=' 'sha256-ycyRFK1j35pG3EhJ/ZW9XOHhlr84E6RavEMxfIRZ5r4='; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.openai.com https://api.deepgram.com https://api.cloudflare.com https://js.puter.com https://puter.com https://*.puter.com https://text.pollinations.ai https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so https://docs.google.com https://script.google.com https://api.web3forms.com; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' https://js.puter.com https://*.puter.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uDV5GEMEwDd8Z+DAiXURLs1FKFNvoDFA5in5LIEsGn4=' 'sha256-SQfXMpzMJ50hBpS7GNR6YE+ScLogU8kOE5+rwkRU38k=' https://js.puter.com https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; style-src 'self' 'sha256-5KrKCwdtbK8xHUxveNBYCjLDR+VkRiQZl+/QsClHds8=' 'sha256-ycyRFK1j35pG3EhJ/ZW9XOHhlr84E6RavEMxfIRZ5r4='; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.openai.com https://api.deepgram.com https://api.cloudflare.com https://js.puter.com https://puter.com https://*.puter.com https://text.pollinations.ai https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so https://docs.google.com https://script.google.com https://api.web3forms.com; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' https://js.puter.com https://*.puter.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>소곤 · Sogon — 상담 축어록 · 수퍼비전 노트</title>
   <meta name="description" content="로그인 없이 상담 회기 녹음을 축어록·상담일지·사례개념화로 정리합니다. 음성은 기기에서 전사하고 개인정보를 먼저 가립니다. 한국어/영어. 무료 베타." />
@@ -10402,7 +10402,7 @@ __mods['lib/beta.js'] = (function() {
  */
 
 const BETA = {
-  version: '0.9.0-beta.5',
+  version: '0.9.0-beta.6',
   label: 'Open Beta',
   since: '2026-12-07',
   freeRuns: 3,
@@ -13512,7 +13512,7 @@ const { SAMPLES_KO } = __req('data/samples-ko.js');
 const { SAMPLES_EN } = __req('data/samples-en.js');
 const { loadSettings, saveSettings, wipeAll, uid, clone, todayISO, nowHM } = __req('store.js');
 const { maskerFor, auditTexts, renderMaskedHTML } = __req('lib/masking.js');
-const { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER, normalizeResearch, emptyStructured } = __req('model.js');
+const { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER, normalizeResearch, normalizeStructured, emptyStructured } = __req('model.js');
 const { toMarkdown, toText, toWordHTML, toResearchMarkdown, toStructuredMarkdown, toCodingCSV, toStructuredCSV, toJSON, downloadFile, copyText, fileName } = __req('lib/export.js');
 const { transcribe, analyze, coach: coachApi, probeSuggest, testConnection, hasCredentials, ApiError, proxyBlocked, isStaticHostname } = __req('lib/pipeline.js');
 const { MODE_IDS, modeConfig, isMode } = __req('lib/modes.js');
@@ -14570,6 +14570,8 @@ async function runAnalysis() {
       toast(modeToast(lang, mode), 'ok');
     }
   } catch (e) {
+    // 오류 원인을 콘솔에 남깁니다(화면에는 친절한 한 줄만).
+    if (typeof console !== 'undefined' && console.error) console.error('[sogon] analysis failed', e);
     state.busy = false;
     render();
     toast(errMessage(e), 'warn');
