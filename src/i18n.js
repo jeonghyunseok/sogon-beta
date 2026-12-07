@@ -160,6 +160,7 @@ export const STR = {
   'toolbar.kinds': { ko: '종', en: 'types' },
   'toolbar.revealed': { ko: '원문 노출 중', en: 'Showing raw text' },
   'toolbar.audit': { ko: '점검', en: 'Audit' },
+  'toolbar.reanalyze': { ko: '다시 분석', en: 'Re-analyze' },
   'toolbar.numbering': { ko: '수련용 순번', en: 'Numbering' },
   'toolbar.numberingHint': {
     ko: '축어록에 상1 · 내1 순번을 붙입니다.',

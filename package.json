@@ -1,17 +1,11 @@
 {
-  "name": "sogon-counseling-scribe",
+  "name": "sogon-free-beta",
   "private": true,
-  "version": "0.9.2",
+  "version": "0.9.3",
   "type": "module",
-  "description": "소곤 — 상담사·수련생용 녹음 → 축어록·상담일지·사례개념화",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "api": "python3 server/app.py",
-    "bundle": "python3 build.py"
+  "description": "소곤 · Sogon — 상담 축어록·수퍼비전 노트 (정적 앱 + Vercel 서버리스 함수)",
+  "engines": {
+    "node": ">=20"
   },
-  "devDependencies": {
-    "vite": "^7.1.0"
-  }
+  "license": "UNLICENSED"
 }

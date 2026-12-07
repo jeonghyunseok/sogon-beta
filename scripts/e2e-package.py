@@ -26,7 +26,9 @@ from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.dirname(ROOT)
-KIT = os.path.join(PROJECTS, "sogon-free-beta")
+KIT = os.path.join(PROJECTS, ".kit", "sogon-free-beta")
+if not os.path.isdir(KIT):
+    KIT = os.path.join(PROJECTS, "sogon-free-beta")
 ZIP = os.path.join(PROJECTS, "sogon-free-beta-kit.zip")
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]")
 
@@ -70,6 +72,12 @@ async def main():
         ok(not missing, "required files present", str(missing))
         forbidden = [d for d in ("shots", "legacy-v1", ".probe", "dist") if os.path.exists(os.path.join(KIT, d))]
         ok(not forbidden, "no dev-only folders", str(forbidden))
+        sw = open(os.path.join(KIT, "sw.js"), encoding="utf-8").read()
+        idx = open(os.path.join(KIT, "index.html"), encoding="utf-8").read()
+        import re as _re
+        swv = _re.search(r"sogon-v([0-9.]+)", sw)
+        mtv = _re.search(r'name="app-version" content="([0-9.]+)"', idx)
+        ok(swv and mtv and swv.group(1) == mtv.group(1), "sw cache version matches app-version meta", f"{swv and swv.group(1)} vs {mtv and mtv.group(1)}")
         pkg = json.load(open(os.path.join(KIT, "package.json"), encoding="utf-8"))
         ok(pkg.get("type") == "module", "kit package.json is ESM", pkg.get("type"))
         ok("scripts" not in pkg, "no build script for Vercel to run", str(pkg.get("scripts")))

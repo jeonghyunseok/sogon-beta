@@ -538,6 +538,7 @@ export function sessionView(state) {
     <div class="sheet-foot">
       <span class="foot-note">${icon('info', 'xs')} ${esc(t(lang, 'doc.aiNote'))}</span>
       <div class="foot-btns">
+        ${state.tab === 'coach' ? '' : `<button class="mini" data-action="reanalyze" title="${esc(L(lang, '축어록을 고친 뒤 초안을 다시 만듭니다', 'Re-draft the note after you edit the transcript'))}">${icon('refresh', 'xs')} ${esc(t(lang, 'toolbar.reanalyze'))}</button>`}
         <button class="mini" data-action="copy">${icon('copy', 'xs')} ${esc(t(lang, 'exp.copy'))}</button>
         <button class="mini" data-action="modal:export">${icon('print', 'xs')} ${esc(t(lang, 'exp.print'))}</button>
       </div>

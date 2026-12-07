@@ -118,11 +118,13 @@ async def main():
         print("2. 캐릭터 3종 — 선택 · 클릭 반응 · SVG 입체 렌더")
         await open_settings(page)
         ok(await page.locator(".char-card").count() == 3, "three character cards")
-        ok(await page.locator(".char-card svg .sogon-body").count() == 3, "three character SVGs rendered")
-        ok(await page.locator(".char-card .sogon-eye, .char-card .sogon-eyes").count() >= 3, "eyes rendered in each character")
-        gradients = await page.evaluate("() => [...document.querySelectorAll('.char-card svg')].map(s => s.querySelectorAll('defs > *').length)")
-        # v0.9.1.1 - flat single-tone characters; defs keeps at least the ground shadow.
-        ok(all(n >= 1 for n in gradients), "each character keeps minimal defs", str(gradients))
+        ok(await page.locator(".char-card .sogon .sg-img").count() == 3, "three hand-drawn character images rendered")
+        ok(await page.locator(".char-card .sogon .sg-fx").count() >= 3, "state overlay rendered in each character")
+        # v0.9.2 — 캐릭터는 손그림 일러스트(투명 WebP). 상태 장식만 얇은 SVG 레이어로 얹습니다.
+        fx = await page.evaluate("() => [...document.querySelectorAll('.char-card .sogon .sg-fx')].map(s => s.querySelectorAll('path, circle').length)")
+        ok(all(n >= 3 for n in fx), "each character keeps a light state overlay", str(fx))
+        art_src = await page.evaluate("() => [...document.querySelectorAll('.char-card .sogon .sg-img')].map(i => i.getAttribute('src').slice(0, 22))")
+        ok(all(str(x).startswith("data:image/webp") for x in art_src), "all three characters use inlined hand-drawn art", str(art_src)[:80])
         await page.click('[data-action="char:mole"]')
         await page.wait_for_timeout(300)
         settings_raw = await page.evaluate("localStorage.getItem('mg.v2.settings')")
@@ -412,11 +414,18 @@ async def main():
         ok("보냈습니다" in await page.inner_text(".modal"), "configured form endpoint receives the inquiry")
         await close_modal(page)
 
-        # 하드코딩된 개인정보가 빌드에 없는지
+        # 하드코딩된 개인정보가 빌드에 없는지 — 문의 수신용 운영 메일 1개만 허용합니다.
         html = open("dist/index.html", encoding="utf-8").read()
         emails = set(re.findall(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", html))
-        bad_mail = sorted(e for e in emails if not e.endswith("@example.com"))
-        ok(not bad_mail, "no personal email hard-coded in build", str(bad_mail[:3]))
+        allowed_mail = {"jhs92043@gmail.com"}
+        bad_mail = sorted(e for e in emails if not e.endswith("@example.com") and e not in allowed_mail)
+        ok(not bad_mail, "no unexpected personal email in build", str(bad_mail[:3]))
+        ok("mailto:${String(email).trim()}" in html or "jhs92043@gmail.com" in html, "inquiry email reaches the mailto path")
+        # 샘플 축어록의 가상 번호만 허용 — 실제 번호(운영자·사용자)가 들어가면 실패합니다.
+        sample_phones = {"010-2847-3391", "010-3382-7714", "010-5521-7742", "010-5521-8830", "010-9876-5432"}
+        found_phones = set(re.findall(r"(?<!\d)01[016789][- ]\d{3,4}[- ]\d{4}(?!\d)", html)) - {"17-555-0148"}
+        ok(not (found_phones - sample_phones), "no real phone number hard-coded in build", str(sorted(found_phones - sample_phones)[:3]))
+        ok("010-4112-4823" not in html, "operator's own phone not in build")
 
 
         # ── 9. 모바일 비식별화 사전 실사용 ───────────────────
@@ -463,8 +472,8 @@ async def main():
         mf = await page.evaluate("async () => (await fetch('./manifest.webmanifest')).json()")
         ok(len(mf.get("icons", [])) == 4, "manifest has four icons")
         icon = await page.evaluate("async () => (await fetch('./icon.svg')).text()")
-        ok("sg-bg" in icon and "sg-glow" in icon and "rect" in icon, "new minimalist sound-wave icon svg")
-        ok(await page.locator(".brand .sogon-mark svg").count() == 1, "header brand mark renders character svg")
+        ok("<svg" in icon and "path" in icon and "rect" in icon and "fill-rule" in icon, "hand-drawn speech-bubble icon svg")
+        ok(await page.locator(".brand .brand-mark").count() == 1, "header brand mark renders hand-drawn svg")
         png = await page.evaluate("async () => [...new Uint8Array(await (await fetch('./icon-512.png')).arrayBuffer())].slice(0,8)")
         ok(png[:4] == [137, 80, 78, 71], "512 png generated", str(png))
 

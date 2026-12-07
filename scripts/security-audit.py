@@ -49,7 +49,7 @@ def scan_files():
     """배포 대상에서 시크릿·연락처·내부 경로를 찾습니다."""
     roots = [os.path.join(ROOT, "..", "sogon-free-beta")]
     base = roots[0] if os.path.isdir(roots[0]) else ROOT
-    skip_dirs = {"shots", "legacy-v1", ".probe", "dist", "node_modules", ".git", "__pycache__", "browser"}
+    skip_dirs = {"shots", "shots-v092", "legacy-v1", ".probe", "dist", "node_modules", ".git", "__pycache__", "browser", "art-src"}
     files = []
     for d, dirs, names in os.walk(base):
         dirs[:] = [x for x in dirs if x not in skip_dirs]
@@ -93,7 +93,9 @@ def scan_files():
                 phones.append((os.path.relpath(f, base), m.group(0)))
         for m in re.finditer(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", s):
             mail = m.group(0)
-            if not mail.endswith("@example.com") and "noreply" not in mail:
+            # 문의 수신용 운영 메일 1개는 공개 배포에 포함합니다(사업용 주소).
+            allowed_mails = {"jhs92043@gmail.com"}
+            if not mail.endswith("@example.com") and "noreply" not in mail and mail not in allowed_mails:
                 mails.append((os.path.relpath(f, base), mail))
         for m in re.finditer(r"(/workspace/|/Users/[A-Za-z]|C:\\\\Users\\\\)", s):
             paths.append((os.path.relpath(f, base), m.group(0)))

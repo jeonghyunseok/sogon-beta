@@ -11,7 +11,7 @@ import { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByP
 import { toMarkdown, toText, toWordHTML, toResearchMarkdown, toStructuredMarkdown, toCodingCSV, toStructuredCSV, toJSON, downloadFile, copyText, fileName } from './lib/export.js';
 import { transcribe, analyze, coach as coachApi, probeSuggest, testConnection, hasCredentials, ApiError, proxyBlocked, isStaticHostname } from './lib/pipeline.js';
 import { MODE_IDS, modeConfig, isMode } from './lib/modes.js';
-import { buildInquiry, issueUrl, mailtoUrl, sendToForm } from './lib/contact.js';
+import { buildInquiry, issueUrl, mailtoUrl, sendToForm, OPERATOR_EMAIL } from './lib/contact.js';
 import { secureInit, info as cryptoInfo, hasPin, setPin as cryptoSetPin, unlock as cryptoUnlock, lockNow as cryptoLock, put, putJSON, get, getJSON, drop, purge, isUnlocked } from './lib/crypto.js';
 import { deidentifyFilename, looksIdentifying } from './lib/hygiene.js';
 import { scanCrisis } from './lib/crisis.js';
@@ -86,6 +86,7 @@ const state = {
   clients: [],
   activeClient: '',
   clientMode: 'new',
+  clientEdit: '',           // 이름 수정 중인 내담자 id
   /* 무료 베타 */
   legalDoc: 'privacy',
   installPrompt: null,
@@ -267,19 +268,91 @@ function makeClient(label) {
 /** 모달의 입력값으로 내담자를 만들고 바로 이번 회기(또는 다음 회기)에 붙입니다. */
 function createClientFromInput() {
   const el = document.getElementById('cl-name');
-  const named = clientGroups(state.sessions, state.clients).filter((g) => g.key !== NO_CLIENT).length;
-  const raw = (el && el.value ? el.value : '').trim() || suggestName(named + 1);
+  const raw = (el && el.value ? el.value : '').trim().slice(0, 24);
+  if (!raw) {
+    // 빈 이름으로 조용히 'A·B·C'를 만들지 않습니다 — 무엇을 넣어야 하는지 그 자리에서 알려 줍니다.
+    toast(L(state.lang, '이름을 먼저 적어 주세요. 실명 대신 가명·이니셜이면 충분합니다.', 'Add a name first — a pseudonym or initials is enough.'), 'warn');
+    if (el) el.focus();
+    return;
+  }
+  const existed = (state.clients || []).find((c) => (c.label || '').toLowerCase() === raw.toLowerCase());
   const c = makeClient(raw);
   if (state.clientMode === 'assign' && state.session) {
     assignClient(state.session, c, state.sessions, state.lang);
     toast(L(state.lang, `${c.label} · ${state.session.sessionNo}회기로 옮겼습니다.`, `Moved to ${c.label} · session ${state.session.sessionNo}.`), 'ok');
   } else {
     state.activeClient = c.id;
-    toast(L(state.lang, `‘${c.label}’ ${L(state.lang, '내담자', 'client')}를 만들었습니다. 이번 회기가 그 이름으로 저장됩니다.`, `‘${c.label}’ added — this session will save under that name.`), 'ok');
+    toast(existed
+      ? L(state.lang, `‘${c.label}’은 이미 있는 이름입니다. 그 내담자로 지정했습니다.`, `‘${c.label}’ already exists — this session will use it.`)
+      : L(state.lang, `‘${c.label}’ ${L(state.lang, '내담자', 'client')}를 만들었습니다. 이번 회기가 그 이름으로 저장됩니다.`, `‘${c.label}’ added — this session will save under that name.`), existed ? 'info' : 'ok');
   }
   state.modal = null;
   persist();
   render({ scroll: 'keep' });
+}
+
+/* ── 내담자 이름 수정 · 삭제 ─────────────────────────────── */
+
+function startClientRename(key) {
+  state.clientEdit = key;
+  render({ scroll: 'keep' });
+  const el = document.getElementById('cl-edit');
+  if (el) { el.focus(); el.select(); }
+}
+
+function saveClientRename(key) {
+  const el = document.getElementById('cl-edit');
+  const raw = (el && el.value ? el.value : '').trim().slice(0, 24);
+  const target = (state.clients || []).find((c) => c.id === key);
+  if (!target) { state.clientEdit = ''; render({ scroll: 'keep' }); return; }
+  if (!raw) { toast(L(state.lang, '이름을 비울 수는 없습니다.', 'A name cannot be empty.'), 'warn'); if (el) el.focus(); return; }
+  const dup = (state.clients || []).find((c) => c.id !== key && (c.label || '').toLowerCase() === raw.toLowerCase());
+  if (dup) {
+    toast(L(state.lang, `‘${dup.label}’이 이미 있습니다. 다른 이름을 써 주세요.`, `‘${dup.label}’ already exists — use another name.`), 'warn');
+    if (el) el.focus();
+    return;
+  }
+  const before = target.label;
+  target.label = raw;
+  // 그 이름으로 저장된 회기의 표기만 함께 바꿉니다(회기 번호·내용은 그대로).
+  (state.sessions || []).forEach((s) => {
+    if (s.clientId === key) s.client = { ...(s.client || {}), label: raw, code: raw };
+  });
+  if (state.session && state.session.clientId === key) state.session.client = { ...(state.session.client || {}), label: raw, code: raw };
+  state.clientEdit = '';
+  persist();
+  render({ scroll: 'keep' });
+  toast(L(state.lang, `‘${before}’ → ‘${raw}’로 바꿨습니다.`, `Renamed ‘${before}’ to ‘${raw}’.`), 'ok');
+}
+
+function deleteClient(key) {
+  const target = (state.clients || []).find((c) => c.id === key);
+  const label = target?.label || '';
+  const n = (state.sessions || []).filter((s) => s.clientId === key).length;
+  confirmDialog({
+    title: L(state.lang, `‘${label}’ 내담자를 지울까요?`, `Remove ‘${label}’?`),
+    body: L(state.lang,
+      n ? `이 이름의 회기 ${n}개가 ‘미분류’로 남습니다. 회기 내용은 지워지지 않습니다.` : '이 이름으로 저장된 회기는 없습니다.',
+      n ? `${n} session(s) under this name will move to ‘Unassigned’. Session content is not deleted.` : 'No sessions are saved under this name.'),
+    confirm: L(state.lang, '지우기', 'Remove'),
+    danger: true,
+    onOk: () => {
+      state.clients = (state.clients || []).filter((c) => c.id !== key);
+      const moved = (state.sessions || []).filter((s) => s.clientId === key);
+      moved.forEach((s) => { s.clientId = ''; s.client = { ...(s.client || {}), label: '', note: '', code: '' }; });
+      // 미분류로 옮긴 회기 번호를 날짜 순으로 다시 매깁니다.
+      moved.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      moved.forEach((s, i) => { s.sessionNo = i + 1; });
+      if (state.activeClient === key) state.activeClient = '';
+      if (state.session && moved.includes(state.session)) state.session.sessionNo = state.session.sessionNo || 1;
+      state.dialog = null;
+      state.modal = 'clients';
+      state.clientEdit = '';
+      persist();
+      render({ scroll: 'keep' });
+      toast(L(state.lang, `‘${label}’을 지웠습니다. 회기는 미분류로 남겼습니다.`, `Removed ‘${label}’. Sessions are kept as unassigned.`), 'ok');
+    },
+  });
 }
 
 function pickClient(key) {
@@ -923,6 +996,17 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments) {
         if (stage === 'transcribed') state.busyLabel = L(state.lang, `${info}개 발화 · 개인정보를 확인하세요`, `${info} turns · check for identifiers`);
       },
     });
+    // 무음·잡음 파일은 빈 발화만 만들어 빈 회기를 남깁니다. 그럴 때는 회기를 만들지 않고
+    // 무엇이 문제였는지와 다음 방법(다른 파일 · 텍스트 붙여넣기)을 알려 줍니다.
+    const spoken = (res.segments || []).filter((seg) => (seg.text || '').trim());
+    if (!spoken.length) {
+      state.busy = false;
+      render({ scroll: 'keep' });
+      toast(L(state.lang,
+        '이 파일에서는 말소리를 찾지 못했습니다(무음이거나 소리만 있는 파일). 다른 파일을 올리거나 ‘텍스트’ 탭에 축어록을 붙여넣어 주세요.',
+        'No speech was found in that audio (silent or tone-only). Try another file, or paste the transcript in the Text tab.'), 'warn');
+      return;
+    }
     const s = blankSession(state.lang, state.mode);
     s.source = 'live';
     s.title = safeName;
@@ -934,7 +1018,7 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments) {
     s.unlabeled = !!res.unlabeled;
     s.durationMin = Math.round((res.durationSec || 0) / 60);
     s.durationLabel = s.durationMin ? `${s.durationMin}${L(state.lang, '분', ' min')}` : '—';
-    s.turns = res.segments.map((seg) => ({
+    s.turns = spoken.map((seg) => ({
       id: uid('t'),
       t: fmtTime(seg.start),
       sp: seg.speaker,
@@ -1643,7 +1727,9 @@ function contactStatus(message, kind = 'ok') {
 async function contactAction(verb) {
   const lang = state.lang;
   if (verb.startsWith('type:')) {
-    state.contact = { ...(state.contact || {}), type: verb.slice(5), status: '', statusKind: '' };
+    // 유형을 바꿔도 적던 내용이 사라지지 않게, 먼저 입력칸을 읽어 둡니다.
+    const typed = readInquiry();
+    state.contact = { ...(state.contact || {}), ...typed, type: verb.slice(5), status: '', statusKind: '' };
     render();
     return;
   }
@@ -1657,11 +1743,8 @@ async function contactAction(verb) {
   if (verb === 'send') {
     const endpoint = state.settings.contactFormUrl || '';
     if (!endpoint) {
-      const text = buildInquiry(inquiry, lang);
-      const ok = await copyText(text);
-      contactStatus(ok
-        ? L(lang, '폼 주소가 아직 설정되지 않아 내용을 복사했습니다. 이메일이나 GitHub 이슈로 보내 주세요.', 'No form endpoint is set yet, so the text was copied. Send it by email or a GitHub issue.')
-        : L(lang, '복사하지 못했습니다. 아래 GitHub 이슈나 이메일로 보내 주세요.', 'Could not copy. Use the GitHub issue or email below.'), ok ? 'ok' : 'bad');
+      // 폼 서버가 없으면 이메일로 여는 것이 실제 전달 경로입니다.
+      await contactMail(inquiry, lang);
       return;
     }
     contactStatus(L(lang, '보내는 중…', 'Sending…'), 'ok');
@@ -1692,10 +1775,24 @@ async function contactAction(verb) {
   }
 
   if (verb === 'mail') {
-    const url = mailtoUrl(inquiry, lang, state.settings.operatorEmail || '');
-    if (url) openExternal(url);
+    await contactMail(inquiry, lang);
     return;
   }
+}
+
+/** 문의를 메일 앱으로 엽니다. 메일 앱이 없을 수 있으니 같은 내용을 클립보드에도 넣어 둡니다. */
+async function contactMail(inquiry, lang) {
+  const email = state.settings.operatorEmail || OPERATOR_EMAIL;
+  const url = mailtoUrl(inquiry, lang, email);
+  if (!url) {
+    contactStatus(L(lang, '보낼 이메일 주소가 없습니다. 내용을 복사해 보내 주세요.', 'No email address is configured. Copy the text and send it.'), 'bad');
+    return;
+  }
+  const copied = await copyText(buildInquiry(inquiry, lang)).catch(() => false);
+  openExternal(url);
+  contactStatus(L(lang,
+    `메일 앱으로 문의를 열었습니다. 열리지 않으면 ‘복사’${copied ? '(이미 복사됨)' : ''}한 내용을 ${email} 로 보내 주세요.`,
+    `Opened your mail app with the inquiry. If nothing opened, send the copied text to ${email}.`), 'ok');
 }
 
 /* ── 내보내기 ────────────────────────────────────────────── */
@@ -1823,6 +1920,9 @@ document.addEventListener('click', (e) => {
         line.textContent = lines[state.sayIndex];
       }
     }
+    // 말풍선(data-action=say) 안의 캐릭터라면 여기서 끝냅니다 — 한 번 더 넘어가지 않게.
+    // 설정의 캐릭터 카드처럼 버튼 안에 있으면 그 버튼 동작(char:*)이 이어집니다.
+    if (!char.closest('[data-action]:not(.says)')) return;
   }
   const el = e.target.closest('[data-action],[data-add],[data-del]');
   if (!el) return;
@@ -1863,11 +1963,33 @@ document.addEventListener('click', (e) => {
   const [verb, p1, p2] = action.split(':');
 
   switch (verb) {
+    case 'say': {
+      // 말풍선을 눌러도 캐릭터가 다음 한마디를 합니다.
+      const says = el.closest('.says');
+      const line = says && says.querySelector('.says-b p');
+      const raw = state.lang === 'en' ? says?.dataset.sayLinesEn : says?.dataset.sayLines;
+      const lines = (raw || '').split('|').filter(Boolean);
+      if (line && lines.length) {
+        state.sayIndex = ((state.sayIndex || 0) + 1) % lines.length;
+        line.textContent = lines[state.sayIndex];
+      }
+      break;
+    }
     case 'share':
       shareLink();
       break;
     case 'reanalyze':
-      runAnalysis();
+      // 샘플처럼 이미 채워진 초안도 덮어쓰면 되돌릴 수 없으니 먼저 확인합니다.
+      if (state.session?.analysis?.done || (state.session?.note && state.session.note.headline)) {
+        confirmDialog({
+          title: t(state.lang, 'toolbar.reanalyze'),
+          body: L(state.lang, '지금 일지·사례개념화 초안을 새로 만들면 고쳐 둔 문장은 사라집니다. 계속할까요?', 'Re-drafting replaces the current note and conceptualization, including your edits. Continue?'),
+          confirm: t(state.lang, 'toolbar.reanalyze'),
+          onOk: () => { state.dialog = null; runAnalysis(); },
+        });
+      } else {
+        runAnalysis();
+      }
       break;
     case 'new':
       releaseAudio();
@@ -1885,8 +2007,10 @@ document.addEventListener('click', (e) => {
       setFontScale(p1);
       break;
     case 'start':
+      // 모달(베타·설정 등) 안의 ‘샘플 열기’ 같은 버튼에서도 모달이 남지 않게 먼저 닫습니다.
+      if (p1 !== 'back' && p1 !== 'advanced') state.modal = null;
       if (p1 === 'back') { state.view = 'work'; state.start = 'onboard'; state.session = null; render({ scroll: 'top' }); }
-      if (p1 === 'advanced') { state.view = 'work'; state.start = 'input'; state.inputTab = 'file'; render({ scroll: 'top' }); }
+      if (p1 === 'advanced') { state.view = 'work'; state.start = 'input'; state.inputTab = 'file'; state.modal = null; render({ scroll: 'top' }); }
       if (p1 === 'file') startFromFile();
       if (p1 === 'mic') startFromMic();
       if (p1 === 'sample') startFromSample();
@@ -1905,14 +2029,19 @@ document.addEventListener('click', (e) => {
     case 'client': {
       const sub = p1 || '';
       const arg = p2 ? decodeURIComponent(p2) : '';
-      if (sub === 'open') { state.clientMode = arg === 'assign' ? 'assign' : 'new'; state.modal = 'clients'; render(); }
+      if (sub === 'open') { state.clientMode = arg === 'assign' ? 'assign' : 'new'; state.clientEdit = ''; state.modal = 'clients'; render(); }
       else if (sub === 'pick') pickClient(arg);
       else if (sub === 'create') createClientFromInput();
       else if (sub === 'new-session') startForClient(arg);
+      else if (sub === 'rename') startClientRename(arg);
+      else if (sub === 'rename-save') saveClientRename(arg);
+      else if (sub === 'rename-cancel') { state.clientEdit = ''; render({ scroll: 'keep' }); }
+      else if (sub === 'delete') deleteClient(arg);
       break;
     }
     case 'contact':
-      contactAction(p1);
+      // contact:type:partner 처럼 세 번째 조각이 있는 동작도 그대로 넘깁니다.
+      contactAction(p2 ? `${p1}:${p2}` : p1);
       break;
     case 'probe':
       if (p1 === 'ask' || p1 === 'more') {
@@ -2049,7 +2178,20 @@ document.addEventListener('click', (e) => {
       else { state.modal = null; exportAs(p1); render(); }
       break;
     case 'plan':
-      toast(t(state.lang, 'plan.note'), 'info');
+      // 무료 베타에서는 결제가 없습니다 — ‘선택’을 눌렀을 때 토스트만 띄우지 않고,
+      // 실제 다음 행동(Pro 사전신청 문의)으로 이어 줍니다.
+      if (p1 === '0') { toast(t(state.lang, 'plan.note'), 'info'); break; }
+      {
+        const plans = [
+          { ko: '개인 40회기권 (19,900원)', en: 'Personal 40-session pack (₩19,900)' },
+          { ko: '월 구독 (24,900원)', en: 'Monthly (₩24,900)' },
+        ];
+        const pick = plans[Number(p1) - 1];
+        const line = pick ? (state.lang === 'ko' ? pick.ko : pick.en) : '';
+        state.contact = { ...(state.contact || {}), type: 'pro', status: '', statusKind: '', body: L(state.lang, `[요금제 사전신청] ${line}\n`, `[Plan early access] ${line}\n`) };
+        state.modal = 'contact';
+        render();
+      }
       break;
     case 'legal':
       if (p1 === 'copy') { copyLegalDoc(); break; }
@@ -2153,6 +2295,16 @@ document.addEventListener('change', (e) => {
   }
 });
 
+/* 내담자 입력칸 — Enter 로 바로 저장(모바일 키보드에서 ‘추가’를 다시 찾지 않게) */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const t = e.target;
+  if (!t || !t.id) return;
+  if (t.id === 'cl-name') { e.preventDefault(); createClientFromInput(); }
+  if (t.id === 'cl-edit' && state.clientEdit) { e.preventDefault(); saveClientRename(state.clientEdit); }
+  if (t.id === 'inq-body' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); contactAction('mail'); }
+});
+
 /* 인라인 편집 시작 */
 document.addEventListener('pointerdown', (e) => {
   const el = e.target.closest('.ed[data-edit]');
@@ -2167,6 +2319,11 @@ document.addEventListener('input', (e) => {
   if (el.id === 'pii-preview') {
     updatePiiPreview(el.value);
     return;
+  }
+  // 문의 양식 — 고치기 시작하면 지난 오류/성공 안내를 그 자리에서 지웁니다.
+  if (el.id && el.id.startsWith('inq-') && (state.contact?.status || state.contact?.statusKind)) {
+    state.contact = { ...(state.contact || {}), status: '', statusKind: '' };
+    document.querySelector('.modal .test')?.remove();
   }
   if (el.classList && el.classList.contains('ed') && el.getAttribute('contenteditable') === 'true') {
     saveDraftLater();

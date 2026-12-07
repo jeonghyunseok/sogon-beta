@@ -18,13 +18,15 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.dirname(ROOT)
-KIT = os.path.join(PROJECTS, "sogon-free-beta")
+# ⚠️ 예전에는 KIT 이 소스 폴더 자체여서 rmtree 로 프로젝트를 지웠습니다.
+# 지금은 프로젝트 밖 임시 스테이징 폴더에 모은 뒤 압축하고, 소스는 건드리지 않습니다.
+KIT = os.path.join(PROJECTS, ".kit", "sogon-free-beta")
 ZIP = os.path.join(PROJECTS, "sogon-free-beta-kit.zip")
 
 # kit 에 넣지 않는 것
 EXCLUDE_DIRS = {
-    "shots", "legacy-v1", ".probe", "dist", "__pycache__", ".git", "node_modules",
-    ".tmp", ".venv", "dist-vite", "_kit",
+    "shots", "shots-v092", "shots-v093", "shots-final", "legacy-v1", ".probe", "dist", "__pycache__", ".git", "node_modules",
+    ".tmp", ".venv", "dist-vite", "_kit", "art-src", "browser", "tool-results",
 }
 EXCLUDE_FILES = {
     ".DS_Store", ".env", "Thumbs.db",
@@ -38,7 +40,7 @@ EXCLUDE_SUFFIX = (".pyc", ".log")
 PKG = {
     "name": "sogon-free-beta",
     "private": True,
-    "version": "0.9.1",
+    "version": "0.9.3",
     "type": "module",
     "description": "소곤 · Sogon — 상담 축어록·수퍼비전 노트 (정적 앱 + Vercel 서버리스 함수)",
     "engines": {"node": ">=20"},
@@ -102,6 +104,8 @@ def build_kit():
     copied = 0
     for base, dirs, files in os.walk(ROOT):
         dirs[:] = sorted(d for d in dirs if d not in EXCLUDE_DIRS and not d.startswith("."))
+        if os.path.abspath(base).startswith(os.path.abspath(KIT)):
+            continue
         rel_dir = os.path.relpath(base, ROOT)
         target_dir = KIT if rel_dir == "." else os.path.join(KIT, rel_dir)
         os.makedirs(target_dir, exist_ok=True)

@@ -18,6 +18,12 @@ export const CONTACT_TYPES = [
 
 export const ISSUE_BASE = 'https://github.com/jeonghyunseok/sogon-beta/issues/new';
 
+/**
+ * 기본 수신 메일 — 폼 서버 없이도 문의가 실제로 도착하는 유일한 경로입니다.
+ * (전화번호·집 주소 같은 개인정보는 넣지 않습니다. 사업용 주소만 씁니다.)
+ */
+export const OPERATOR_EMAIL = 'jhs92043@gmail.com';
+
 const SCALES = ['1', '2-5', '6-20', '21-100', '100+'];
 
 export function typeLabel(id, lang) {
@@ -50,10 +56,10 @@ export function issueUrl(inquiry, lang) {
   return `${ISSUE_BASE}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}&labels=inquiry`;
 }
 
-export function mailtoUrl(inquiry, lang, email) {
+export function mailtoUrl(inquiry, lang, email = OPERATOR_EMAIL) {
   if (!email) return '';
   const subject = `${lang === 'ko' ? '[소곤 문의]' : '[Sogon inquiry]'} ${typeLabel(inquiry.type, lang)}`;
-  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildInquiry(inquiry, lang))}`;
+  return `mailto:${String(email).trim()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildInquiry(inquiry, lang))}`;
 }
 
 /** 폼 엔드포인트가 있으면 JSON POST. 실패하면 이유를 돌려줍니다. */

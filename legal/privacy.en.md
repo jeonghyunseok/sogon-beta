@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Effective 7 December 2026 · Version 0.9.2 (free open beta)
+Effective 7 December 2026 · Version 0.9.3 (free open beta)
 
 Sogon ("the service") is a web application that helps counselors turn a session recording into a verbatim transcript, a progress note and a conceptualization draft. It handles clinical material, so this document starts with what the service does and does not receive.
 
@@ -119,4 +119,9 @@ When this policy changes, the effective date and version are updated here and in
 
 ## 11. Contact
 
-Questions and access or deletion requests go to the operator contact shown on the deployment page. During the beta the operator also acts as the privacy contact.
+Questions and access or deletion requests go to:
+
+- Contact: jhs92043@gmail.com
+- The app's “Pilot & partnership” screen opens an email to the same address.
+
+During the beta the operator also acts as the privacy contact.

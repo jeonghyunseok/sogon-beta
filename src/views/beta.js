@@ -2,7 +2,7 @@
 import { t, L } from '../i18n.js';
 import { icon } from '../lib/icons.js';
 import { esc } from '../lib/html.js';
-import { BETA, snapshot, statusLine, installSteps, isStandalone } from '../lib/beta.js';
+import { BETA, snapshot, statusLine, installSteps, isStandalone, installHintHidden } from '../lib/beta.js';
 import { LEGAL, LEGAL_VERSION, LEGAL_EFFECTIVE } from '../lib/legal-text.js';
 import { mdToHtml } from '../lib/md.js';
 
@@ -37,7 +37,7 @@ export function betaRow(state) {
   return `<div class="beta-row">
     <span class="beta-tag">${esc(BETA.label)}</span>
     <span class="beta-note">${esc(statusLine(lang, snap))}</span>
-    <button class="beta-link" data-action="modal:install">${icon('download', 'xs')} ${esc(L(lang, '앱으로 설치', 'Install app'))}</button>
+    ${installHintHidden() ? '' : `<button class="beta-link" data-action="modal:install">${icon('download', 'xs')} ${esc(L(lang, '앱으로 설치', 'Install app'))}</button>`}
   </div>`;
 }
 

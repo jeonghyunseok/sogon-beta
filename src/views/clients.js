@@ -93,7 +93,7 @@ export function railClientList(state) {
       </div>
       ${g.sessions.slice(0, 4).map((s) => `<button class="r-item ${state.session && s.id === state.session.id ? 'on' : ''}" data-action="open:${esc(s.id)}">
         <span class="r-top"><b>${esc(unit(lang, s.mode || mode))} ${Number(s.sessionNo) || 1}</b><span class="r-no">${esc(formatDate(s.date, lang))}</span></span>
-        <span class="r-meta">${esc(s.durationLabel || '')}${s.turns && s.turns.length ? ` · ${s.turns.length}${esc(t(lang, 'sess.turns'))}` : ''}</span>
+        <span class="r-meta">${esc(s.durationLabel || '')}${s.turns && s.turns.length ? ` · ${s.turns.length} ${esc(t(lang, 'sess.turns'))}` : ''}</span>
       </button>`).join('')}
       ${g.sessions.length > 4 ? `<div class="cl-more">+${g.sessions.length - 4}</div>` : ''}
     </li>`;
@@ -115,11 +115,24 @@ export function clientsModal(state) {
   const total = (state.sessions || []).length;
   const nextSuggestion = suggestName(named.length + 1);
 
-  const rows = named.map((g) => `<section class="cl-card">
+  const editing = (g) => state.clientEdit === g.key;
+  const rows = named.map((g) => `<section class="cl-card ${editing(g) ? 'editing' : ''}">
     <div class="cl-card-h">
       <span class="cl-av">${esc((g.label || '?').slice(0, 1))}</span>
-      <span class="cl-t"><b>${esc(g.label)}</b><i>${g.count ? `${esc(unit(lang, mode))} ${g.count}` : L(lang, '아직 회기 없음', 'No sessions yet')}${g.last ? ` · ${esc(L(lang, '최근', 'last'))} ${esc(formatDate(g.last.date, lang))}` : ''}</i></span>
-      ${assignMode ? pickBtn(g.key, L(lang, '이 회기로', 'Use for this')) : newBtn(g.key)}
+      <span class="cl-t">
+        ${editing(g)
+          ? `<input id="cl-edit" class="input cl-edit" type="text" maxlength="24" value="${esc(g.label)}" autocomplete="off" spellcheck="false" aria-label="${esc(L(lang, '이름 수정', 'Rename'))}">`
+          : `<b>${esc(g.label)}</b>`}
+        <i>${g.count ? `${esc(unit(lang, mode))} ${g.count}` : L(lang, '아직 회기 없음', 'No sessions yet')}${g.last ? ` · ${esc(L(lang, '최근', 'last'))} ${esc(formatDate(g.last.date, lang))}` : ''}</i>
+      </span>
+      <span class="cl-tools">
+        ${editing(g)
+          ? `<button class="btn sm ink" data-action="client:rename-save:${encodeURIComponent(g.key)}">${esc(L(lang, '저장', 'Save'))}</button>
+             <button class="btn sm" data-action="client:rename-cancel:${encodeURIComponent(g.key)}">${esc(L(lang, '취소', 'Cancel'))}</button>`
+          : `<button class="mini" data-action="client:rename:${encodeURIComponent(g.key)}" title="${esc(L(lang, '이름 수정', 'Rename'))}">${esc(L(lang, '이름 수정', 'Rename'))}</button>
+             <button class="ibtn del-cl" data-action="client:delete:${encodeURIComponent(g.key)}" title="${esc(L(lang, '지우기', 'Remove'))}" aria-label="${esc(L(lang, '지우기', 'Remove'))}">${icon('trash', 'sm')}</button>`}
+        ${assignMode && !editing(g) ? pickBtn(g.key, L(lang, '이 회기로', 'Use for this')) : (!editing(g) ? newBtn(g.key) : '')}
+      </span>
     </div>
     ${g.sessions.length ? `<div class="cl-list">${g.sessions.map((s) => sessionRow(s, lang, mode, state.session && state.session.id)).join('')}</div>` : ''}
   </section>`).join('');
@@ -142,13 +155,13 @@ export function clientsModal(state) {
 
       ${rows || `<p class="cl-empty">${esc(L(lang, `아직 ${clientLabel(mode, lang)}가 없습니다. 위에 가명을 하나 적으면 첫 회기가 그 이름으로 쌓입니다.`, `No ${clientLabel(mode, lang).toLowerCase()} yet. Add a name above and your first session will stack under it.`))}</p>`}
 
-      ${none && (none.count || assignMode) ? `<section class="cl-card none">
+      ${assignMode || (none && none.count) ? `<section class="cl-card none">
         <div class="cl-card-h">
           <span class="cl-av ghost">?</span>
-          <span class="cl-t"><b>${esc(noneLabel(lang))}</b><i>${esc(none.count ? L(lang, `내담자를 정하지 않은 회기 ${none.count}개`, `${none.count} session(s) without a client`) : L(lang, '내담자를 정하지 않은 회기', 'Sessions without a client'))}</i></span>
+          <span class="cl-t"><b>${esc(noneLabel(lang))}</b><i>${esc(none && none.count ? L(lang, `내담자를 정하지 않은 회기 ${none.count}개`, `${none.count} session(s) without a client`) : L(lang, '내담자를 정하지 않은 회기', 'Sessions without a client'))}</i></span>
           ${assignMode ? pickBtn(NO_CLIENT, L(lang, '미분류로', 'Unassigned')) : ''}
         </div>
-        <div class="cl-list">${none.sessions.map((s) => sessionRow(s, lang, mode, state.session && state.session.id)).join('')}</div>
+        ${none && none.sessions.length ? `<div class="cl-list">${none.sessions.map((s) => sessionRow(s, lang, mode, state.session && state.session.id)).join('')}</div>` : ''}
       </section>` : ''}
 
       <p class="cl-save">${icon('lock', 'xs')} ${esc(L(lang, '이 목록은 이 브라우저의 이 탭에만 있습니다 · PIN·패닉 와이프로 함께 지워집니다', 'This list lives only in this tab · cleared with PIN lock and panic wipe'))}</p>

@@ -1,6 +1,6 @@
 # 소곤 · Sogon — 법적 문서 모음
 
-- 버전 0.9.2 · 시행일 2026-12-07
+- 버전 0.9.3 · 시행일 2026-12-07
 - 이 파일은 `legal/*.md`에서 자동 생성됩니다 (`python3 scripts/build-legal.py`).
 - 앱 안에서는 설정 · 첫 화면 하단의 링크로 같은 내용을 모달에서 읽을 수 있습니다.
 - 배포 전에 운영자 문의처(이메일)를 실제 주소로 바꾸세요. 현재는 "배포 페이지에 표시된 문의처"로 적혀 있습니다.
@@ -15,7 +15,7 @@
 
 # 개인정보 처리방침
 
-시행일: 2026년 12월 7일 · 버전 0.9.2 (무료 베타)
+시행일: 2026년 12월 7일 · 버전 0.9.3 (무료 베타)
 
 소곤(Sogon, 이하 "서비스")은 상담사가 회기 녹음을 축어록·상담일지·사례개념화 초안으로 정리하도록 돕는 웹 애플리케이션입니다. 서비스는 상담 기록이라는 민감한 정보를 다루므로, 무엇을 받고 무엇을 받지 않는지를 먼저 적습니다.
 
@@ -135,11 +135,16 @@ OpenAI API로 전송된 데이터의 보관 기간과 학습 이용 여부는 Op
 
 ## 11. 문의
 
-개인정보 처리에 관한 문의, 열람·삭제 요청은 배포 페이지에 표시된 운영자 문의처로 보내 주세요. 베타 기간에는 개인정보 보호 책임자를 운영자가 겸합니다.
+개인정보 처리에 관한 문의, 열람·삭제 요청은 아래 주소로 보내 주세요.
+
+- 문의: jhs92043@gmail.com
+- 앱 안의 ‘도입 · 제휴 문의’에서도 같은 주소로 메일이 열립니다.
+
+베타 기간에는 개인정보 보호 책임자를 운영자가 겸합니다.
 
 ---
 
-Effective 7 December 2026 · Version 0.9.2 (free open beta)
+Effective 7 December 2026 · Version 0.9.3 (free open beta)
 
 Sogon ("the service") is a web application that helps counselors turn a session recording into a verbatim transcript, a progress note and a conceptualization draft. It handles clinical material, so this document starts with what the service does and does not receive.
 
@@ -258,7 +263,12 @@ When this policy changes, the effective date and version are updated here and in
 
 ## 11. Contact
 
-Questions and access or deletion requests go to the operator contact shown on the deployment page. During the beta the operator also acts as the privacy contact.
+Questions and access or deletion requests go to:
+
+- Contact: jhs92043@gmail.com
+- The app's “Pilot & partnership” screen opens an email to the same address.
+
+During the beta the operator also acts as the privacy contact.
 
 ---
 
@@ -266,7 +276,7 @@ Questions and access or deletion requests go to the operator contact shown on th
 
 # 서비스 이용약관
 
-시행일: 2026년 12월 7일 · 버전 0.9.2 (무료 베타)
+시행일: 2026년 12월 7일 · 버전 0.9.3 (무료 베타)
 
 ## 제1조 목적
 
@@ -337,11 +347,11 @@ Questions and access or deletion requests go to the operator contact shown on th
 
 ## 제13조 문의
 
-약관에 관한 문의는 배포 페이지에 표시된 운영자 문의처로 보내 주세요.
+약관에 관한 문의는 jhs92043@gmail.com 으로, 또는 앱의 ‘도입 · 제휴 문의’ 화면에서 보내 주세요.
 
 ---
 
-Effective 7 December 2026 · Version 0.9.2 (free open beta)
+Effective 7 December 2026 · Version 0.9.3 (free open beta)
 
 ## 1. Purpose
 
@@ -412,7 +422,7 @@ These terms are governed by the laws of the Republic of Korea. Disputes are firs
 
 ## 13. Contact
 
-Questions about these terms go to the operator contact shown on the deployment page.
+Questions about these terms go to jhs92043@gmail.com, or through the app's “Pilot & partnership” screen.
 
 ---
 
@@ -420,7 +430,7 @@ Questions about these terms go to the operator contact shown on the deployment p
 
 # 내담자 녹음·전사 동의서
 
-버전 0.9.2 · 2026년 12월 7일
+버전 0.9.3 · 2026년 12월 7일
 
 이 문서는 상담사가 회기를 녹음하고 전사·정리 도구를 사용할 때, 내담자에게 설명하고 동의를 받기 위한 양식입니다. 상담사는 아래 설명을 소리 내어 읽고, 내담자가 이해했는지 확인한 뒤 서명을 받습니다.
 
@@ -473,7 +483,7 @@ Questions about these terms go to the operator contact shown on the deployment p
 
 ---
 
-Version 0.9.2 · 7 December 2026
+Version 0.9.3 · 7 December 2026
 
 This form is for the counselor to explain recording and transcription assistance and to obtain consent. Read the explanation aloud, check that the client understands, then sign.
 

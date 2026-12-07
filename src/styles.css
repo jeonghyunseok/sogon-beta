@@ -772,7 +772,9 @@ mark.pii.raw { background: var(--raw); color: var(--raw-ink); border-bottom-colo
   flex-wrap: wrap;
 }
 .foot-note { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; color: var(--faint); }
-.foot-btns { display: flex; gap: 6px; }
+.foot-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+/* 큰 글자(20px)·좁은 화면에서 탭 줄이 페이지를 밀어내지 않게 — 탭 자체는 가로 스크롤됩니다. */
+.tabs { max-width: 100%; }
 
 /* ── 모달 ──────────────────────────────────────────────── */
 
@@ -1805,8 +1807,8 @@ html[data-theme="dark"] {
     --sheet-2: #26262c;
     --ink: #f2f4f6;
     --ink-2: #c3c8cf;
-    --muted: #9aa1ab;
-    --faint: #7c838c;
+    --muted: #a4abb5;
+    --faint: #8d949e;
     --line: #2e2e35;
     --line-2: #3b3b44;
     --blue: #4a90ff;
@@ -2433,7 +2435,10 @@ html[data-fs="xl"] { font-size: 20px; }
 }
 
 /* 문의 모달 — 3열(소속/규모/연락처)이 모달 밖으로 넘치지 않게 */
-.contact-grid { grid-template-columns: 1.3fr 0.7fr 1.2fr; }
+.contact-where .contact-mail { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-weight: 700; }
+.contact-where .contact-mail svg { width: 13px; height: 13px; color: var(--blue, #3182F6); }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--blue, #3182F6); text-decoration: underline; cursor: pointer; }
+.contact-grid { grid-template-columns: 1.1fr 0.55fr 1.35fr; }
 .contact-grid .field, .contact-grid input, .contact-grid select { min-width: 0; width: 100%; }
 @media (max-width: 620px) {
   .contact-grid { grid-template-columns: 1fr; }
@@ -3080,7 +3085,15 @@ html[data-theme="dark"] .scard { background: var(--sheet); }
 .m-head { padding: 20px 22px 14px; border-bottom: 1px solid var(--line); }
 .m-head h2 { font-size: 1.2rem; letter-spacing: -0.03em; }
 .m-body { padding: 18px 22px; }
-.m-foot { padding: 14px 20px; border-top: 1px solid var(--line); background: var(--sheet-2); border-radius: 0 0 22px 22px; position: sticky; bottom: 0; }
+.m-foot { padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--sheet-2); border-radius: 0 0 22px 22px; flex-wrap: wrap; flex: none; }
+.m-body { min-height: 0; }
+@media (max-width: 560px) {
+  /* 좁은 화면에서 버튼 3개(복사·GitHub·이메일)가 모달 밖으로 나가지 않게 두 줄로 */
+  .m-foot { padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+  .m-foot .grow { display: none; }
+  .m-foot .btn { flex: 1 1 40%; min-width: 0; padding: 0 10px; font-size: 0.9rem; }
+  .m-foot .btn.block { flex-basis: 100%; }
+}
 .overlay { padding: 6vh 16px 32px; }
 
 /* 빈 상태 — 넓은 여백 대신 한 덩어리로 */
@@ -3405,6 +3418,12 @@ p, li { text-wrap: pretty; }
 .cl-t b { font-size: 0.95rem; letter-spacing: -0.01em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-t i { font-style: normal; font-size: 0.78rem; color: var(--faint); }
 .cl-card-h .btn.sm { flex: none; }
+.cl-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.cl-tools .mini { height: 30px; padding: 0 9px; font-size: 0.78rem; }
+.cl-tools .del-cl { width: 30px; height: 30px; color: var(--faint); }
+.cl-tools .del-cl:hover { color: var(--danger, #E5484D); background: var(--bg-2); }
+.cl-edit { height: 34px; font-size: 0.95rem; }
+.cl-card.editing { border-color: var(--blue, #3182F6); box-shadow: 0 0 0 3px var(--blue-tint, #EAF2FE); }
 .cl-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 .cl-s {
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;

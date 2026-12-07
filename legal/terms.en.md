@@ -1,6 +1,6 @@
 # Terms of Service
 
-Effective 7 December 2026 · Version 0.9.2 (free open beta)
+Effective 7 December 2026 · Version 0.9.3 (free open beta)
 
 ## 1. Purpose
 
@@ -71,4 +71,4 @@ These terms are governed by the laws of the Republic of Korea. Disputes are firs
 
 ## 13. Contact
 
-Questions about these terms go to the operator contact shown on the deployment page.
+Questions about these terms go to jhs92043@gmail.com, or through the app's “Pilot & partnership” screen.

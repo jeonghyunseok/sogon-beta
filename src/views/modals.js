@@ -7,7 +7,7 @@ import { documentView } from './work.js';
 import { MODES, MODE_IDS, modeConfig } from '../lib/modes.js';
 import { availableFormats } from '../model.js';
 import { sogon, CHARACTERS } from '../lib/sogon.js';
-import { CONTACT_TYPES, SCALES, typeLabel, buildInquiry, issueUrl, mailtoUrl } from '../lib/contact.js';
+import { CONTACT_TYPES, SCALES, typeLabel, buildInquiry, issueUrl, mailtoUrl, OPERATOR_EMAIL } from '../lib/contact.js';
 import { betaModal, installModal, legalModal, legalFooter } from './beta.js';
 import { clientsModal } from './clients.js';
 
@@ -259,7 +259,7 @@ function settingsModal(state, lang) {
         <label for="set-operator-email">${esc(L(lang, '운영자 이메일 (선택)', 'Operator email (optional)'))}</label>
         <input id="set-operator-email" type="email" value="${esc(s.operatorEmail || '')}" placeholder="you@example.com" spellcheck="false" autocomplete="off">
       </div>
-      <p class="fhint">${esc(L(lang, '비워 두면 앱은 GitHub 이슈와 복사만 제공합니다. 이 값은 이 브라우저에만 저장되고 소스 코드에는 들어가지 않습니다.', 'Left empty, the app offers only a GitHub issue and copy. These values stay in this browser and never enter the source code.'))}</p>
+      <p class="fhint">${esc(L(lang, `비워 두면 기본 수신 주소 ${OPERATOR_EMAIL} 로 메일이 열립니다. 여기에 다른 주소를 넣으면 이 브라우저에서만 그 주소를 씁니다.`, `Left empty, the form opens an email to ${OPERATOR_EMAIL}. An address entered here is used only in this browser.`))}</p>
 
       <div class="note-box">
         <b>${icon('shield', 'xs')} ${esc(t(lang, 'mode.local'))}</b>
@@ -294,7 +294,7 @@ function contactModal(state, lang) {
   const c = state.contact || {};
   const type = c.type || 'pilot';
   const formUrl = state.settings.contactFormUrl || '';
-  const mail = state.settings.operatorEmail || '';
+  const mail = state.settings.operatorEmail || OPERATOR_EMAIL;
   const row = CONTACT_TYPES.map((x) => `<button class="chip-btn ${type === x.id ? 'on' : ''}" data-action="contact:type:${x.id}">${esc(x[lang] || x.ko)}</button>`).join('');
 
   const body = `
@@ -324,18 +324,23 @@ function contactModal(state, lang) {
         <textarea id="inq-body" rows="5" placeholder="${esc(L(lang, '도입 규모, 필요한 기능, 일정 등을 적어 주세요.', 'Scale, features you need, timeline.'))}">${esc(c.body || '')}</textarea>
       </div>
 
-      <div class="note-box soft">
-        <b>${icon('shield', 'xs')} ${esc(L(lang, '보내는 곳', 'Where it goes'))}</b>
-        <p>${esc(L(lang, '설정에 폼 주소가 등록되어 있으면 바로 전송됩니다. 등록이 없으면 내용을 복사해 이메일이나 GitHub 이슈로 보낼 수 있습니다. GitHub 이슈는 공개되므로 연락처는 복사한 내용으로 따로 보내 주세요.', 'If a form endpoint is set, it is sent immediately. Otherwise copy the text and send it by email or a GitHub issue. GitHub issues are public, so send contact details separately with the copied text.'))}</p>
+      <div class="note-box soft contact-where">
+        <b>${icon('mail', 'xs')} ${esc(L(lang, '보내는 곳', 'Where it goes'))}</b>
+        ${formUrl
+          ? `<p>${esc(L(lang, '등록된 문의 폼으로 바로 전송됩니다. 연락처는 응답에만 쓰고 다른 곳에 넘기지 않습니다.', 'Sent straight to the inquiry form. Your contact is used only to reply.'))}</p>`
+          : `<p>${esc(L(lang, `이메일(${mail})로 바로 열립니다. 메일 앱이 없다면 ‘복사’로 내용을 가져가 보내 주세요.`, `Opens an email to ${mail}. If no mail app opens, use ‘Copy’ and send the text yourself.`))}</p>
+             <p class="contact-mail">${icon('mail', 'xs')}<button class="linklike" data-action="contact:mail">${esc(mail)}</button></p>`}
+        <p class="fhint">${esc(L(lang, 'GitHub 이슈는 공개 게시판입니다 — 연락처는 이슈에 쓰지 말고 복사한 내용으로 따로 보내 주세요.', 'A GitHub issue is public — keep contact details out of it and send them separately.'))}</p>
       </div>
       ${c.status ? `<p class="test ${c.statusKind === 'bad' ? 'bad' : 'ok'}">${esc(c.status)}</p>` : ''}
     </div>
     <div class="m-foot">
       <span class="grow"></span>
       <button class="btn" data-action="contact:copy">${icon('copy', 'sm')} ${esc(L(lang, '복사', 'Copy'))}</button>
-      ${mail ? `<button class="btn" data-action="contact:mail">${icon('mail', 'sm')} ${esc(L(lang, '이메일로', 'Email'))}</button>` : ''}
-      <button class="btn" data-action="contact:github">${icon('github', 'sm')} ${esc(L(lang, 'GitHub 이슈로', 'GitHub issue'))}</button>
-      <button class="btn ink" data-action="contact:send">${icon('arrowRight', 'sm')} ${esc(formUrl ? L(lang, '문의 보내기', 'Send') : L(lang, '보내기', 'Send'))}</button>
+      <button class="btn" data-action="contact:github">${icon('github', 'sm')} ${esc(L(lang, 'GitHub 이슈', 'GitHub issue'))}</button>
+      ${formUrl
+        ? `<button class="btn ink" data-action="contact:send">${icon('arrowRight', 'sm')} ${esc(L(lang, '문의 보내기', 'Send'))}</button>`
+        : `<button class="btn ink" data-action="contact:mail">${icon('mail', 'sm')} ${esc(L(lang, '이메일로 보내기', 'Email it'))}</button>`}
     </div>`;
   return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);
 }
@@ -653,6 +658,7 @@ function consentModal(state, lang) {
     </div>
     <div class="m-foot">
       <span class="grow"></span>
+      <button class="btn" data-action="modal:close">${esc(t(lang, 'common.close'))}</button>
       <button class="btn ink" data-action="consent:copy">${icon('copy', 'sm')} ${esc(t(lang, 'wb.consent.copy'))}</button>
     </div>`;
   return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);
@@ -677,6 +683,7 @@ function menuModal(state, lang) {
       <button class="m-row" data-action="modal:settings"><span>${esc(t(lang, 'nav.settings'))}</span></button>
       <button class="m-row" data-action="modal:security"><span>${esc(t(lang, 'nav.security'))}</span></button>
       <button class="m-row" data-action="modal:pricing"><span>${esc(t(lang, 'nav.pricing'))}</span></button>
+      <button class="m-row" data-action="modal:contact"><span>${esc(L(lang, '도입 · 제휴 문의', 'Pilot & partnership'))}</span></button>
       <button class="m-row" data-action="modal:beta"><span>${esc(L(lang, '무료 베타 안내', 'Free beta'))}</span></button>
       <button class="m-row" data-action="modal:install"><span>${esc(L(lang, '앱으로 설치', 'Install as an app'))}</span></button>
       <button class="m-row" data-action="lock"><span>${esc(t(lang, 'nav.lock'))}</span></button>
