@@ -91,195 +91,107 @@ function escapeHTML(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/* ── 공통 재료 ─────────────────────────────────────────── */
+/* ── 공통 재료 — 극도로 단순화(플랫 1~2톤 + 눈) ─────────── */
 
 function defs(c) {
   const p = `sg-${c.id}`;
   return `<defs>
-    <radialGradient id="${p}-body" cx="34%" cy="16%" r="86%">
-      <stop offset="0" stop-color="${c.light}"/>
-      <stop offset="0.52" stop-color="${c.base}"/>
-      <stop offset="1" stop-color="${c.dark}"/>
-    </radialGradient>
-    <radialGradient id="${p}-cream" cx="38%" cy="24%" r="82%">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="0.45" stop-color="${c.cream}"/>
-      <stop offset="1" stop-color="${c.creamDark}"/>
-    </radialGradient>
-    <linearGradient id="${p}-accent" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="${c.accent}"/>
-      <stop offset="1" stop-color="${c.accentDark}"/>
-    </linearGradient>
-    <linearGradient id="${p}-rim" x1="0.5" y1="1" x2="0.5" y2="0.1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/>
-      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.05"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="${p}-gloss" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
-    </radialGradient>
     <radialGradient id="${p}-shadow" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#140D07" stop-opacity="0.30"/>
-      <stop offset="0.55" stop-color="#140D07" stop-opacity="0.12"/>
+      <stop offset="0" stop-color="#140D07" stop-opacity="0.26"/>
+      <stop offset="0.6" stop-color="#140D07" stop-opacity="0.10"/>
       <stop offset="1" stop-color="#140D07" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${p}-gloss" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
   </defs>`;
 }
 
-const ground = (c) => `<ellipse class="sg-ground" cx="60" cy="107" rx="30" ry="6.4" fill="url(#sg-${c.id}-shadow)"/>`;
+const ground = (c) => `<ellipse class="sg-ground" cx="60" cy="107" rx="28" ry="5.6" fill="url(#sg-${c.id}-shadow)"/>`;
 
-/** 눈 — 열린 눈 / 웃는 눈 / 듣는 눈을 함께 두고 CSS로 바꿉니다. */
+/** 눈 — 검은 동그라미 + 흰 점 하나. 깜빡임은 CSS. */
 function eyes(c, xs = [50, 70], y = 62, r = 5) {
   const [a, b] = xs;
   const eye = (x) => `<g class="sg-eye-open sogon-eye" fill="${c.ink}">
-        <ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.08}"/>
-        <circle cx="${x - r * 0.34}" cy="${y - r * 0.4}" r="${r * 0.36}" fill="#fff"/>
-        <circle cx="${x + r * 0.3}" cy="${y + r * 0.34}" r="${r * 0.17}" fill="#fff" opacity="0.7"/>
+        <circle cx="${x}" cy="${y}" r="${r}"/>
+        <circle cx="${x - r * 0.3}" cy="${y - r * 0.34}" r="${r * 0.34}" fill="#fff"/>
       </g>`;
   return `<g class="sg-eyes">
       ${eye(a)}${eye(b)}
-      <g class="sg-eye-happy" fill="none" stroke="${c.ink}" stroke-width="${r * 0.78}" stroke-linecap="round">
-        <path d="M${a - r * 0.85} ${y + r * 0.2}q${r * 0.85} ${-r * 1.05} ${r * 1.7} 0"/>
-        <path d="M${b - r * 0.85} ${y + r * 0.2}q${r * 0.85} ${-r * 1.05} ${r * 1.7} 0"/>
+      <g class="sg-eye-happy" fill="none" stroke="${c.ink}" stroke-width="${(r * 0.7).toFixed(1)}" stroke-linecap="round">
+        <path d="M${a - r * 0.8} ${y + r * 0.25}q${r * 0.8} ${-r * 1.1} ${r * 1.6} 0"/>
+        <path d="M${b - r * 0.8} ${y + r * 0.25}q${r * 0.8} ${-r * 1.1} ${r * 1.6} 0"/>
       </g>
     </g>`;
 }
 
-/** 듣는 중 링 · 정리 중 점 — 상태 클래스에서만 보입니다. */
+/** 상태 장식 — 상태 클래스에서만 보입니다. */
 function stateBits(c) {
   return `<g class="sg-rings" fill="none" stroke="${c.accent}" stroke-linecap="round" opacity="0">
-      <path d="M96 44c7 8 7 24 0 32" stroke-width="2.6" opacity="0.75"/>
-      <path d="M103 37c11 12 11 34 0 46" stroke-width="2.4" opacity="0.42"/>
-      <path d="M24 44c-7 8-7 24 0 32" stroke-width="2.6" opacity="0.75"/>
-      <path d="M17 37c-11 12-11 34 0 46" stroke-width="2.4" opacity="0.42"/>
+      <path d="M96 44c7 8 7 24 0 32" stroke-width="3"/>
+      <path d="M24 44c-7 8-7 24 0 32" stroke-width="3"/>
     </g>
-    <g class="sg-dots" fill="${c.dark}" opacity="0">
-      <circle cx="46" cy="16" r="2.6"/>
-      <circle cx="60" cy="12" r="2.6" opacity="0.75"/>
-      <circle cx="74" cy="16" r="2.6" opacity="0.5"/>
+    <g class="sg-dots" fill="${c.base}" opacity="0">
+      <circle cx="46" cy="16" r="3"/>
+      <circle cx="60" cy="12" r="3"/>
+      <circle cx="74" cy="16" r="3"/>
     </g>
     <g class="sg-spark" fill="${c.accent}" opacity="0">
-      <path d="M100 26l1.8 4.6 4.6 1.8-4.6 1.8-1.8 4.6-1.8-4.6-4.6-1.8 4.6-1.8z"/>
-      <path d="M20 40l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" opacity="0.75"/>
+      <circle cx="100" cy="28" r="3.4"/>
+      <circle cx="20" cy="42" r="2.6"/>
     </g>`;
 }
 
-/* ── 참새 ───────────────────────────────────────────────── */
+/* ── 참새 — 동그란 몸 + 부리 + 꼬리 한 장 ─────────────────── */
 
 function sparrow(c) {
   return `${ground(c)}
     <g class="sg-body sogon-body">
-      <g class="sg-tail" fill="${c.dark}">
-        <path d="M36 86c-7 3-12 9-14 16 7 1 13-2 18-7z"/>
-        <path d="M40 90c-6 3-10 8-12 13 6 0 11-3 14-7z" opacity="0.9"/>
-      </g>
-      <ellipse cx="60" cy="64" rx="33" ry="32" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="60" cy="64" rx="33" ry="32" fill="url(#sg-${c.id}-rim)" opacity="0.5"/>
-      <ellipse cx="60" cy="61" rx="19.5" ry="17.5" fill="url(#sg-${c.id}-cream)"/>
-      <ellipse cx="60" cy="88" rx="15" ry="10.5" fill="url(#sg-${c.id}-cream)"/>
-      <path d="M50.5 62.5c-4.4-1-9.4-2.6-13.4-5.2M69.5 62.5c4.4-1 9.4-2.6 13.4-5.2" stroke="${c.base}" stroke-width="3.4" stroke-linecap="round" fill="none" opacity="0.55"/>
-      <g class="sg-tuft" stroke="${c.dark}" stroke-width="3" stroke-linecap="round" fill="none">
-        <path d="M56 25c-1-4 0-7 1-8.5"/>
-        <path d="M60.5 23.5c0-4 1.5-7 3-8"/>
-        <path d="M65 25c1-3.5 3-6 4.5-6.5" opacity="0.7"/>
-      </g>
-      ${eyes(c, [50, 70], 59, 5)}
-      <g class="sg-beak">
-        <path d="M60 67.4c4.2 0 7.6 2.6 7.6 5.2 0 1.8-1.5 2.9-3.4 2.9h-8.4c-1.9 0-3.4-1.1-3.4-2.9 0-2.6 3.4-5.2 7.6-5.2Z" fill="url(#sg-${c.id}-accent)"/>
-        <path d="M60 68.4v7.1" stroke="${c.accentDark}" stroke-width="1.5" stroke-linecap="round" opacity="0.55"/>
-        <path d="M54.6 70.6c1.4 1.5 3.2 2.2 5 2.2" stroke="#fff" stroke-width="1.1" opacity="0.55" fill="none" stroke-linecap="round"/>
-      </g>
-      <ellipse cx="42" cy="69" rx="4.6" ry="2.8" fill="#FF8E9C" opacity="0.35"/>
-      <ellipse cx="78" cy="69" rx="4.6" ry="2.8" fill="#FF8E9C" opacity="0.35"/>
-      <ellipse cx="47" cy="37" rx="9" ry="4" fill="url(#sg-${c.id}-gloss)" opacity="0.5"/>
-      <g class="sg-wing wing-l">
-        <path d="M29 62c-4.4 5-5 15.2-1.6 23.2 1.4 3.4 5.8 3 7-.8 1.6-5.2 1.2-15.6-1.4-21z" fill="${c.base}"/>
-        <path d="M31.4 74c-.8 3.6-.4 7.6.6 10.6" stroke="${c.dark}" stroke-width="1.2" opacity="0.35" stroke-linecap="round" fill="none"/>
-        <path d="M34.6 78.4c-.6 2.4-.4 5 .4 6.8" stroke="${c.light}" stroke-width="1.1" opacity="0.5" stroke-linecap="round" fill="none"/>
-      </g>
-      <g class="sg-wing wing-r">
-        <path d="M91 62c4.4 5 5 15.2 1.6 23.2-1.4 3.4-5.8 3-7-.8-1.6-5.2-1.2-15.6 1.4-21z" fill="${c.base}"/>
-        <path d="M88.6 74c.8 3.6.4 7.6-.6 10.6" stroke="${c.dark}" stroke-width="1.2" opacity="0.35" stroke-linecap="round" fill="none"/>
-        <path d="M85.4 78.4c.6 2.4.4 5-.4 6.8" stroke="${c.light}" stroke-width="1.1" opacity="0.5" stroke-linecap="round" fill="none"/>
-      </g>
-      <g class="sg-feet" stroke="${c.accentDark}" stroke-width="2.1" stroke-linecap="round" fill="none">
-        <path d="M53 94.5v6.5"/><path d="M49.6 100.6l3.4-1.4M56.4 100.6l-3.4-1.4M53 101v0"/>
-        <path d="M67 94.5v6.5"/><path d="M63.6 100.6l3.4-1.4M70.4 100.6l-3.4-1.4"/>
-      </g>
+      <path class="sg-tail" d="M38 84c-9 3-15 10-17 17 8 1 15-4 19-11z" fill="${c.base}"/>
+      <ellipse cx="60" cy="62" rx="33" ry="32" fill="${c.base}"/>
+      <ellipse cx="60" cy="66" rx="19" ry="16" fill="${c.cream}"/>
+      <path d="M60 69c3.4 0 6.2 2.4 6.2 4.6 0 1.6-1.3 2.5-2.9 2.5h-6.6c-1.6 0-2.9-.9-2.9-2.5 0-2.2 2.8-4.6 6.2-4.6Z" fill="${c.accent}"/>
+      ${eyes(c, [50, 70], 60, 4.8)}
+      <ellipse cx="47" cy="39" rx="9" ry="3.6" fill="url(#sg-${c.id}-gloss)" opacity="0.4"/>
       ${stateBits(c)}
     </g>`;
 }
 
-/* ── 두더지 ─────────────────────────────────────────────── */
+/* ── 두더지 — 넓은 반원 몸 + 분홍 코 + 앞발 2개 ────────────── */
 
 function mole(c) {
   return `${ground(c)}
     <g class="sg-body sogon-body">
-      <circle cx="36" cy="58" r="4.4" fill="url(#sg-${c.id}-body)"/>
-      <circle cx="84" cy="58" r="4.4" fill="url(#sg-${c.id}-body)"/>
-      <circle cx="36" cy="58" r="1.8" fill="${c.creamDark}" opacity="0.28"/>
-      <circle cx="84" cy="58" r="1.8" fill="${c.creamDark}" opacity="0.28"/>
-      <ellipse cx="60" cy="72" rx="33" ry="26" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="60" cy="72" rx="33" ry="26" fill="url(#sg-${c.id}-rim)" opacity="0.45"/>
-      <ellipse cx="60" cy="86" rx="17" ry="9" fill="${c.light}" opacity="0.16"/>
-      <ellipse cx="60" cy="78" rx="18.5" ry="12.5" fill="url(#sg-${c.id}-cream)"/>
-      <path d="M60 67c4.4 0 8 2.4 8 5.2 0 1.7-1.5 2.9-3.4 2.9h-9.2c-1.9 0-3.4-1.2-3.4-2.9 0-2.8 3.6-5.2 8-5.2Z" fill="url(#sg-${c.id}-accent)"/>
-      <ellipse cx="57" cy="70.4" rx="2.4" ry="1.5" fill="#fff" opacity="0.85"/>
-      <path d="M60 75v3.4M60 78.4c-1.8 1.9-4.1 1.9-5.7.3M60 78.4c1.8 1.9 4.1 1.9 5.7.3" stroke="${c.dark}" stroke-width="1.4" stroke-linecap="round" fill="none" opacity="0.6"/>
-      <path d="M43 72l-6-1.6M43 76l-5.6 1.6M77 72l6-1.6M77 76l5.6 1.6" stroke="${c.dark}" stroke-width="1.1" stroke-linecap="round" opacity="0.28"/>
-      ${eyes(c, [49, 71], 61, 3.5)}
-      <path d="M52 44c-.6-3.4 0-6 1.2-7.4M60 42.5V35M68 44c.6-3.4 0-6-1.2-7.4" stroke="${c.light}" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.5"/>
-      <ellipse cx="46" cy="47" rx="9" ry="3.6" fill="url(#sg-${c.id}-gloss)" opacity="0.45"/>
-      <g class="sg-paws" fill="${c.cream}">
-        <path d="M31 86c0-5 4.6-8.8 10.2-8.8S51.4 81 51.4 86v3.6c0 3.8-4.6 6.6-10.2 6.6S31 93.4 31 89.6z"/>
-        <path d="M68.6 86c0-5 4.6-8.8 10.2-8.8S89 81 89 86v3.6c0 3.8-4.6 6.6-10.2 6.6S68.6 93.4 68.6 89.6z"/>
-        <path d="M35.4 94.4l-1.8 4.8M40.6 95.4v5M45.8 94.4l1.8 4.8M73 94.4l-1.8 4.8M78.2 95.4v5M83.4 94.4l1.8 4.8"
-          stroke="${c.creamDark}" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="60" cy="70" rx="33" ry="27" fill="${c.base}"/>
+      <ellipse cx="60" cy="82" rx="18" ry="10" fill="${c.cream}"/>
+      <path d="M60 68c4 0 7.2 2.4 7.2 5 0 1.6-1.4 2.7-3.2 2.7h-8c-1.8 0-3.2-1.1-3.2-2.7 0-2.6 3.2-5 7.2-5Z" fill="${c.accent}"/>
+      ${eyes(c, [49, 71], 61, 3.6)}
+      <ellipse cx="47" cy="48" rx="9" ry="3.4" fill="url(#sg-${c.id}-gloss)" opacity="0.35"/>
+      <g fill="${c.cream}">
+        <circle cx="40" cy="92" r="7"/>
+        <circle cx="80" cy="92" r="7"/>
       </g>
       ${stateBits(c)}
     </g>`;
 }
 
-/* ── 티라노 ─────────────────────────────────────────────── */
+/* ── 티라노 — 큰 머리 + 둥근 등뼈 3개 + 꼬리 ──────────────── */
 
 function trex(c) {
   return `${ground(c)}
     <g class="sg-body sogon-body">
       <g class="sg-tail">
-        <path d="M78 80c11 0 20 5 26 13-11 3-22-1-28-9z" fill="${c.base}"/>
-        <path d="M83 82c9 0 16 4 21 10-8 1-16-2-21-7z" fill="${c.dark}" opacity="0.4"/>
+        <path d="M78 82c11 0 20 5 26 13-11 3-22-1-28-9z" fill="${c.base}"/>
       </g>
-      <g class="sg-spikes" fill="${c.dark}">
-        <circle cx="41" cy="31" r="7"/>
-        <circle cx="60" cy="25" r="8.2"/>
-        <circle cx="79" cy="31" r="7"/>
+      <g fill="${c.dark}">
+        <circle cx="44" cy="38" r="6"/>
+        <circle cx="60" cy="34" r="7"/>
+        <circle cx="76" cy="38" r="6"/>
       </g>
-      <ellipse cx="58" cy="80" rx="24" ry="20" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="56" cy="86" rx="14" ry="11" fill="url(#sg-${c.id}-cream)" opacity="0.95"/>
-      <ellipse cx="60" cy="46" rx="27" ry="22" fill="url(#sg-${c.id}-body)"/>
-      <ellipse cx="60" cy="46" rx="27" ry="22" fill="url(#sg-${c.id}-rim)" opacity="0.5"/>
-      <path d="M41 50c3 8 10 12 19 12s16-4 19-12c2 9-5 18-19 18s-21-9-19-18Z" fill="url(#sg-${c.id}-cream)"/>
-      <path d="M60 46c3.6 0 6.4 2 6.4 4.5 0 1.5-1.2 2.4-2.6 2.4h-7.6c-1.4 0-2.6-.9-2.6-2.4 0-2.5 2.8-4.5 6.4-4.5Z" fill="${c.base}" opacity="0.55"/>
-      <circle cx="54.6" cy="50.6" r="1.1" fill="${c.dark}" opacity="0.55"/>
-      <circle cx="65.4" cy="50.6" r="1.1" fill="${c.dark}" opacity="0.55"/>
-      <path d="M52.5 58.5c4.6 3.4 10.4 3.4 15 0" stroke="${c.dark}" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.7"/>
-      <path d="M57.4 59.4h2.2l-1.1 2.8z" fill="#fff" opacity="0.95"/>
-      <path d="M66.6 59.4h2.2l-1.1 2.8z" fill="#fff" opacity="0.95"/>
-      ${eyes(c, [49.5, 70.5], 41.5, 5.9)}
-      <ellipse cx="39" cy="47" rx="4.4" ry="2.8" fill="#FF9FB0" opacity="0.25"/>
-      <ellipse cx="81" cy="47" rx="4.4" ry="2.8" fill="#FF9FB0" opacity="0.25"/>
-      <ellipse cx="48" cy="30" rx="10" ry="4.2" fill="url(#sg-${c.id}-gloss)" opacity="0.5"/>
-      <g class="sg-arms" fill="${c.base}">
-        <path d="M34 78c-4.4 1-7 5-5.6 8.2 1.4 3 4.8 3 6.6-.2 1.6-2.8 1.4-5.8-1-8z"/>
-        <path d="M82 78c4.4 1 7 5 5.6 8.2-1.4 3-4.8 3-6.6-.2-1.6-2.8-1.4-5.8 1-8z"/>
-      </g>
-      <g class="sg-feet">
-        <ellipse cx="48" cy="100" rx="8.6" ry="5.4" fill="${c.base}"/>
-        <ellipse cx="72" cy="100" rx="8.6" ry="5.4" fill="${c.base}"/>
-        <path d="M44 101.4v2.8M48 102.2v3M52 101.4v2.8M68 101.4v2.8M72 102.2v3M76 101.4v2.8"
-          stroke="${c.dark}" stroke-width="1.2" stroke-linecap="round" opacity="0.4"/>
-      </g>
+      <ellipse cx="60" cy="66" rx="30" ry="30" fill="${c.base}"/>
+      ${eyes(c, [50, 70], 52, 5.6)}
+      <ellipse cx="47" cy="36" rx="10" ry="3.8" fill="url(#sg-${c.id}-gloss)" opacity="0.4"/>
       ${stateBits(c)}
     </g>`;
 }

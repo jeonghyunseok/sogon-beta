@@ -121,7 +121,8 @@ async def main():
         ok(await page.locator(".char-card svg .sogon-body").count() == 3, "three character SVGs rendered")
         ok(await page.locator(".char-card .sogon-eye, .char-card .sogon-eyes").count() >= 3, "eyes rendered in each character")
         gradients = await page.evaluate("() => [...document.querySelectorAll('.char-card svg')].map(s => s.querySelectorAll('defs > *').length)")
-        ok(all(n >= 3 for n in gradients), "each character has gradients", str(gradients))
+        # v0.9.1.1 - flat single-tone characters; defs keeps at least the ground shadow.
+        ok(all(n >= 1 for n in gradients), "each character keeps minimal defs", str(gradients))
         await page.click('[data-action="char:mole"]')
         await page.wait_for_timeout(300)
         settings_raw = await page.evaluate("localStorage.getItem('mg.v2.settings')")
