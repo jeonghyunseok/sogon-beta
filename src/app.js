@@ -275,7 +275,7 @@ function createClientFromInput() {
     toast(L(state.lang, `${c.label} · ${state.session.sessionNo}회기로 옮겼습니다.`, `Moved to ${c.label} · session ${state.session.sessionNo}.`), 'ok');
   } else {
     state.activeClient = c.id;
-    toast(L(state.lang, `${c.label} 내담자를 만들었습니다. 이번 회기가 그 이름으로 저장됩니다.`, `${c.label} added — this session will save under that name.`), 'ok');
+    toast(L(state.lang, `‘${c.label}’ ${L(state.lang, '내담자', 'client')}를 만들었습니다. 이번 회기가 그 이름으로 저장됩니다.`, `‘${c.label}’ added — this session will save under that name.`), 'ok');
   }
   state.modal = null;
   persist();

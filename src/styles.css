@@ -3460,3 +3460,13 @@ p, li { text-wrap: pretty; }
 }
 .cl-now svg { width: 14px; height: 14px; flex: none; }
 .cl-card-h .btn.sm.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* 다크 모드 — 내담자 칩·아바타의 잉크 반전 보정 */
+html[data-theme="dark"] .cl-chip.on { background: #E8ECF2; border-color: #E8ECF2; color: #191F28; }
+html[data-theme="dark"] .cl-chip.on b,
+html[data-theme="dark"] .cl-chip.on em { color: #191F28; }
+html[data-theme="dark"] .cl-av { background: #E8ECF2; color: #191F28; }
+html[data-theme="dark"] .cl-card-h .btn.sm.on { background: #E8ECF2; border-color: #E8ECF2; color: #191F28; }
+html[data-theme="dark"] .cl-now { background: rgba(74, 144, 255, .14); color: #9CC4FF; }
+html[data-theme="dark"] .cl-s.on { background: rgba(74, 144, 255, .12); }
+html[data-theme="dark"] .cl-save, html[data-theme="dark"] .cl-note { color: #8B95A1; }
