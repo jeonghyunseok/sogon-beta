@@ -2492,7 +2492,10 @@ window.addEventListener('appinstalled', () => {
 /** 설치형 앱(PWA) — 미니앱 화면과 file:// 에서는 서비스워커를 등록하지 않습니다. */
 if (!window.__SG_MINI__ && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => { /* 오프라인 캐시는 없어도 동작 */ });
+    // 릴리스마다 다른 주소로 등록 — 브라우저가 sw.js 를 캐시해도 새 버전이 바로 설치됩니다.
+    const meta = document.querySelector('meta[name="app-version"]');
+    const v = ((meta && meta.content) || 'v').replace(/[^.0-9]/g, '') || 'v';
+    navigator.serviceWorker.register(`./sw.js?v=${v}`).catch(() => { /* 오프라인 캐시는 없어도 동작 */ });
   });
 }
 
