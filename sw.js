@@ -51,6 +51,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // 코드(.js/.css)는 네트워크 우선 — 고친 화면이 하루씩 늦게 도착하지 않게.
+  // (오프라인일 때만 캐시로 떨어집니다.)
+  if (/\.(?:js|css)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;
