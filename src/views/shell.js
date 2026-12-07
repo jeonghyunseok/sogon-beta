@@ -6,6 +6,8 @@ import { SPEAKER } from '../model.js';
 import { modeConfig } from '../lib/modes.js';
 import { esc } from '../lib/html.js';
 import { betaPill, legalFooter } from './beta.js';
+import { railClientList } from './clients.js';
+import { clientGroups, NO_CLIENT, clientLabel } from '../lib/clients.js';
 
 export function topbar(state) {
   const lang = state.lang;
@@ -24,6 +26,7 @@ export function topbar(state) {
       ${betaPill(lang)}
     </div>
     <div class="top-r">
+      <button class="ibtn cl-top" data-action="client:open" title="${esc(L(lang, '내담자별 회기', 'Sessions by client'))}" aria-label="${esc(L(lang, '내담자별 회기', 'Sessions by client'))}">${icon('users')}</button>
       <button class="mode-chip" data-action="modal:modes" title="${esc(L(lang, '기록 모드 바꾸기', 'Change record mode'))}">
         ${icon(m.icon, 'sm')}<span class="mc-t">${esc(m.label[lang])}</span>${icon('chevron', 'xs')}
       </button>
@@ -43,31 +46,17 @@ export function topbar(state) {
 export function rail(state) {
   const lang = state.lang;
   const sessions = state.sessions || [];
-  const cur = state.session;
-  const items = sessions.length
-    ? sessions
-        .map((s) => {
-          const active = cur && s.id === cur.id;
-          return `
-        <li>
-          <button class="r-item ${active ? 'on' : ''}" data-action="open:${esc(s.id)}">
-            <span class="r-top">
-              <b>${esc(s.client?.label || '')}</b>
-              <span class="r-no">${esc(modeConfig(s.mode).unit[lang])} ${s.sessionNo}</span>
-            </span>
-            <span class="r-meta">${esc(formatDate(s.date, lang))} · ${esc(s.durationLabel || '')}</span>
-          </button>
-        </li>`;
-        })
-        .join('')
-    : `<li class="r-empty">${esc(lang === 'ko' ? '아직 회기가 없습니다' : 'No sessions yet')}</li>`;
+  const groups = clientGroups(sessions, state.clients).filter((g) => g.key !== NO_CLIENT);
+  const unassigned = sessions.filter((s) => !s.clientId && !(s.client && s.client.label)).length;
 
   return `
   <aside class="rail">
     <button class="btn ink block" data-action="new">${icon('plus', 'sm')} ${esc(t(lang, 'nav.new'))}</button>
 
-    <div class="rail-label"><span>${esc(t(lang, 'nav.sessions'))}</span><em>${sessions.length}</em></div>
-    <ul class="r-list">${items}</ul>
+    <div class="rail-label"><span>${esc(clientLabel(state.mode, lang))}</span><em>${groups.length}</em></div>
+    <button class="r-link cl-open" data-action="client:open">${icon('users', 'sm')} ${esc(L(lang, '내담자별로 보기', 'Group by client'))}
+      <em>${sessions.length}</em></button>
+    <ul class="r-list cl-rail">${railClientList(state)}</ul>
 
     <div class="rail-label"><span>${esc(t(lang, 'nav.tools'))}</span></div>
     <button class="r-link" data-action="modal:pii">${icon('shield', 'sm')} ${esc(t(lang, 'nav.pii'))}

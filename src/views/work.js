@@ -13,6 +13,7 @@ import { artSheet } from '../lib/art.js';
 import { sogonSays, currentCharacter } from '../lib/sogon.js';
 import { HOTLINES, SAFETY_CHECKLIST } from '../lib/crisis.js';
 import { betaRow, legalFooter } from './beta.js';
+import { clientStrip, clientBar } from './clients.js';
 
 
 /* 화면 클래스용 화자 키 — k/c/u 만 그대로, 그 밖의 등장인물은 x */
@@ -59,6 +60,7 @@ export function onboarding(state) {
       <h1>${esc(m.start.h1[lang])}<br>${esc(m.start.h1b[lang])}</h1>
       <p class="start-sub">${esc(m.start.sub[lang])}</p>
       ${betaRow(state)}
+      ${clientStrip(state)}
 
       <div class="start-cards">
         <button class="scard ${primary === 'mic' ? 'primary' : ''} ${micOk ? '' : 'off'}" data-action="start:mic">
@@ -476,6 +478,7 @@ export function sessionView(state) {
     <div class="sess-head">
       <div class="sh-l">
         <div class="kicker">${esc(m.unit[lang])} ${s.sessionNo} · ${esc(formatDate(s.date, lang))} ${esc(s.time || '')}</div>
+        ${clientBar(state)}
         <h1>${ed(state, 'client/label', s.client?.label || '', 'h1-ed')}</h1>
         <div class="meta">
           <span>${esc(s.client?.note || '')}</span>

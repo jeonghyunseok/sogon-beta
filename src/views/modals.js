@@ -9,6 +9,7 @@ import { availableFormats } from '../model.js';
 import { sogon, CHARACTERS } from '../lib/sogon.js';
 import { CONTACT_TYPES, SCALES, typeLabel, buildInquiry, issueUrl, mailtoUrl } from '../lib/contact.js';
 import { betaModal, installModal, legalModal, legalFooter } from './beta.js';
+import { clientsModal } from './clients.js';
 
 const backdrop = (inner, cls = '') => `<div class="overlay ${cls}" data-action="modal:close">${inner}</div>`;
 
@@ -42,6 +43,7 @@ export function modal(state) {
     case 'beta': return betaModal(state);
     case 'install': return installModal(state);
     case 'legal': return legalModal(state);
+    case 'clients': return backdrop(`<div class="modal clients" role="dialog" aria-modal="true">${clientsModal(state)}</div>`);
     default: return '';
   }
 }

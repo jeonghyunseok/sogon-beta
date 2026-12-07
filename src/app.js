@@ -18,6 +18,7 @@ import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
 import { setCharacter as applyCharacter, currentCharacter, CHARACTERS } from './lib/sogon.js';
+import { assignClient, clientGroups, NO_CLIENT, suggestName } from './lib/clients.js';
 import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
 import { preload as puterPreload, available as puterAvailable, isSignedIn as puterSignedIn } from './services/puter.js';
@@ -81,6 +82,10 @@ const state = {
   lockDeadline: 0,
   lockLabel: '',
   idleLeft: 0,
+  /* 내담자(대상자)별 회기 */
+  clients: [],
+  activeClient: '',
+  clientMode: 'new',
   /* 무료 베타 */
   legalDoc: 'privacy',
   installPrompt: null,
@@ -164,6 +169,8 @@ async function loadVault() {
   if (draft) {
     state.session = draft.session || null;
     state.sessions = draft.sessions || (state.session ? [state.session] : []);
+    state.clients = Array.isArray(draft.clients) ? draft.clients : [];
+    state.activeClient = draft.activeClient || '';
     state.view = draft.session ? 'session' : 'work';
     state.start = draft.session ? 'session' : 'onboard';
     if (state.session) {
@@ -224,12 +231,102 @@ function persist() {
   if (state.settings.cfToken) put('cftoken', state.settings.cfToken, scope);
   else drop('cftoken');
   putJSON('pii', state.settings.customPii || { ko: [], en: [] });
-  putJSON('draft', { session: state.session, sessions: state.sessions, savedAt: new Date().toISOString() });
+  putJSON('draft', {
+    session: state.session,
+    sessions: state.sessions,
+    clients: state.clients || [],
+    activeClient: state.activeClient || '',
+    savedAt: new Date().toISOString(),
+  });
+}
+
+/* ── 내담자(대상자) ──────────────────────────────────────── */
+
+function activeClientObj() {
+  if (!state.activeClient) return null;
+  return (state.clients || []).find((c) => c.id === state.activeClient) || null;
+}
+
+/** 새 회기를 만들 때 미리 고른 내담자를 붙입니다(없으면 미분류). */
+function attachActiveClient(s) {
+  const c = activeClientObj();
+  if (c) assignClient(s, c, state.sessions, state.lang);
+  return s;
+}
+
+function makeClient(label) {
+  const name = String(label || '').trim().slice(0, 24);
+  const list = state.clients || [];
+  const hit = list.find((c) => (c.label || '').toLowerCase() === name.toLowerCase());
+  if (hit) return hit;
+  const c = { id: uid('cl'), label: name, note: '', createdAt: new Date().toISOString() };
+  state.clients = [...list, c];
+  return c;
+}
+
+/** 모달의 입력값으로 내담자를 만들고 바로 이번 회기(또는 다음 회기)에 붙입니다. */
+function createClientFromInput() {
+  const el = document.getElementById('cl-name');
+  const named = clientGroups(state.sessions, state.clients).filter((g) => g.key !== NO_CLIENT).length;
+  const raw = (el && el.value ? el.value : '').trim() || suggestName(named + 1);
+  const c = makeClient(raw);
+  if (state.clientMode === 'assign' && state.session) {
+    assignClient(state.session, c, state.sessions, state.lang);
+    toast(L(state.lang, `${c.label} · ${state.session.sessionNo}회기로 옮겼습니다.`, `Moved to ${c.label} · session ${state.session.sessionNo}.`), 'ok');
+  } else {
+    state.activeClient = c.id;
+    toast(L(state.lang, `${c.label} 내담자를 만들었습니다. 이번 회기가 그 이름으로 저장됩니다.`, `${c.label} added — this session will save under that name.`), 'ok');
+  }
+  state.modal = null;
+  persist();
+  render({ scroll: 'keep' });
+}
+
+function pickClient(key) {
+  if (!key || key === NO_CLIENT) {
+    if (state.clientMode === 'assign' && state.session) {
+      assignClient(state.session, null, state.sessions, state.lang);
+      state.modal = null;
+      toast(L(state.lang, '미분류로 옮겼습니다.', 'Moved to unassigned.'), 'ok');
+      persist();
+      render({ scroll: 'keep' });
+      return;
+    }
+    state.activeClient = '';
+    persist();
+    render({ scroll: 'keep' });
+    return;
+  }
+  if (state.clientMode === 'assign' && state.session) {
+    const c = (state.clients || []).find((x) => x.id === key) || { id: key, label: state.session.client?.label || '' };
+    if (!state.clients.some((x) => x.id === c.id)) state.clients = [...state.clients, c];
+    assignClient(state.session, c, state.sessions, state.lang);
+    state.modal = null;
+    toast(L(state.lang, `${c.label} · ${state.session.sessionNo}회기로 옮겼습니다.`, `Moved to ${c.label} · session ${state.session.sessionNo}.`), 'ok');
+    persist();
+    render({ scroll: 'keep' });
+    return;
+  }
+  state.activeClient = key;
+  persist();
+  render({ scroll: 'keep' });
+}
+
+function startForClient(key) {
+  state.activeClient = key;
+  state.clientMode = 'new';
+  state.modal = null;
+  state.session = null;
+  state.view = 'work';
+  state.start = 'onboard';
+  persist();
+  render({ scroll: 'top' });
 }
 
 function render({ scroll = 'keep' } = {}) {
   const y = window.scrollY;
   applyFontScale();
+  if (document.documentElement.lang !== state.lang) document.documentElement.lang = state.lang;
   if (state.locked) {
     // 잠금 중에는 회기 DOM 자체를 만들지 않습니다(가림이 아니라 제거).
     root().innerHTML = modals.lockScreen(state);
@@ -404,7 +501,7 @@ function openSample(id) {
   state.mode = isMode(session.mode) ? session.mode : 'counseling';
   state.settings.mode = state.mode;
   state.session = session;
-  state.sessions = [session, ...state.sessions.filter((s) => s.sampleId !== raw.id)].slice(0, 8);
+  state.sessions = [session, ...state.sessions.filter((s) => s.sampleId !== raw.id)].slice(0, 12);
   state.view = 'session';
   state.start = 'session';
   state.tab = 'verbatim';
@@ -765,8 +862,9 @@ function createFromPaste() {
   s.durationMin = Math.max(1, Math.round(s.durationSec / 60));
   s.durationLabel = `${s.durationMin}${L(lang, '분', ' min')}`;
   s.unlabeled = turns.every((x) => x.sp === 'u');
+  attachActiveClient(s);
   state.session = s;
-  state.sessions = [s, ...state.sessions].slice(0, 8);
+  state.sessions = [s, ...state.sessions].slice(0, 12);
   state.view = 'session';
   state.start = 'session';
   state.tab = 'verbatim';
@@ -844,8 +942,9 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments) {
       codes: [],
     }));
     s.summary = '';
+    attachActiveClient(s);
     state.session = s;
-    state.sessions = [s, ...state.sessions].slice(0, 8);
+    state.sessions = [s, ...state.sessions].slice(0, 12);
     state.view = 'session';
     state.start = 'session';
     state.tab = 'verbatim';
@@ -1803,6 +1902,15 @@ document.addEventListener('click', (e) => {
       persist();
       toast(L(state.lang, `${CHARACTERS[p1]?.name.ko || ''}로 바꿨습니다.`, `Switched to ${CHARACTERS[p1]?.name.en || ''}.`), 'ok');
       break;
+    case 'client': {
+      const sub = p1 || '';
+      const arg = p2 ? decodeURIComponent(p2) : '';
+      if (sub === 'open') { state.clientMode = arg === 'assign' ? 'assign' : 'new'; state.modal = 'clients'; render(); }
+      else if (sub === 'pick') pickClient(arg);
+      else if (sub === 'create') createClientFromInput();
+      else if (sub === 'new-session') startForClient(arg);
+      break;
+    }
     case 'contact':
       contactAction(p1);
       break;

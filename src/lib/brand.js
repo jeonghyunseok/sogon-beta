@@ -1,12 +1,14 @@
 /**
- * 브랜드 시스템 — 소곤(Sogon) 마크 · 락업 · 공유 문구
+ * 브랜드 시스템 — 소곤(Sogon) 손그림 마크 · 워드마크 · 공유 문구
  * ------------------------------------------------------------------
- * 마크는 '말풍선 + 목소리'입니다. 속삭이듯 살짝 기울어진 말풍선 안에
- * 세 개의 목소리 막대와 작은 쉼표 점을 두었습니다. 대화(상담)와 기록(축어록)이
- * 한 형태 안에 있고, 16px 파비톤에서도 실루엣이 남습니다.
- *
- * 네온·과한 그라데이션 없이 한 방향의 빛만 씁니다(토스 톤 유지).
+ * 마크는 손으로 그린 말풍선 하나와 그 안의 쉼표(,)입니다.
+ *   · 말풍선 = 상담(속삭임 · 경청 · 연결)
+ *   · 쉼표   = 마음의 쉼표, 회기를 마치고 숨을 고르는 자리
+ * 잉크 펜 질감을 그대로 살린 벡터 패스(src/lib/brand-path.js)를
+ * 크림색 종이 타일 위에 얹어 16px에서도 실루엣이 남습니다.
+ * 글자는 명조 계열 워드마크로 조용한 인상을 줍니다.
  */
+import { MARK_D } from './brand-path.js';
 
 let uid = 0;
 
@@ -22,7 +24,7 @@ const esc = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /**
- * 마크 한 개.
+ * 마크 한 개 — 크림 종이 타일 + 잉크 글리프.
  * @param {number} size px
  * @param {object} opt { flat: 한 색(모노) }
  */
@@ -30,34 +32,15 @@ export function brandMark(size = 30, opt = {}) {
   const n = ++uid;
   const gid = `sgm${n}`;
   const flat = opt.flat;
-  const tile = flat ? flat : `url(#${gid})`;
-  const glyph = flat ? '#FFFFFF' : '#FFFFFF';
-  const inner = flat ? 'none' : `#2160E8`;
-
-  return `<svg class="brand-mark" width="${size}" height="${size}" viewBox="0 0 512 512" fill="none" aria-hidden="true" focusable="false">
+  return `<svg class="brand-mark" width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" aria-hidden="true" focusable="false">
     <defs>
-      <linearGradient id="${gid}" x1="0.12" y1="0" x2="0.88" y2="1">
-        <stop offset="0" stop-color="#3A78F5"/>
-        <stop offset="0.55" stop-color="#2160E8"/>
-        <stop offset="1" stop-color="#1B4BCB"/>
-      </linearGradient>
-      <radialGradient id="${gid}g" cx="28%" cy="10%" r="72%">
-        <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.20"/>
-        <stop offset="0.7" stop-color="#FFFFFF" stop-opacity="0.02"/>
-        <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+      <radialGradient id="${gid}" cx="30%" cy="12%" r="96%">
+        <stop offset="0" stop-color="#FFFCF6"/>
+        <stop offset="1" stop-color="#F7EAD4"/>
       </radialGradient>
     </defs>
-    <rect width="512" height="512" rx="118" fill="${tile}"/>
-    ${flat ? '' : `<rect width="512" height="512" rx="118" fill="url(#${gid}g)"/>`}
-    <g transform="rotate(-6 256 256)">
-      <path d="M178 138h206c36 0 65 29 65 65v92c0 36-29 65-65 65H246l-34 46c-6 8-19 6-21-4l-9-42c-30-11-52-40-52-72v-85c0-36 29-65 65-65Z" fill="${glyph}"/>
-      <g fill="${inner}">
-        <rect x="204" y="222" width="26" height="64" rx="13"/>
-        <rect x="248" y="200" width="26" height="108" rx="13"/>
-        <rect x="292" y="218" width="26" height="72" rx="13"/>
-        <circle cx="356" cy="256" r="12" opacity="0.5"/>
-      </g>
-    </g>
+    <rect width="100" height="100" rx="26" fill="${flat || `url(#${gid})`}"/>
+    <path fill-rule="evenodd" fill="${flat ? '#FFFFFF' : '#26282F'}" d="${MARK_D}"/>
   </svg>`;
 }
 
@@ -75,7 +58,7 @@ export function brandWord(lang = 'ko', size = 20) {
  */
 export function brandLockup({ lang = 'ko', size = 30, sub = true, cls = '' } = {}) {
   return `<span class="brand-lock ${cls}">
-    <span class="sogon-mark">${brandMark(size)}</span>
+    <span class="sogon-mark-wrap">${brandMark(size)}</span>
     ${brandWord(lang, 19)}
     ${sub ? `<span class="brand-rule" aria-hidden="true"></span><span class="brand-sub">${esc(BRAND.tagline[lang] || BRAND.tagline.ko)}</span>` : ''}
   </span>`;

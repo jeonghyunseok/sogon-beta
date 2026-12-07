@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Effective 7 December 2026 · Version 0.9.1 (free open beta)
+Effective 7 December 2026 · Version 0.9.2 (free open beta)
 
 Sogon ("the service") is a web application that helps counselors turn a session recording into a verbatim transcript, a progress note and a conceptualization draft. It handles clinical material, so this document starts with what the service does and does not receive.
 
