@@ -471,6 +471,36 @@ function instantTranscript({ mode, turns, session, lang, lines }) {
 }
 
 /** 즉시 모드 분석 — Pollinations 성공 시 그 초안, 실패 시 이 기기의 구조화 엔진. */
+const nonEmptyText = (v) => typeof v === 'string' && v.trim().length > 0;
+const hasItems = (v) => Array.isArray(v) && v.some((x) => (typeof x === 'string' ? x.trim() : x && (nonEmptyText(x.text) || nonEmptyText(x.title))));
+
+/**
+ * 모델이 JSON 은 냈지만 알맹이가 비었는지 확인합니다.
+ * 빈 일지·빈 개념화를 그대로 보여 주는 대신, 이 기기 초안으로 넘어가기 위한 검사입니다.
+ */
+export function thinModelOutput(mode, p) {
+  if (!p || typeof p !== 'object') return true;
+  if (p.error || p.code) return true;
+  if (mode === 'counseling') {
+    const n = p.note || {};
+    const noteHas = nonEmptyText(n.headline) || nonEmptyText(n.chief) || nonEmptyText(n.focus)
+      || ['s', 'o', 'a', 'p', 'response', 'next'].some((k) => hasItems(n[k]))
+      || (Array.isArray(n.emotions) && n.emotions.length > 0)
+      || (Array.isArray(n.interventions) && n.interventions.length > 0);
+    const c = p.concept || {};
+    const conceptHas = nonEmptyText(c.headline) || (Array.isArray(c.sections) && c.sections.some((s) => s && (nonEmptyText(s.title) || hasItems(s.items))))
+      || hasItems(c.questions);
+    const techHas = Array.isArray(p.techniques) && p.techniques.some((x) => x && nonEmptyText(x.technique));
+    return !(noteHas || conceptHas || techHas);
+  }
+  if (mode === 'research') {
+    return !(nonEmptyText(p.summary) || (Array.isArray(p.themes) && p.themes.some((t) => t && (nonEmptyText(t.title) || hasItems(t.quotes))))
+      || (Array.isArray(p.coding) && p.coding.some((c) => c && hasItems(c.codes))));
+  }
+  return !(nonEmptyText(p.headline) || nonEmptyText(p.summary) || nonEmptyText(p.letter)
+    || hasItems(p.issues) || hasItems(p.timeline) || hasItems(p.checklist) || hasItems(p.curriculum) || hasItems(p.questions));
+}
+
 async function analyzeInstantMode({ system, mode, turns, session, lang, format, signal, onStage, lines }) {
   const content = instantTranscript({ mode, turns, session, lang, lines });
   try {
@@ -485,6 +515,7 @@ async function analyzeInstantMode({ system, mode, turns, session, lang, format, 
     });
     const parsed = extractJson(raw);
     if (!parsed) throw new InstantError('model did not return JSON', 'parse');
+    if (thinModelOutput(mode, parsed)) throw new InstantError('model returned an empty draft', 'thin');
     parsed.__engine = 'pollinations';
     if (onStage) onStage('analyzed');
     return parsed;

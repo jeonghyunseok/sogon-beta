@@ -305,6 +305,14 @@ export const STR = {
     ko: '음성은 전사 단계에서 OpenAI로 전송되었습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
     en: 'The audio was sent for transcription. Only the turns redacted as above are sent for text analysis.',
   },
+  'audit.audioNoteLocal': {
+    ko: '음성은 이 기기 안에서만 전사되었고 기기 밖으로 나가지 않았습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
+    en: 'The audio was transcribed on this device and never left it. Only the turns redacted as above are sent for text analysis.',
+  },
+  'audit.audioNotePaste': {
+    ko: '녹음 없이 붙여넣은 글만으로 시작했습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
+    en: 'This session started from pasted text, with no recording. Only the turns redacted as above are sent for text analysis.',
+  },
   'audit.send': { ko: '마스킹된 발화로 분석', en: 'Analyze redacted turns' },
   'audit.skip': { ko: '축어록만 저장', en: 'Keep verbatim only' },
   'audit.running': { ko: '분석 중…', en: 'Analyzing…' },

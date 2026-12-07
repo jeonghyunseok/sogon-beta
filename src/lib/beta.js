@@ -14,7 +14,7 @@
  */
 
 export const BETA = {
-  version: '0.9.0-beta.4',
+  version: '0.9.0-beta.5',
   label: 'Open Beta',
   since: '2026-12-07',
   freeRuns: 3,

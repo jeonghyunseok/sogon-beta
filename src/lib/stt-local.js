@@ -124,6 +124,9 @@ async function loadTransformers() {
         env.useBrowserCache = true;
         if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
           env.backends.onnx.wasm.wasmPaths = WASM_PATH;
+          // 전사는 별도 워커에서 돌려, 녹음 화면·타이머·버튼이 멈추지 않게 합니다.
+          env.backends.onnx.wasm.proxy = true;
+          env.backends.onnx.wasm.numThreads = 1;
         }
       }
       return mod;
@@ -179,6 +182,22 @@ async function getPipeline(lang, size, onProgress, signal) {
       lastErr = e;
     }
   }
+  // 워커(프록시)를 못 쓰는 화면이면 이번만 메인 스레드로 다시 시도합니다.
+  try {
+    const mod = await loadTransformers();
+    if (mod.env?.backends?.onnx?.wasm?.proxy) {
+      mod.env.backends.onnx.wasm.proxy = false;
+      for (const opts of attempts) {
+        try {
+          const pipe = await pipeline('automatic-speech-recognition', id, { ...opts, progress_callback: progress });
+          pipelines.set(id, pipe);
+          return pipe;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+    }
+  } catch { /* ignore */ }
   throw new SttError(String(lastErr && lastErr.message ? lastErr.message : lastErr), 'model');
 }
 

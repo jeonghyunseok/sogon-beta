@@ -70,6 +70,10 @@ function modesModal(state, lang) {
     <div class="m-body">
       <div class="mode-list" role="radiogroup" aria-label="${esc(L(lang, '기록 모드', 'Record mode'))}">${rows}</div>
       <p class="fhint">${esc(L(lang, '진행 중인 기록도 선택한 모드의 결과 구조로 바뀝니다. 상담 모드의 일지 데이터는 지워지지 않고 그대로 보관됩니다.', 'An open record switches to the chosen structure. Data from other modes is kept, not deleted.'))}</p>
+    </div>
+    <div class="m-foot">
+      <span class="grow"></span>
+      <button class="btn" data-action="modal:close">${esc(t(lang, 'common.close'))}</button>
     </div>`;
   return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);
 }
@@ -440,6 +444,15 @@ function piiModal(state, lang) {
 
 /* ── 전송 전 점검 ───────────────────────────────────────── */
 
+/** 전사 경로에 맞는 안내 — 기기 안에서 전사했으면 음성이 나갔다고 쓰지 않습니다. */
+function auditAudioKey(state) {
+  const s = state.session || {};
+  const engine = String(s.engine || '');
+  if (engine === 'paste' || s.source === 'paste') return 'audit.audioNotePaste';
+  if (engine === 'local-whisper' || engine === 'browser-speech' || (state.settings && state.settings.transport === 'instant' && s.source !== 'proxy')) return 'audit.audioNoteLocal';
+  return 'audit.audioNote';
+}
+
 function auditModal(state, lang) {
   const a = state.audit || {};
   const stats = a.stats || { total: 0, kinds: [], values: [] };
@@ -468,7 +481,7 @@ function auditModal(state, lang) {
       ${stats.values && stats.values.length ? `<button class="mini" data-action="audit:reveal">${icon(state.auditReveal ? 'eyeOff' : 'eye', 'xs')} ${esc(state.auditReveal ? t(lang, 'audit.hide') : t(lang, 'audit.reveal'))}</button>` : ''}
       ${state.auditReveal ? values : ''}
       <div class="note-box soft">
-        <p>${esc(t(lang, 'audit.audioNote'))}</p>
+        <p>${esc(t(lang, auditAudioKey(state)))}</p>
       </div>
     </div>
     <div class="m-foot">
@@ -576,6 +589,10 @@ function pricingModal(state, lang) {
       <div class="plans">${cards}</div>
       <p class="fhint">${esc(t(lang, 'plan.note'))}</p>
       <button class="btn ink block" data-action="modal:contact">${icon('message', 'sm')} ${esc(L(lang, '기관 도입 · 제휴 · Pro 사전신청', 'Pilot, partnership, Pro early access'))}</button>
+    </div>
+    <div class="m-foot">
+      <span class="grow"></span>
+      <button class="btn" data-action="modal:close">${esc(t(lang, 'common.close'))}</button>
     </div>`;
   return backdrop(`<div class="modal wide" role="dialog" aria-modal="true">${body}</div>`);
 }
