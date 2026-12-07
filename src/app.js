@@ -661,6 +661,16 @@ function startFromMic() {
   startRecording();
 }
 
+function startFromText() {
+  state.view = 'work';
+  state.start = 'input';
+  state.inputTab = 'text';
+  state.modal = null;
+  render({ scroll: 'top' });
+  const el = document.getElementById('paste-text');
+  if (el) el.focus();
+}
+
 function startFromFile() {
   state.view = 'work';
   state.start = 'input';
@@ -2013,6 +2023,7 @@ document.addEventListener('click', (e) => {
       if (p1 === 'advanced') { state.view = 'work'; state.start = 'input'; state.inputTab = 'file'; state.modal = null; render({ scroll: 'top' }); }
       if (p1 === 'file') startFromFile();
       if (p1 === 'mic') startFromMic();
+      if (p1 === 'text') startFromText();
       if (p1 === 'sample') startFromSample();
       break;
     case 'mode':

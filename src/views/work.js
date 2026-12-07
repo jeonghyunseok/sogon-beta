@@ -25,13 +25,17 @@ export function onboarding(state) {
   const lang = state.lang;
   const m = modeConfig(state.mode);
   const recent = (state.sessions || []).slice(0, 3);
-  // 앱 안의 화면(미니앱)에서는 마이크가 막혀 있습니다 → 파일 올리기를 첫 카드로
+  // 앱 안의 화면(미니앱)은 마이크가 막히고 외부 CDN(전사 모델)도 차단됩니다
+  // → 텍스트 붙여넣기를 첫 카드로 두고, 나머지 카드는 왜 안 되는지 그 자리에서 알립니다.
+  const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
   const micOk = !!(typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
-  const primary = micOk ? 'mic' : 'file';
+  const primary = mini ? 'text' : micOk ? 'mic' : 'file';
   const who = (sp) => roleLabel(state.mode, lang, sp);
 
   const trust = [
-    ['shield', L(lang, '기기 안에서 전사', 'Transcribed on your device')],
+    [mini ? 'doc' : 'shield', mini
+      ? L(lang, '이 화면에서 바로 정리', 'Drafted right here')
+      : L(lang, '기기 안에서 전사', 'Transcribed on your device')],
     ['lock', L(lang, '개인정보 먼저 가림', 'Personal details masked first')],
     ['checkCircle', L(lang, '로그인·결제 없이 0원', 'No login, no payment')],
   ];
@@ -63,7 +67,14 @@ export function onboarding(state) {
       ${clientStrip(state)}
 
       <div class="start-cards">
-        <button class="scard ${primary === 'mic' ? 'primary' : ''} ${micOk ? '' : 'off'}" data-action="start:mic">
+        ${mini ? `<button class="scard primary" data-action="start:text">
+          <span class="sc-ic">${icon('doc', 'lg')}</span>
+          <span class="sc-t">
+            <b>${esc(L(lang, '텍스트로 붙여넣기', 'Paste a transcript'))}</b>
+            <i>${esc(L(lang, '이 화면에서도 바로 됩니다 · 축어록이나 메모를 붙여넣으세요', 'Works right here — paste a transcript or your notes'))}</i>
+          </span>
+          <span class="sc-go">${icon('arrowRight', 'sm')}</span>
+        </button>` : `<button class="scard ${primary === 'mic' ? 'primary' : ''} ${micOk ? '' : 'off'}" data-action="start:mic">
           <span class="sc-ic">${icon('mic', 'lg')}</span>
           <span class="sc-t">
             <b>${esc(L(lang, '바로 녹음하기', 'Record now'))}</b>
@@ -72,15 +83,17 @@ export function onboarding(state) {
               : L(lang, '이 화면에서는 마이크를 쓸 수 없어요 · 파일로 올려 주세요', 'Microphone is unavailable here — upload a file instead'))}</i>
           </span>
           <span class="sc-go">${icon('arrowRight', 'sm')}</span>
-        </button>
+        </button>`}
 
         <button class="scard" data-action="start:file">
           <span class="sc-ic">${icon('upload', 'lg')}</span>
           <span class="sc-t">
             <b>${esc(L(lang, '파일 올리기', 'Upload a file'))}</b>
-            <i>${esc(primary === 'file'
-              ? L(lang, 'mp3 · m4a · wav 파일을 골라 주세요', 'Choose an mp3 · m4a · wav file')
-              : L(lang, 'mp3 · m4a · wav · 이 기기에서 전사', 'mp3 · m4a · wav · transcribed on this device'))}</i>
+            <i>${esc(mini
+              ? L(lang, '앱 안 화면은 전사 모델을 내려받을 수 없어요 · 브라우저에서 열어 주세요', 'This in-app screen cannot download the speech model — open it in a browser')
+              : primary === 'file'
+                ? L(lang, 'mp3 · m4a · wav 파일을 골라 주세요', 'Choose an mp3 · m4a · wav file')
+                : L(lang, 'mp3 · m4a · wav · 이 기기에서 전사', 'mp3 · m4a · wav · transcribed on this device'))}</i>
           </span>
           <span class="sc-go">${icon('arrowRight', 'sm')}</span>
         </button>
