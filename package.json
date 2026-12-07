@@ -1,7 +1,7 @@
 {
   "name": "sogon-counseling-scribe",
   "private": true,
-  "version": "0.9.0-beta.6",
+  "version": "0.9.0-beta.7",
   "type": "module",
   "description": "소곤 — 상담사·수련생용 녹음 → 축어록·상담일지·사례개념화",
   "scripts": {

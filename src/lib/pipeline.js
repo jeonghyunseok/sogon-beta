@@ -490,8 +490,8 @@ export function thinModelOutput(mode, p) {
     const c = p.concept || {};
     const conceptHas = nonEmptyText(c.headline) || (Array.isArray(c.sections) && c.sections.some((s) => s && (nonEmptyText(s.title) || hasItems(s.items))))
       || hasItems(c.questions);
-    const techHas = Array.isArray(p.techniques) && p.techniques.some((x) => x && nonEmptyText(x.technique));
-    return !(noteHas || conceptHas || techHas);
+    // 기법 태그만 있고 일지·개념화가 비면 쓸 수 없는 초안입니다(빈 화면 대신 기기 초안으로).
+    return !(noteHas || conceptHas);
   }
   if (mode === 'research') {
     return !(nonEmptyText(p.summary) || (Array.isArray(p.themes) && p.themes.some((t) => t && (nonEmptyText(t.title) || hasItems(t.quotes))))

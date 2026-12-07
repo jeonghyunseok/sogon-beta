@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uDV5GEMEwDd8Z+DAiXURLs1FKFNvoDFA5in5LIEsGn4=' 'sha256-SQfXMpzMJ50hBpS7GNR6YE+ScLogU8kOE5+rwkRU38k=' https://js.puter.com https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; style-src 'self' 'sha256-5KrKCwdtbK8xHUxveNBYCjLDR+VkRiQZl+/QsClHds8=' 'sha256-ycyRFK1j35pG3EhJ/ZW9XOHhlr84E6RavEMxfIRZ5r4='; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.openai.com https://api.deepgram.com https://api.cloudflare.com https://js.puter.com https://puter.com https://*.puter.com https://text.pollinations.ai https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so https://docs.google.com https://script.google.com https://api.web3forms.com; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' https://js.puter.com https://*.puter.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uDV5GEMEwDd8Z+DAiXURLs1FKFNvoDFA5in5LIEsGn4=' 'sha256-fjqC2VYXN7uhSlRpLuGaWJAcBaXZZDnjPlPLbwQyIm0=' https://js.puter.com https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; style-src 'self' 'sha256-5KrKCwdtbK8xHUxveNBYCjLDR+VkRiQZl+/QsClHds8=' 'sha256-ycyRFK1j35pG3EhJ/ZW9XOHhlr84E6RavEMxfIRZ5r4='; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.openai.com https://api.deepgram.com https://api.cloudflare.com https://js.puter.com https://puter.com https://*.puter.com https://text.pollinations.ai https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://formspree.io https://*.formspree.io https://tally.so https://*.tally.so https://docs.google.com https://script.google.com https://api.web3forms.com; media-src 'self' blob:; worker-src 'self' blob:; frame-src 'self' https://js.puter.com https://*.puter.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>소곤 · Sogon — 상담 축어록 · 수퍼비전 노트</title>
   <meta name="description" content="로그인 없이 상담 회기 녹음을 축어록·상담일지·사례개념화로 정리합니다. 음성은 기기에서 전사하고 개인정보를 먼저 가립니다. 한국어/영어. 무료 베타." />
@@ -9462,8 +9462,8 @@ function thinModelOutput(mode, p) {
     const c = p.concept || {};
     const conceptHas = nonEmptyText(c.headline) || (Array.isArray(c.sections) && c.sections.some((s) => s && (nonEmptyText(s.title) || hasItems(s.items))))
       || hasItems(c.questions);
-    const techHas = Array.isArray(p.techniques) && p.techniques.some((x) => x && nonEmptyText(x.technique));
-    return !(noteHas || conceptHas || techHas);
+    // 기법 태그만 있고 일지·개념화가 비면 쓸 수 없는 초안입니다(빈 화면 대신 기기 초안으로).
+    return !(noteHas || conceptHas);
   }
   if (mode === 'research') {
     return !(nonEmptyText(p.summary) || (Array.isArray(p.themes) && p.themes.some((t) => t && (nonEmptyText(t.title) || hasItems(t.quotes))))
@@ -10402,7 +10402,7 @@ __mods['lib/beta.js'] = (function() {
  */
 
 const BETA = {
-  version: '0.9.0-beta.6',
+  version: '0.9.0-beta.7',
   label: 'Open Beta',
   since: '2026-12-07',
   freeRuns: 3,
