@@ -384,19 +384,14 @@ async function shareLink() {
       return;
     }
   } catch { /* 취소는 조용히 */ return; }
-  try {
-    await navigator.clipboard.writeText(url);
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = url;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
+  const ok = await copyText(url);
+  if (ok) {
+    toast(lang === 'ko' ? '링크를 복사했어요. 붙여 넣기만 하면 됩니다.' : 'Link copied — just paste it.', 'ok');
+  } else {
+    toast(L(lang,
+      `여기서는 복사를 지원하지 않아요. 주소는 ${url} 입니다.`,
+      `Copying is unavailable here. The address is ${url}.`), 'warn');
   }
-  toast(lang === 'ko' ? '링크를 복사했어요. 붙여 넣기만 하면 됩니다.' : 'Link copied — just paste it.', 'ok');
 }
 
 /* ── 샘플 / 회기 ─────────────────────────────────────────── */
