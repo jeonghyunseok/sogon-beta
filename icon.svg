@@ -1,32 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="소곤 앱 아이콘 — 사운드 웨이브">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="소곤 앱 아이콘 — 말풍선과 목소리">
   <title>소곤 · Sogon</title>
   <defs>
     <linearGradient id="sg-bg" x1="0.12" y1="0" x2="0.88" y2="1">
-      <stop offset="0" stop-color="#1D4ED8"/>
-      <stop offset="0.55" stop-color="#2563EB"/>
-      <stop offset="1" stop-color="#60A5FA"/>
+      <stop offset="0" stop-color="#3A78F5"/>
+      <stop offset="0.55" stop-color="#2160E8"/>
+      <stop offset="1" stop-color="#1B4BCB"/>
     </linearGradient>
-    <radialGradient id="sg-glow" cx="26%" cy="14%" r="72%">
-      <stop offset="0" stop-color="#DBEAFF" stop-opacity="0.34"/>
-      <stop offset="0.6" stop-color="#93C5FD" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#60A5FA" stop-opacity="0"/>
+    <radialGradient id="sg-glow" cx="28%" cy="10%" r="72%">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="0.7" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="sg-rim" x1="0.1" y1="1" x2="0.9" y2="0">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.05"/>
-      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.26"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.06"/>
-    </linearGradient>
   </defs>
-
-  <!-- 바탕: 일렉트릭 블루 스퀴클 -->
   <rect width="512" height="512" rx="118" fill="url(#sg-bg)"/>
   <rect width="512" height="512" rx="118" fill="url(#sg-glow)"/>
-  <rect x="5" y="5" width="502" height="502" rx="114" fill="none" stroke="url(#sg-rim)" stroke-width="3"/>
-
-  <!-- 사운드 웨이브: 세 개의 둥근 바 (가운데가 가장 길고 좌우가 짧게) -->
-  <g fill="#FFFFFF" stroke-linecap="round">
-    <rect x="152" y="196" width="52" height="150" rx="26" opacity="0.82"/>
-    <rect x="230" y="122" width="52" height="268" rx="26"/>
-    <rect x="308" y="174" width="52" height="196" rx="26" opacity="0.9"/>
+  <g transform="rotate(-6 256 256)">
+    <path d="M178 138h206c36 0 65 29 65 65v92c0 36-29 65-65 65H246l-34 46c-6 8-19 6-21-4l-9-42c-30-11-52-40-52-72v-85c0-36 29-65 65-65Z" fill="#FFFFFF"/>
+    <g fill="#2160E8">
+      <rect x="204" y="222" width="26" height="64" rx="13"/>
+      <rect x="248" y="200" width="26" height="108" rx="13"/>
+      <rect x="292" y="218" width="26" height="72" rx="13"/>
+      <circle cx="356" cy="256" r="12" opacity="0.5"/>
+    </g>
   </g>
 </svg>

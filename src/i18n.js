@@ -309,6 +309,10 @@ export const STR = {
     ko: '음성은 이 기기 안에서만 전사되었고 기기 밖으로 나가지 않았습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
     en: 'The audio was transcribed on this device and never left it. Only the turns redacted as above are sent for text analysis.',
   },
+  'audit.audioHold': {
+    ko: '전사에 쓴 원본 녹음은 이 탭의 메모리에만 있습니다. ‘원본 폐기’를 누르거나 새 회기를 시작하면 즉시 지워지고, 서버·디스크에는 남지 않습니다.',
+    en: 'The original recording used for transcription lives only in this tab’s memory. It is erased the moment you discard it or start a new session, and is never written to a server or disk.',
+  },
   'audit.audioNotePaste': {
     ko: '녹음 없이 붙여넣은 글만으로 시작했습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
     en: 'This session started from pasted text, with no recording. Only the turns redacted as above are sent for text analysis.',

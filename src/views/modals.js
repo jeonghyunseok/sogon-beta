@@ -483,6 +483,10 @@ function auditModal(state, lang) {
       <div class="note-box soft">
         <p>${esc(t(lang, auditAudioKey(state)))}</p>
       </div>
+      ${state.audio ? `<div class="note-box">
+        <b>${icon('mic', 'xs')} ${esc(L(lang, '임시 오디오 — 이 탭에만', 'Temporary audio — this tab only'))}</b>
+        <p>${esc(t(lang, 'audit.audioHold'))}</p>
+      </div>` : ''}
     </div>
     <div class="m-foot">
       ${pending

@@ -512,6 +512,7 @@ async function analyzeInstantMode({ system, mode, turns, session, lang, format, 
       temperature: mode === 'research' || mode !== 'counseling' ? 0.25 : 0.3,
       json: true,
       signal,
+      models: ['openai', 'openai-fast', 'mistral'],
     });
     const parsed = extractJson(raw);
     if (!parsed) throw new InstantError('model did not return JSON', 'parse');
@@ -525,6 +526,9 @@ async function analyzeInstantMode({ system, mode, turns, session, lang, format, 
     data.__engine = 'local';
     data.__reason = (e && e.code) || 'error';
     data.__reasonMessage = String((e && e.message) || e).slice(0, 160);
+    if (e && (e.code === 'payment' || e.code === 'rate_limited')) {
+      data.__retryAfter = Number(e.retryAfter) || 45;
+    }
     if (onStage) onStage('analyzed');
     return data;
   }

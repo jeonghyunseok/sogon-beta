@@ -38,7 +38,7 @@ function trimPayload(text) {
  * Pollinations 에 OpenAI 형식으로 요청하고 message.content 를 돌려줍니다.
  * @param {{messages:Array, temperature?:number, json?:boolean, signal?:AbortSignal, timeoutMs?:number, model?:string}} p
  */
-export async function chatInstant({ messages, temperature = 0.3, json = true, signal, timeoutMs = 45000, model = 'openai' } = {}) {
+export async function chatInstant({ messages, temperature = 0.3, json = true, signal, timeoutMs = 45000, model = 'openai', models = ['openai'] } = {}) {
   if (!messages || !messages.length) throw new InstantError('empty messages', 'empty');
 
   const lastUser = [...messages].reverse().find((m) => m && m.role === 'user');
@@ -63,6 +63,7 @@ export async function chatInstant({ messages, temperature = 0.3, json = true, si
   try {
     let res;
     let lastText = '';
+    let lastRetry = 0;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         res = await fetch(POLLINATIONS, {
@@ -76,11 +77,17 @@ export async function chatInstant({ messages, temperature = 0.3, json = true, si
         throw new InstantError(String(e && e.message ? e.message : e), 'network');
       }
       if (res.status === 402 || res.status === 429) {
-        // 무료 한도 — 서버가 알려 준 대기 시간이 짧으면 한 번 더 기다렸다 시도합니다.
+        // 무료 한도 — 짧은 대기가 가능하면 기다렸다가, 아니면 다른 무료 모델로 바꿔 시도합니다.
         try { lastText = await res.text(); } catch { lastText = ''; }
         const hint = Number(res.headers.get('retry-after')) || Number((lastText.match(/retry after\s+(\d+)\s*s/i) || [])[1]) || 0;
+        lastRetry = hint || 45;
+        const nextModel = models[attempt + 1];
         if (attempt < 2 && hint && hint <= 20) {
           await wait((hint + 1) * 1000);
+          continue;
+        }
+        if (attempt < 2 && nextModel && nextModel !== body.model) {
+          body.model = nextModel;
           continue;
         }
       }
@@ -94,7 +101,9 @@ export async function chatInstant({ messages, temperature = 0.3, json = true, si
         const t = lastText || (await res.text());
         if (t) msg = t.slice(0, 160);
       } catch { /* keep */ }
-      throw new InstantError(msg, code, res.status);
+      const err = new InstantError(msg, code, res.status);
+      if (code === 'payment' || code === 'rate_limited') err.retryAfter = lastRetry || 45;
+      throw err;
     }
 
     const data = await res.json();

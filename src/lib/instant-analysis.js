@@ -164,6 +164,41 @@ function keywords(text, lang, limit = 6) {
     .map(([t]) => t);
 }
 
+/** 문장을 실무 항목으로 고르는 도구 — 감정·행동·시점이 드러난 문장부터. */
+function actionCandidates(b) {
+  const re = {
+    ko: /(해야|하기로|계획|다음|이번 주|까지|시도|노력|연습|기록|예약|문의|확인|준비|정리|바꾸|줄이|늘리|시작)/,
+    en: /(need to|will try|plan to|next|by \w+|practice|record|schedule|contact|prepare|change|reduce|start)/i,
+  };
+  const cue = re[b.L] || re.ko;
+  const scored = [...b.client, ...b.counselor]
+    .flatMap((t) => sentences(t.text).map((sentence) => ({ ...t, sentence })))
+    .map((x) => ({
+      x,
+      score:
+        (cue.test(x.sentence) ? 3 : 0)
+        + (b.emotions.some((e) => x.sentence.includes((e.quote || '').slice(0, 8))) ? 1 : 0)
+        + (CUE[b.L].time.test(x.sentence) ? 1 : 0),
+    }))
+    .filter((y) => y.score > 0)
+    .sort((a, b2) => b2.score - a.score);
+  return scored.map((y) => y.x);
+}
+
+/** 내담자 발화의 핵심 문장 — 고유어·정서·길이로 점수를 매겨 상위를 돌려줍니다. */
+function keySentences(b, limit = 5) {
+  const scored = b.cSentences
+    .map((x) => {
+      const s = x.sentence;
+      const emotionHit = b.emotions.some((e) => s.includes(e.key) || (e.quote && s.includes(e.quote.slice(0, 6))));
+      const kw = keywords(s, b.L, 3).length;
+      const len = Math.min(1.6, s.length / 40);
+      return { x, score: (emotionHit ? 2 : 0) + kw * 0.6 + len + (x.i <= 2 ? 0.6 : 0) };
+    })
+    .sort((a, b2) => b2.score - a.score);
+  return scored.slice(0, limit).map((y) => y.x);
+}
+
 function detectedConcepts(text, lang) {
   const list = CONCEPTS[lang === 'en' ? 'en' : 'ko'];
   const found = list.filter((c) => c.re.test(text));
@@ -302,10 +337,15 @@ function localCounseling(b, session, format) {
     if (name) techniques.push({ i: t.i, technique: name });
   });
 
-  const chiefQuote = quoteLine(b.cSentences[0]);
-  const focusQuote = quoteLine(b.cSentences[Math.min(2, Math.max(0, b.cSentences.length - 1))]);
+  const keyQuotes = keySentences(b, 5);
+  const chiefTurn = keyQuotes[0] || b.cSentences[0];
+  const focusTurn = keyQuotes[1] || b.cSentences[Math.min(2, Math.max(0, b.cSentences.length - 1))];
+  const chiefQuote = quoteLine(chiefTurn);
+  const focusQuote = quoteLine(focusTurn);
+  const actions = actionCandidates(b).slice(0, 4);
 
   const s = uniq([
+    ...keyQuotes.map((x) => quoteLine(x, 110)),
     ...b.cSentences.filter((x) => CUE[L].fact.test(x.sentence) || /(힘들|아프|불안|잠|지치|소진|걱정|두렵|화|슬프|외로|야근|회사|가족)/.test(x.sentence)).slice(0, 6),
     ...b.cSentences.slice(0, 2),
   ].map((x) => quoteLine(x, 110))).slice(0, 5);
@@ -353,6 +393,11 @@ function localCounseling(b, session, format) {
   a.push(ko ? '위 내용은 축어록의 표현에 근거한 초안이며, 임상적 판단은 상담자가 직접 확인해야 합니다.' : 'These are drafts grounded in transcript wording; clinical judgement remains with the clinician.');
 
   const p = [];
+  actions.forEach((x, idx) => {
+    p.push(ko
+      ? `축어록 ${idx + 1} — ${x.sp === 'c' ? '내담자' : x.sp === 'k' ? '상담자' : '화자'}가 말한 실행 항목: “${clip(x.sentence, 58)}” (시점 ${x.t || '확인 필요'})`
+      : `Action ${idx + 1} from the transcript (“${clip(x.sentence, 58)}”, ${x.t || 'time to verify'})`);
+  });
   if (/(정신건강|병원|진료|검사|약|clinic|doctor|psychiatr)/i.test(b.allText)) {
     p.push(ko ? '신체·정서 증상에 대한 진료 여부를 확인하고, 상담과 병행 상황을 다음 회기에 점검한다.' : 'Confirm whether medical review has taken place and review it alongside counselling next session.');
   }
@@ -388,6 +433,7 @@ function localCounseling(b, session, format) {
 
   const next = uniq([
     ...p.slice(0, 3),
+    ...actions.slice(0, 2).map((x) => (ko ? `실행 항목 확인: “${clip(x.sentence, 44)}”` : `Check the action: “${clip(x.sentence, 44)}”`)),
     ...(ko
       ? ['회기 중 표시한 정서 장면을 다음 회기에서 다시 열어 구체화한다.']
       : ['Reopen the marked affective moment next session and make it concrete.']),

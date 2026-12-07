@@ -18,6 +18,7 @@ import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
 import { setCharacter as applyCharacter, currentCharacter, CHARACTERS } from './lib/sogon.js';
+import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
 import { preload as puterPreload, available as puterAvailable, isSignedIn as puterSignedIn } from './services/puter.js';
 import { speechAvailable, startSpeechRecognition } from './lib/stt-local.js';
@@ -49,8 +50,11 @@ const state = {
   dialog: null,
   busy: false,
   busyLabel: '',
-  rec: { active: false, seconds: 0, label: '00:00' },
+  rec: { active: false, seconds: 0, label: '00:00', paused: false },
   liveTranscript: '',
+  liveNotice: '',
+  audio: null,          // 이번 탭의 임시 녹음(메모리 전용 — 저장하지 않음)
+  cooldownUntil: 0,     // 무료 AI 한도가 풀리는 시각
   sttSpeech: true,
   audit: null,
   auditReveal: false,
@@ -238,6 +242,9 @@ function render({ scroll = 'keep' } = {}) {
     ? views.sessionView(state)
     : start ? views.onboarding(state) : views.workbench(state);
   state.lockLabel = lockLabelText();
+  const viewKey = `${state.view}|${state.session ? state.session.id : ''}|${state.start || ''}|${state.modal || ''}`;
+  const viewChanged = viewKey !== state.__viewKey;
+  state.__viewKey = viewKey;
   root().innerHTML = `
     ${shell.topbar(state)}
     <div class="shell ${start ? 'bare' : ''}">
@@ -252,6 +259,12 @@ function render({ scroll = 'keep' } = {}) {
   `;
   if (scroll === 'top') window.scrollTo(0, 0);
   else if (scroll === 'keep') window.scrollTo(0, y);
+  if (viewChanged) {
+    const main = root().querySelector('.main');
+    if (main) main.classList.add('view-enter');
+    const top = root().querySelector('.top');
+    if (top) top.classList.add('top-enter');
+  }
   attachHooks();
   startClock();
 }
@@ -265,10 +278,52 @@ function refreshSafety() {
   state.crisis = scanCrisis(state.session, state.session.lang || state.lang);
 }
 
+let cooldownTimer = null;
+function startCooldownTicker() {
+  clearInterval(cooldownTimer);
+  if (!document.getElementById('cd-left')) return;
+  cooldownTimer = setInterval(() => {
+    const el = document.getElementById('cd-left');
+    if (!el) { clearInterval(cooldownTimer); return; }
+    const left = Math.ceil(((state.cooldownUntil || 0) - Date.now()) / 1000);
+    if (left <= 0) {
+      el.textContent = '0';
+      const btn = document.getElementById('reanalyze-btn');
+      if (btn) btn.disabled = false;
+      clearInterval(cooldownTimer);
+    } else {
+      el.textContent = String(left);
+    }
+  }, 500);
+}
+
 function attachHooks() {
   const canvas = document.getElementById('wave');
-  if (canvas && state.rec.active) drawWave(canvas);
+  if (canvas && state.rec.active && !state.rec.paused) drawWave(canvas);
+  slideTabs();
+  bindAudio();
+  paintLiveNotice();
+  startCooldownTicker();
 }
+
+/* 탭 밑줄이 옮겨 다니도록 — 활성 탭 위치를 재서 인디케이터를 움직입니다. */
+function slideTabs() {
+  document.querySelectorAll('.tabs').forEach((bar) => {
+    const on = bar.querySelector('.tab.on');
+    let ind = bar.querySelector('.seg-ind');
+    if (!on) { if (ind) ind.remove(); return; }
+    if (!ind) { ind = document.createElement('span'); ind.className = 'seg-ind'; bar.appendChild(ind); }
+    const br = bar.getBoundingClientRect();
+    const r = on.getBoundingClientRect();
+    if (!br.width) return;
+    ind.style.width = `${Math.round(r.width - 12)}px`;
+    ind.style.transform = `translateX(${Math.round(r.left - br.left + bar.scrollLeft + 6)}px)`;
+  });
+}
+
+window.addEventListener('resize', () => slideTabs());
+window.addEventListener('beforeunload', () => releaseAudio());
+
 
 /* ── 토스트 / 다이얼로그 ──────────────────────────────────── */
 
@@ -299,10 +354,49 @@ function confirmDialog({ title, body, confirm, cancel, danger, onOk }) {
 }
 
 function closeModal() {
+  const ov = document.querySelector('.overlay');
+  if (ov && !ov.classList.contains('closing')) {
+    ov.classList.add('closing');
+    const modal = ov.querySelector('.modal');
+    if (modal) modal.classList.add('closing');
+    setTimeout(() => {
+      state.modal = null;
+      state.testResult = null;
+      state.dialog = null;
+      render();
+    }, 170);
+    return;
+  }
   state.modal = null;
   state.testResult = null;
   state.dialog = null;
   render();
+}
+
+/* ── 공유 ─────────────────────────────────────────────────── */
+
+async function shareLink() {
+  const url = BRAND.url;
+  const lang = state.lang;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: '소곤 · Sogon', text: shareText(lang), url });
+      return;
+    }
+  } catch { /* 취소는 조용히 */ return; }
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = url;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  toast(lang === 'ko' ? '링크를 복사했어요. 붙여 넣기만 하면 됩니다.' : 'Link copied — just paste it.', 'ok');
 }
 
 /* ── 샘플 / 회기 ─────────────────────────────────────────── */
@@ -763,6 +857,8 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments) {
     state.coach = null;
     state.busy = false;
     state.pendingAnalysis = true;
+    // 전사에 쓴 원본 오디오는 이 탭 메모리에만 둡니다(축어록 대조용, 저장 안 함).
+    holdAudio(blob, safeName, s.id, res.durationSec || 0);
     persist();
     render({ scroll: 'top' });
     if (s.unlabeled) {
@@ -852,9 +948,176 @@ function fmtTime(sec) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/* ── 임시 오디오 — 메모리에만 ─────────────────────────────── */
+
+/**
+ * 전사에 쓴 원본 오디오를 '이 탭의 메모리'에만 둡니다.
+ * - localStorage·IndexedDB·서버 어디에도 쓰지 않습니다.
+ * - 새 회기 · 다른 회기 열기 · Panic Wipe · 탭 닫기 · '원본 폐기'에서 즉시 revoke 합니다.
+ */
+const audioHold = { url: '', blob: null, name: '', sessionId: '', duration: 0 };
+
+function holdAudio(blob, name, sessionId, duration) {
+  releaseAudio();
+  if (!blob || !blob.size) return;
+  audioHold.blob = blob;
+  audioHold.name = name || '';
+  audioHold.sessionId = sessionId || '';
+  audioHold.duration = Number(duration) || 0;
+  try { audioHold.url = URL.createObjectURL(blob); } catch { audioHold.url = ''; }
+  state.audio = audioHold.url
+    ? { url: audioHold.url, name: audioHold.name, size: blob.size, sessionId: audioHold.sessionId, duration: audioHold.duration }
+    : null;
+}
+
+function releaseAudio() {
+  if (audioHold.url) {
+    try { URL.revokeObjectURL(audioHold.url); } catch { /* ignore */ }
+  }
+  audioHold.url = '';
+  audioHold.blob = null;
+  audioHold.name = '';
+  audioHold.sessionId = '';
+  audioHold.duration = 0;
+  state.audio = null;
+}
+
+function audioPlaying() {
+  const au = document.getElementById('sg-audio');
+  return !!(au && !au.paused && !au.ended);
+}
+
+function toggleAudio() {
+  const au = document.getElementById('sg-audio');
+  if (!au) return;
+  if (au.paused || au.ended) au.play().catch(() => {});
+  else au.pause();
+  paintAudio();
+}
+
+function paintAudio() {
+  const au = document.getElementById('sg-audio');
+  const bar = document.getElementById('audiobar');
+  if (!au || !bar) return;
+  const playing = !au.paused && !au.ended;
+  bar.classList.toggle('playing', playing);
+  const total = Number.isFinite(au.duration) && au.duration > 0
+    ? au.duration
+    : (state.audio && state.audio.duration ? state.audio.duration : 0);
+  const t = au.currentTime || 0;
+  const label = document.getElementById('ab-time');
+  if (label) label.textContent = `${fmtTime(t)} / ${total ? fmtTime(total) : '--:--'}`;
+  const seek = document.getElementById('ab-seek');
+  if (seek && total) {
+    const v = Math.round((t / total) * 1000);
+    if (document.activeElement !== seek) seek.value = String(v);
+  }
+}
+
+function bindAudio() {
+  const au = document.getElementById('sg-audio');
+  if (!au) return;
+  au.addEventListener('timeupdate', paintAudio);
+  au.addEventListener('loadedmetadata', paintAudio);
+  au.addEventListener('play', paintAudio);
+  au.addEventListener('pause', paintAudio);
+  au.addEventListener('ended', () => { paintAudio(); });
+  const seek = document.getElementById('ab-seek');
+  if (seek) {
+    seek.addEventListener('input', () => {
+      const total = Number.isFinite(au.duration) && au.duration > 0
+        ? au.duration
+        : (state.audio && state.audio.duration ? state.audio.duration : 0);
+      if (total) au.currentTime = (Number(seek.value) / 1000) * total;
+    });
+  }
+  paintAudio();
+}
+
 /* ── 마이크 녹음 ─────────────────────────────────────────── */
 
-let rec = { stream: null, recorder: null, chunks: [], ctx: null, analyser: null, raf: null, timer: null, mime: '', speech: null, liveSegments: [], liveInterim: '', liveEnd: 0 };
+let rec = {
+  stream: null, recorder: null, chunks: [], ctx: null, analyser: null, raf: null, timer: null,
+  mime: '', speech: null, speechDead: false, speechWatch: null, liveSegments: [], liveInterim: '', liveEnd: 0,
+};
+
+function startRecTimer() {
+  clearInterval(rec.timer);
+  rec.timer = setInterval(() => {
+    if (!state.rec.active || state.rec.paused) return;
+    state.rec.seconds += 1;
+    state.rec.label = fmtTime(state.rec.seconds);
+    const el = document.getElementById('rec-timer');
+    if (el) el.textContent = state.rec.label;
+    if (state.rec.seconds >= 3 * 3600) stopRecording();
+  }, 1000);
+}
+
+/** 실시간 받아쓰기를 켭니다. 없거나 끊기면 안내만 하고, 녹음은 계속합니다. */
+function startLiveSpeech() {
+  const lang = state.lang;
+  clearTimeout(rec.speechWatch);
+  if (!speechAvailable()) {
+    state.sttSpeech = false;
+    state.liveNotice = L(lang,
+      '이 브라우저는 실시간 받아쓰기를 지원하지 않아요. 녹음은 그대로 되고, 마치면 이 기기에서 전사합니다.',
+      'This browser has no live dictation. Recording still works; the audio is transcribed on this device when you stop.');
+    paintLiveNotice();
+    return;
+  }
+  try {
+    rec.speech = startSpeechRecognition(lang, {
+      onInterim: (text) => {
+        rec.liveInterim = text;
+        paintLive();
+      },
+      onFinal: (text, elapsed) => {
+        clearTimeout(rec.speechWatch);
+        const start = rec.liveEnd;
+        rec.liveEnd = Math.max(start + 0.4, elapsed);
+        rec.liveSegments.push({ start, end: rec.liveEnd, sp: 'u', text });
+        rec.liveInterim = '';
+        state.liveNotice = '';
+        paintLiveNotice();
+        paintLive();
+      },
+      onError: (code) => {
+        rec.speechDead = true;
+        state.liveNotice = L(lang,
+          '실시간 받아쓰기가 멈췄어요. 녹음은 계속되고, 마치면 이 기기에서 전사합니다.',
+          'Live dictation stopped. Recording continues; the audio will be transcribed on this device when you stop.');
+        paintLiveNotice();
+      },
+    });
+  } catch {
+    rec.speech = null;
+  }
+  if (rec.speech) {
+    // 8초 동안 한 줄도 못 받아 적으면 '응답 없음'으로 보고 안내합니다(녹음은 계속).
+    rec.speechWatch = setTimeout(() => {
+      if (!state.rec.active || state.rec.paused || rec.liveSegments.length) return;
+      rec.speechDead = true;
+      state.liveNotice = L(lang,
+        '실시간 받아쓰기가 응답하지 않아요. 녹음은 계속되고, 마치면 이 기기에서 전사합니다.',
+        'Live dictation is not responding. Recording continues; the audio will be transcribed on this device when you stop.');
+      paintLiveNotice();
+    }, 8000);
+  }
+  if (!rec.speech) {
+    state.sttSpeech = false;
+    state.liveNotice = L(lang,
+      '실시간 받아쓰기를 시작하지 못했어요. 녹음은 계속되고, 마치면 이 기기에서 전사합니다.',
+      'Live dictation could not start. Recording continues and will be transcribed on this device.');
+    paintLiveNotice();
+  }
+}
+
+function paintLiveNotice() {
+  const el = document.getElementById('live-notice');
+  if (!el) return;
+  el.hidden = !state.liveNotice;
+  el.textContent = state.liveNotice || '';
+}
 
 async function startRecording() {
   const lang = state.lang;
@@ -873,6 +1136,7 @@ async function startRecording() {
   rec.liveSegments = [];
   rec.liveInterim = '';
   rec.liveEnd = 0;
+  rec.speechDead = false;
   rec.mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/mp4';
   try {
     rec.recorder = new MediaRecorder(rec.stream, { mimeType: rec.mime });
@@ -886,20 +1150,22 @@ async function startRecording() {
     const ext = type.includes('mp4') ? 'm4a' : 'webm';
     stopMeter();
     if (rec.speech) { try { rec.speech.stop(); } catch { /* ignore */ } rec.speech = null; }
-    rec.stream.getTracks().forEach((tr) => tr.stop());
+    if (rec.stream) rec.stream.getTracks().forEach((tr) => tr.stop());
     rec.stream = null;
     const liveSegments = rec.liveSegments.slice();
     rec.liveSegments = [];
     rec.liveInterim = '';
-    state.rec = { active: false, seconds: 0, label: '00:00' };
+    state.rec = { active: false, seconds: 0, label: '00:00', paused: false };
     state.liveTranscript = '';
+    state.liveNotice = '';
     render();
     if (blob.size > 2000 || liveSegments.length) handleAudio(blob, `recording-${Date.now()}.${ext}`, liveSegments);
     else toast(L(lang, '녹음이 너무 짧습니다.', 'That recording is too short.'), 'warn');
   };
   rec.recorder.start(500);
-  state.rec = { active: true, seconds: 0, label: '00:00' };
+  state.rec = { active: true, seconds: 0, label: '00:00', paused: false };
   state.liveTranscript = '';
+  state.liveNotice = '';
   render();
 
   // 레벨 미터
@@ -911,31 +1177,46 @@ async function startRecording() {
     src.connect(rec.analyser);
   } catch { rec.analyser = null; }
 
-  clearInterval(rec.timer);
-  rec.timer = setInterval(() => {
-    state.rec.seconds += 1;
-    state.rec.label = fmtTime(state.rec.seconds);
-    const el = document.getElementById('rec-timer');
-    if (el) el.textContent = state.rec.label;
-    if (state.rec.seconds >= 3 * 3600) stopRecording();
-  }, 1000);
+  startRecTimer();
 
-  // 실시간 받아쓰기 — 녹음과 동시에 돌립니다. 지원하지 않는 화면이면 녹음 후 로컬 전사로 넘어갑니다.
-  rec.speech = startSpeechRecognition(lang, {
-    onInterim: (text) => {
-      rec.liveInterim = text;
-      paintLive();
-    },
-    onFinal: (text, elapsed) => {
-      const start = rec.liveEnd;
-      rec.liveEnd = Math.max(start + 0.4, elapsed);
-      rec.liveSegments.push({ start, end: rec.liveEnd, sp: 'u', text });
-      rec.liveInterim = '';
-      paintLive();
-    },
-    onError: () => { /* 침묵·중복 시작은 조용히 넘어갑니다 */ },
-  });
+  // 실시간 받아쓰기 — 녹음과 동시에 돌립니다. 지원하지 않으면 안내 후 기기 전사로 이어집니다.
+  startLiveSpeech();
   attachHooks();
+}
+
+/** 녹음 일시정지 — 타이머·미터·받아쓰기를 함께 멈춥니다. */
+function pauseRecording() {
+  const lang = state.lang;
+  if (!state.rec.active || state.rec.paused) return;
+  if (!rec.recorder || typeof rec.recorder.pause !== 'function') {
+    toast(L(lang,
+      '이 브라우저는 녹음 일시정지를 지원하지 않아요. 녹음을 마친 뒤 파일로 나눠 주세요.',
+      'This browser cannot pause a recording. Stop and split the file instead.'), 'warn');
+    return;
+  }
+  try { rec.recorder.pause(); } catch {
+    toast(L(lang, '일시정지를 하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'Could not pause. Try again in a moment.'), 'warn');
+    return;
+  }
+  clearInterval(rec.timer);
+  clearTimeout(rec.speechWatch);
+  if (rec.raf) cancelAnimationFrame(rec.raf);
+  rec.raf = null;
+  if (rec.speech) { try { rec.speech.stop(); } catch { /* ignore */ } rec.speech = null; }
+  state.rec.paused = true;
+  render();
+}
+
+/** 녹음 재개 — 멈춘 지점부터 이어서 기록합니다(한 파일로 이어짐). */
+function resumeRecording() {
+  if (!state.rec.active || !state.rec.paused) return;
+  try { rec.recorder.resume(); } catch { return; }
+  state.rec.paused = false;
+  startRecTimer();
+  const canvas = document.getElementById('wave');
+  if (canvas && rec.analyser) drawWave(canvas);
+  if (!rec.speechDead) startLiveSpeech();
+  render();
 }
 
 /** 녹음 중 실시간 축어록을 캔버스 옆에 그립니다(전체 렌더 없이). */
@@ -956,8 +1237,9 @@ function escapeText(s) {
 
 function stopRecording() {
   clearInterval(rec.timer);
+  clearTimeout(rec.speechWatch);
   // 받아쓰기의 마지막 결과가 도착할 시간을 잠깐 줍니다(그 뒤 녹음 파일을 닫음).
-  const hadSpeech = !!rec.speech;
+  const hadSpeech = !!rec.speech && !state.rec.paused;
   if (rec.speech) { try { rec.speech.stop(); } catch { /* ignore */ } rec.speech = null; }
   const finish = () => {
     if (rec.recorder && rec.recorder.state !== 'inactive') rec.recorder.stop();
@@ -1053,15 +1335,29 @@ async function runAnalysis() {
     else mergeAnalysis(s, data);
     const engine = data.__engine
       || (state.settings.transport === 'instant' ? 'pollinations' : state.settings.transport === 'puter' ? 'puter' : 'model');
-    s.analysis = { done: true, source: state.settings.transport === 'puter' ? 'free' : 'model', engine, fallback: engine === 'local', reason: data.__reason || '' };
+    const retryAfter = Number(data.__retryAfter) || 0;
+    state.cooldownUntil = retryAfter ? Date.now() + retryAfter * 1000 : 0;
+    s.analysis = {
+      done: true,
+      source: state.settings.transport === 'puter' ? 'free' : 'model',
+      engine,
+      fallback: engine === 'local',
+      reason: data.__reason || '',
+      cooldownUntil: state.cooldownUntil,
+    };
     if (state.settings.transport === 'proxy') markRun();   // 무료 베타: 서버 키로 한 번 돌았습니다
     state.busy = false;
     persist();
     render({ scroll: 'top' });
     if (engine === 'local') {
-      toast(L(lang,
-        '무료 AI가 응답하지 않아 이 기기에서 초안을 만들었습니다. 내용을 확인하고 고쳐 주세요.',
-        'The free AI did not answer, so the draft was made on this device. Review and edit it.'), 'ok');
+      const wait = Math.max(0, Math.ceil((state.cooldownUntil - Date.now()) / 1000));
+      toast(wait > 0
+        ? L(lang,
+          `무료 AI 한도(45초에 1회)에 걸려 이번 초안은 이 기기에서 만들었습니다. ${wait}초 뒤 ‘다시 분석’을 누르면 AI 초안으로 바꿀 수 있어요.`,
+          `The free AI is limited to one reply every 45 seconds, so this draft was made on this device. In ${wait}s you can tap Re-analyze for the AI draft.`)
+        : L(lang,
+          '무료 AI가 응답하지 않아 이 기기에서 초안을 만들었습니다. 내용을 확인하고 고쳐 주세요.',
+          'The free AI did not answer, so the draft was made on this device. Review and edit it.'), 'ok');
     } else {
       toast(modeToast(lang, mode), 'ok');
     }
@@ -1418,10 +1714,11 @@ function updateStatsDom() {
 document.addEventListener('click', (e) => {
   const char = e.target.closest('.sogon[data-character]');
   if (char && !char.classList.contains('sogon-mark')) {
-    char.classList.remove('boing');
+    char.classList.remove('boing', 'is-pop');
     void char.offsetWidth;
-    char.classList.add('boing');
-    setTimeout(() => char.classList.remove('boing'), 700);
+    char.classList.add('boing', 'is-pop');
+    char.dataset.state = 'wave';
+    setTimeout(() => { char.classList.remove('boing', 'is-pop'); char.dataset.state = 'idle'; }, 900);
     const says = char.closest('.says');
     const line = says && says.querySelector('.says-b p');
     if (line) {
@@ -1472,7 +1769,14 @@ document.addEventListener('click', (e) => {
   const [verb, p1, p2] = action.split(':');
 
   switch (verb) {
+    case 'share':
+      shareLink();
+      break;
+    case 'reanalyze':
+      runAnalysis();
+      break;
     case 'new':
+      releaseAudio();
       state.view = 'work';
       state.start = 'onboard';
       state.session = null;
@@ -1540,6 +1844,7 @@ document.addEventListener('click', (e) => {
       openSample(p1);
       break;
     case 'open':
+      releaseAudio();
       openSession(p1);
       break;
     case 'lang':
@@ -1687,6 +1992,16 @@ document.addEventListener('click', (e) => {
     case 'rec':
       if (p1 === 'start') startRecording();
       if (p1 === 'stop') stopRecording();
+      if (p1 === 'pause') pauseRecording();
+      if (p1 === 'resume') resumeRecording();
+      break;
+    case 'audio':
+      if (p1 === 'play') toggleAudio();
+      if (p1 === 'drop') {
+        releaseAudio();
+        render();
+        toast(L(state.lang, '원본 녹음을 메모리에서 지웠습니다. 되돌릴 수 없습니다.', 'The original audio was removed from memory. This cannot be undone.'), 'ok');
+      }
       break;
     case 'pick':
       document.getElementById('file-input')?.click();
@@ -1957,6 +2272,7 @@ async function pushPin(d) {
 }
 
 async function wipeEverything() {
+  releaseAudio();
   purge();
   wipeAll();
   resetRuns();

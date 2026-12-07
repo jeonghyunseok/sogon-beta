@@ -1,6 +1,7 @@
 /** 상단 바 · 좌측 레일 · 토스트 */
 import { t, L, formatDate } from '../i18n.js';
-import { icon, mark } from '../lib/icons.js';
+import { icon } from '../lib/icons.js';
+import { brandLockup } from '../lib/brand.js';
 import { SPEAKER } from '../model.js';
 import { modeConfig } from '../lib/modes.js';
 import { esc } from '../lib/html.js';
@@ -17,9 +18,8 @@ export function topbar(state) {
   return `
   <header class="top">
     <div class="top-l">
-      <button class="brand" data-action="new" title="${esc(t(lang, 'nav.new'))}">
-        <span class="mark">${mark(26)}</span>
-        <span class="brand-txt"><b>${esc(t(lang, 'app.brand'))}</b></span>
+      <button class="brand" data-action="new" title="${esc(t(lang, 'nav.new'))}" aria-label="${esc(t(lang, 'app.brand'))}">
+        ${brandLockup({ lang, size: 30 })}
       </button>
       ${betaPill(lang)}
     </div>
