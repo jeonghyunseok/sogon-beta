@@ -92,8 +92,8 @@ async def main():
             body = await page.inner_text("body")
             ok(chip in await page.inner_text(".mode-chip"), f"{mode}: mode chip switched", await page.inner_text(".mode-chip"))
             ok(hero in body, f"{mode}: start copy switched")
-            if mode != "counseling":
-                ok("[참여자 P01]" in body or label in body, f"{mode}: start preview uses role label")
+            # v0.9.7 — 첫 화면의 미리보기 패널을 없앴습니다. 역할 이름은 회기 화면에서 확인합니다.
+            ok(chip in body, f"{mode}: mode name on start screen")
             await page.click('[data-action="start:sample"]')
             await page.wait_for_timeout(700)
             h1 = await page.inner_text(".sess-head h1")
@@ -125,8 +125,8 @@ async def main():
         mark = page.locator(".top .brand-mark svg")
         ok(await mark.count() == 1, "modern brand symbol in the header")
         shapes = await page.evaluate("() => { const s=document.querySelector('.top .brand-mark svg'); return {rects: s.querySelectorAll('rect').length, paths: s.querySelectorAll('path').length, circles: s.querySelectorAll('circle').length}; }")
-        # v0.9.6 — 말풍선 실루엣 + 감싸는 호 + 점: 타일 위 벡터 두 획과 한 점.
-        ok(shapes["rects"] >= 2 and shapes["paths"] >= 2 and shapes["circles"] >= 1, "symbol is the v0.9.6 speech-bubble mark", str(shapes))
+        # v0.9.7 — 점·구멍 없이 말풍선 실루엣 하나(타일 + 흰 도형).
+        ok(shapes["rects"] >= 1 and shapes["paths"] >= 1 and shapes["circles"] == 0, "symbol is the v0.9.7 bubble mark (no dots)", str(shapes))
         box = await page.evaluate("() => { const r=document.querySelector('.top .brand-mark svg').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }")
         ok(box[0] >= 24 and box[0] <= 40, "header mark size stays crisp (24–40px)", str(box))
         await page.screenshot(path=f"{OUT}/81-brand-symbol.png")
@@ -136,7 +136,7 @@ async def main():
         await page.click('[data-action="new"]')
         await page.wait_for_timeout(300)
         ok(await page.evaluate("document.documentElement.dataset.theme") == "light", "default theme is light")
-        ok(await page.evaluate("getComputedStyle(document.body).backgroundColor") in ("rgb(250, 249, 246)",), "light canvas #FAF9F6 (warm off-white)")
+        ok(await page.evaluate("getComputedStyle(document.body).backgroundColor") in ("rgb(255, 255, 255)",), "light canvas #FFFFFF (pure white)")
         # 테마·글자 크기는 헤더가 아니라 설정 모달에 있습니다.
         await open_settings(page)
         await page.click('[data-action="theme:dark"]')

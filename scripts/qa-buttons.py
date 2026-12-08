@@ -138,7 +138,7 @@ async def phase_home(b, ctx):
     page = await new_page(ctx)
     print("1. 첫 화면 기본")
     ok("소곤" in await page.title(), "브랜드 타이틀")
-    ok(await page.locator(".scard").count() == 3, "시작 카드 3개")
+    ok(await page.locator(".start-actions .act").count() == 3, "시작 액션 3개")
     await no_overflow(page, "첫 화면")
     cls = await page.evaluate("window.__cls")
     ok(cls < 0.1, "CLS 0.1 미만", f"{cls:.3f}")
@@ -175,7 +175,7 @@ async def phase_home(b, ctx):
     await page.click('.lang [data-action="lang:en"]')
     await page.wait_for_timeout(350)
     body = await page.inner_text("body")
-    ok("Record now" in body and "See a sample first" in body, "EN 전환 — 시작 카드 영문")
+    ok("Start recording" in body and "See a sample session" in body, "EN 전환 — 시작 액션 영문")
     toast_lines = set()
     if await page.locator(".toast").count():
         toast_lines = {ln.strip() for ln in (await page.inner_text(".toast")).splitlines()}
@@ -385,7 +385,7 @@ async def phase_home(b, ctx):
     await close_modal(page)
 
     print("9. 도입 · 제휴 문의")
-    await page.click('.share-btns [data-action="modal:contact"]')
+    await page.click('.start-foot [data-action="modal:contact"]')
     await page.wait_for_timeout(350)
     ok(await page.locator(".modal").count() == 1, "문의 모달 열림")
     ok(await page.locator(".chip-btn").count() == 4, "문의 유형 4개")

@@ -1,27 +1,26 @@
 /**
- * 소곤(Sogon) 심볼 — 감싸 안는 말풍선
+ * 소곤(Sogon) 심볼 — 말풍선 하나
  * ------------------------------------------------------------------
- * v0.9.6에서 목소리 막대 세 개를 걷어냈습니다. 남은 것은 두 가지입니다.
- *   · 말풍선 실루엣 — 상담에서 오가는 말, 그리고 그 말을 남기는 기록
- *   · 안쪽의 호와 점 — 목소리를 감싸 안는 손길과, 그 안의 작은 목소리
- * 24px에서는 말풍선과 점만 남아도 형태가 살아 있고, 512px에서는 호의 곡선이
- * 정교하게 읽힙니다. 색은 딥 세이지 포레스트 한 계열로만 씁니다.
+ * v0.9.7에서 안쪽 장식(호·점)을 모두 걷어냈습니다. 남은 것은 실루엣 하나입니다.
+ *   · 부드러운 말풍선 — 상담에서 오가는 말, 그리고 그 말을 남기는 기록
+ *   · 아래로 흐르는 꼬리 — 목소리가 가라앉듯 부드럽게 빠집니다
+ * 24px에서도 형태가 남고, 512px에서도 곡선이 정교합니다.
+ * 색은 모던 인디고-바이올렛 한 계열로만 씁니다.
  * 이 파일 하나가 헤더·푸터·아이콘·OG 카드의 원본입니다.
  */
 
 export const BRAND_COLORS = {
-  forest: '#1E5E4B',
-  forestDeep: '#123A2E',
-  forestLight: '#2C7A5F',
-  ivory: '#FBFBF7',
+  indigo: '#5B4BFF',
+  indigoDeep: '#3B2DC4',
+  indigoLight: '#7B68FF',
+  white: '#FFFFFF',
 };
 
 let seq = 0;
 
-/** 말풍선 실루엣 — 100 그리드. 꼬리는 왼쪽 아래로. */
-const BUBBLE = 'M50 17.5c18.2 0 32 12.9 32 28.4S68.2 74.3 50 74.3h-3.4L31.4 85.2V70.8C24.6 66.9 18 58 18 45.9 18 30.4 31.8 17.5 50 17.5z';
-/** 말을 감싸 안는 호 — 오른쪽이 열린 둥근 획. */
-const ARC = 'M61 35.6c-12.4-4.1-24 2.7-24 11.9 0 9.1 11.6 16 24 11.9';
+/** 말풍선 실루엣 — 100 그리드. 꼬리는 왼쪽 아래로 부드럽게. */
+const BUBBLE =
+  'M50 17c18.8 0 33 13.6 33 30.8 0 10.5-5.4 19.6-14.2 25-1.1 6.2.5 11.6 4.9 16.2-7.4-.3-13.3-2.6-17.6-6.9-1.9.3-3.9.4-6.1.4-18.8 0-33-13.6-33-30.8S31.2 17 50 17z';
 
 /**
  * 심볼 SVG.
@@ -34,25 +33,19 @@ export function markSVG(size = 24, opt = {}) {
   const { tile = true, mono = false, radius = 27 } = opt;
   const id = `sg${++seq}`;
 
-  // 단색 자리에서는 말풍선을 선으로 그립니다 — 안쪽 호와 겹치지 않게.
   const inner = mono
-    ? `<path d="${BUBBLE}" fill="none" stroke="currentColor" stroke-width="7.4" stroke-linejoin="round"/>
-       <path d="${ARC}" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
-       <circle cx="49.5" cy="47.6" r="5.3" fill="currentColor"/>`
-    : `<path d="${BUBBLE}" fill="${BRAND_COLORS.ivory}"/>
-       <path d="${ARC}" fill="none" stroke="${BRAND_COLORS.forest}" stroke-width="6.2" stroke-linecap="round"/>
-       <circle cx="49.5" cy="47.6" r="5.3" fill="${BRAND_COLORS.forest}"/>`;
+    ? `<path d="${BUBBLE}" fill="none" stroke="currentColor" stroke-width="7.2" stroke-linejoin="round"/>`
+    : `<path d="${BUBBLE}" fill="${BRAND_COLORS.white}"/>`;
 
   const tileSVG = tile && !mono
     ? `<defs>
-        <linearGradient id="${id}" x1="12" y1="4" x2="88" y2="98" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="${BRAND_COLORS.forestLight}"/>
-          <stop offset="0.55" stop-color="${BRAND_COLORS.forest}"/>
-          <stop offset="1" stop-color="${BRAND_COLORS.forestDeep}"/>
+        <linearGradient id="${id}" x1="14" y1="6" x2="86" y2="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="${BRAND_COLORS.indigoLight}"/>
+          <stop offset="0.6" stop-color="${BRAND_COLORS.indigo}"/>
+          <stop offset="1" stop-color="${BRAND_COLORS.indigoDeep}"/>
         </linearGradient>
       </defs>
-      <rect width="100" height="100" rx="${radius}" fill="url(#${id})"/>
-      <rect x="0.6" y="0.6" width="98.8" height="98.8" rx="${radius - 0.6}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.2"/>`
+      <rect width="100" height="100" rx="${radius}" fill="url(#${id})"/>`
     : tile && mono
       ? `<rect width="100" height="100" rx="${radius}" fill="currentColor" opacity="0.08"/>`
       : '';

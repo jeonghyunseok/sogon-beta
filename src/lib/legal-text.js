@@ -1,10 +1,10 @@
 /**
  * 법적 문서 본문 — 자동 생성 파일입니다. 직접 고치지 마세요.
  * 원본: legal/*.md  ·  생성: python3 scripts/build-legal.py
- * 버전 0.9.6 · 시행일 2026-12-08
+ * 버전 0.9.7 · 시행일 2026-12-08
  */
 
-export const LEGAL_VERSION = "0.9.6";
+export const LEGAL_VERSION = "0.9.7";
 export const LEGAL_EFFECTIVE = "2026-12-08";
 
 export const LEGAL = {

@@ -166,10 +166,10 @@ async def main():
             }""")
             await page.set_content(f"""<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\">
               <link rel=\"stylesheet\" href=\"/src/styles.css\">
-              <style>body{{margin:0;background:#FAF9F6;font-family:'Noto Sans CJK KR',sans-serif;padding:40px}}
+              <style>body{{margin:0;background:#FAFAFC;font-family:'Noto Sans CJK KR',sans-serif;padding:40px}}
               .grid{{display:flex;gap:20px;align-items:flex-end}} figure.c{{margin:0;background:#fff;border-radius:20px;padding:22px;text-align:center}}
               .art{{display:grid;place-items:center;min-height:170px}}
-              figcaption{{margin-top:8px;font-weight:700;color:#57554F;font-size:13px}}</style></head>
+              figcaption{{margin-top:8px;font-weight:700;color:#4B5563;font-size:13px}}</style></head>
               <body><div class=\"grid\">{html}</div></body></html>""")
             await page.wait_for_timeout(500)
             await page.screenshot(path=f"{OUT}/brand-mark-sizes.png", full_page=True)

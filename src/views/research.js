@@ -144,7 +144,7 @@ export function researchProbes(state) {
     <div class="coach-ask">
       <div class="ask-row">
         <input id="probe-input" type="text" value="${esc(p.focus || '')}" placeholder="${esc(L(lang, '더 파고들고 싶은 초점 (예: 제도적 장벽을 더)', 'A focus to dig into (e.g. institutional barriers)'))}" spellcheck="false">
-        <button class="btn ink" data-action="probe:ask">${icon('arrowRight', 'sm')} ${esc(L(lang, '질문 제안', 'Suggest'))}</button>
+        <button class="btn ink" data-action="probe:ask">${esc(L(lang, '질문 제안', 'Suggest'))}</button>
         <button class="mini" data-action="probe:more">${icon('refresh', 'xs')} ${esc(L(lang, '더', 'More'))}</button>
       </div>
       <p class="fhint">${esc(L(lang, '무료 AI·내 키가 연결되어 있으면 테마와 축어록을 읽고 더 구체적인 질문을 만듭니다(마스킹된 발화만 전송).', 'With the free AI or your key, it reads the themes and transcript for more specific questions (redacted turns only).'))}</p>

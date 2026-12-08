@@ -64,7 +64,7 @@ function modesModal(state, lang) {
         <i>${esc(m.tagline[lang])}</i>
         <em>${esc(roles)}</em>
       </span>
-      <span class="mr-go">${on ? icon('check', 'sm') : icon('chevronRight', 'xs')}</span>
+      ${on ? `<span class="mr-go">${icon('check', 'sm')}</span>` : ''}
     </button>`;
   }).join('');
 
@@ -272,9 +272,9 @@ function settingsModal(state, lang) {
       ${state.testResult ? `<p class="test ${state.testResult.ok ? 'ok' : 'bad'}">${esc(state.testResult.message)}</p>` : ''}
       <div class="sub"><span>${esc(L(lang, '앱 정보', 'About'))}</span></div>
       <div class="beta-docs">
-        <button class="beta-doc" data-action="modal:beta"><span>${esc(L(lang, '무료 베타 안내 · 버전', 'Free beta and version'))}</span>${icon('chevronRight', 'xs')}</button>
-        <button class="beta-doc" data-action="modal:install"><span>${esc(L(lang, '앱으로 설치', 'Install as an app'))}</span>${icon('chevronRight', 'xs')}</button>
-        <button class="beta-doc" data-action="modal:contact"><span>${esc(L(lang, '기관 도입 · 제휴 · Pro 문의', 'Pilot, partnership, Pro inquiry'))}</span>${icon('chevronRight', 'xs')}</button>
+        <button class="beta-doc" data-action="modal:beta"><span>${esc(L(lang, '무료 베타 안내 · 버전', 'Free beta and version'))}</span></button>
+        <button class="beta-doc" data-action="modal:install"><span>${esc(L(lang, '앱으로 설치', 'Install as an app'))}</span></button>
+        <button class="beta-doc" data-action="modal:contact"><span>${esc(L(lang, '기관 도입 · 제휴 · Pro 문의', 'Pilot, partnership, Pro inquiry'))}</span></button>
       </div>
       ${legalFooter(state)}
     </div>
@@ -338,7 +338,7 @@ function contactModal(state, lang) {
       <button class="btn" data-action="contact:copy">${icon('copy', 'sm')} ${esc(L(lang, '복사', 'Copy'))}</button>
       <button class="btn" data-action="contact:github">${icon('github', 'sm')} ${esc(L(lang, 'GitHub 이슈', 'GitHub issue'))}</button>
       ${formUrl
-        ? `<button class="btn ink" data-action="contact:send">${icon('arrowRight', 'sm')} ${esc(L(lang, '문의 보내기', 'Send'))}</button>`
+        ? `<button class="btn ink" data-action="contact:send">${esc(L(lang, '문의 보내기', 'Send'))}</button>`
         : `<button class="btn ink" data-action="contact:mail">${icon('mail', 'sm')} ${esc(L(lang, '이메일로 보내기', 'Email it'))}</button>`}
     </div>`;
   return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);

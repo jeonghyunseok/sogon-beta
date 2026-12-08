@@ -399,7 +399,7 @@ async def phase_mobile(b, ctx):
     await page.wait_for_timeout(800)
     print("1. 모바일 첫 화면")
     await no_overflow(page, "모바일 첫 화면")
-    ok(await page.locator(".scard").count() == 3, "모바일 시작 카드 3개")
+    ok(await page.locator(".start-actions .act").count() == 3, "모바일 시작 액션 3개")
     ok(await page.locator('.top [data-action="modal:menu"]').is_visible(), "더보기 버튼 노출")
     await shot(page, "50-mobile-start")
 

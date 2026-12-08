@@ -103,7 +103,7 @@ export function betaModal(state) {
       <div class="sub"><span>${esc(L(lang, '문서', 'Documents'))}</span></div>
       <div class="beta-docs">
         ${BETA.docs.map((k) => `<button class="beta-doc" data-action="legal:${k}">
-          <span>${esc(DOCS[k][lang] || DOCS[k].ko)}</span>${icon('chevronRight', 'xs')}
+          <span>${esc(DOCS[k][lang] || DOCS[k].ko)}</span>
         </button>`).join('')}
       </div>
 
