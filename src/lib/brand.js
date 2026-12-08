@@ -1,14 +1,11 @@
 /**
- * 브랜드 시스템 — 소곤(Sogon) 손그림 마크 · 워드마크 · 공유 문구
+ * 브랜드 시스템 — 소곤(Sogon) 심볼 · 워드마크 · 공유 문구
  * ------------------------------------------------------------------
- * 마크는 손으로 그린 말풍선 하나와 그 안의 쉼표(,)입니다.
- *   · 말풍선 = 상담(속삭임 · 경청 · 연결)
- *   · 쉼표   = 마음의 쉼표, 회기를 마치고 숨을 고르는 자리
- * 잉크 펜 질감을 그대로 살린 벡터 패스(src/lib/brand-path.js)를
- * 크림색 종이 타일 위에 얹어 16px에서도 실루엣이 남습니다.
- * 글자는 명조 계열 워드마크로 조용한 인상을 줍니다.
+ * 심볼은 목소리의 결을 세 개의 둥근 바로 줄인 기하학 마크입니다.
+ * 파란 스퀘어 타일 위 흰 파형 — 16px에서도 형태가 남고, 512px에서도 정교합니다.
+ * 원본 도형은 src/lib/mark.js 하나뿐입니다.
  */
-import { MARK_D } from './brand-path.js';
+import { markSVG } from './mark.js';
 
 let uid = 0;
 
@@ -24,24 +21,13 @@ const esc = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /**
- * 마크 한 개 — 크림 종이 타일 + 잉크 글리프.
+ * 마크 한 개 — 파란 스퀘어 타일 + 흰 파형.
  * @param {number} size px
- * @param {object} opt { flat: 한 색(모노) }
+ * @param {object} opt { mono: 한 색(잉크)으로 }
  */
 export function brandMark(size = 30, opt = {}) {
-  const n = ++uid;
-  const gid = `sgm${n}`;
-  const flat = opt.flat;
-  return `<svg class="brand-mark" width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" aria-hidden="true" focusable="false">
-    <defs>
-      <radialGradient id="${gid}" cx="30%" cy="12%" r="96%">
-        <stop offset="0" stop-color="#FFFCF6"/>
-        <stop offset="1" stop-color="#F7EAD4"/>
-      </radialGradient>
-    </defs>
-    <rect width="100" height="100" rx="26" fill="${flat || `url(#${gid})`}"/>
-    <path fill-rule="evenodd" fill="${flat ? '#FFFFFF' : '#26282F'}" d="${MARK_D}"/>
-  </svg>`;
+  uid += 1;
+  return `<span class="brand-mark" aria-hidden="true">${markSVG(size, { tile: opt.tile !== false, mono: opt.mono })}</span>`;
 }
 
 /** 단어 로고 — 소곤 (Sogon). 헤더·푸터·공유 카드 공통 */

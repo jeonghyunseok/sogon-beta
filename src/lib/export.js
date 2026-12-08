@@ -346,7 +346,7 @@ export function toWordHTML(session, opts = {}) {
   .note { color: #666; font-size: 9pt; border-left: 2pt solid #ccc; padding-left: 8pt; }
   table { border-collapse: collapse; width: 100%; margin: 8pt 0; }
   th, td { border: 0.5pt solid #999; padding: 4pt 6pt; font-size: 9.5pt; vertical-align: top; }
-  th { background: #f2f4f6; text-align: left; }
+  th { background: #f4f6f8; text-align: left; }
   hr { border: none; border-top: 0.5pt solid #ddd; margin: 12pt 0; }
 </style></head>
 <body>${body}</body></html>`;

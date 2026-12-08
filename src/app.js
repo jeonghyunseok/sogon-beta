@@ -17,7 +17,6 @@ import { deidentifyFilename, looksIdentifying } from './lib/hygiene.js';
 import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
-import { setCharacter as applyCharacter, currentCharacter, nextLine, CHARACTERS } from './lib/sogon.js';
 import { assignClient, clientGroups, NO_CLIENT, suggestName } from './lib/clients.js';
 import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
@@ -125,9 +124,6 @@ async function boot() {
   state.lang = state.settings.lang || 'ko';
   state.mode = isMode(state.settings.mode) ? state.settings.mode : 'counseling';
   state.fontScale = state.settings.fontScale || 'n';
-  applyCharacter(state.settings.character || 'sparrow');
-  state.heroLine = nextLine(state.settings.character || 'sparrow', state.lang);
-  state.heroLineLang = state.lang;
   applyTheme();
   state.consent = false;
   state.pinSet = hasPin();
@@ -405,21 +401,6 @@ function render({ scroll = 'keep' } = {}) {
   }
   state.__renderScope = null;
   const y = window.scrollY;
-  // 언어를 바꾸면 말풍선도 그 언어의 대사로.
-  if (state.heroLineLang !== state.lang) {
-    state.heroLine = nextLine(currentCharacter().id, state.lang);
-    state.heroLineLang = state.lang;
-  }
-  // 홈·대기·작업 중 — 캐릭터가 상태에 맞는 다른 한마디를 건네도록.
-  const mood = state.busy ? 'think' : (state.rec && state.rec.active ? 'listen' : 'idle');
-  if (mood !== state.__mood) {
-    const first = !state.__mood;
-    state.__mood = mood;
-    if (!state.session && !first) {
-      state.heroLine = nextLine(currentCharacter().id, state.lang);
-      state.heroLineLang = state.lang;
-    }
-  }
   applyFontScale();
   if (document.documentElement.lang !== state.lang) document.documentElement.lang = state.lang;
   if (state.locked) {
@@ -625,7 +606,7 @@ function startCooldownTicker() {
 
 function attachHooks() {
   const canvas = document.getElementById('wave');
-  if (canvas && state.rec.active && !state.rec.paused) drawWave(canvas);
+  if (canvas && state.rec.active) drawWave(canvas);
   slideTabs();
   bindAudio();
   paintLiveNotice();
@@ -1492,7 +1473,10 @@ async function startRecording() {
     const src = rec.ctx.createMediaStreamSource(rec.stream);
     rec.analyser = rec.ctx.createAnalyser();
     rec.analyser.fftSize = 1024;
+    rec.analyser.smoothingTimeConstant = 0.6;
     src.connect(rec.analyser);
+    // 자동재생 정책으로 컨텍스트가 잠들어 있으면 깨웁니다(파형이 평평하게 보이는 원인).
+    if (rec.ctx.state === 'suspended') rec.ctx.resume().catch(() => {});
   } catch { rec.analyser = null; }
 
   startRecTimer();
@@ -1541,10 +1525,15 @@ function resumeRecording() {
 function paintLive() {
   const box = document.getElementById('live-transcript');
   if (!box) return;
-  const last = rec.liveSegments.slice(-3).map((s) => s.text).join(' ');
-  const interim = rec.liveInterim ? `<i>${escapeText(rec.liveInterim)}</i>` : '';
-  box.innerHTML = last || interim
-    ? `${escapeText(last)} ${interim}`
+  const finals = rec.liveSegments.slice(-6)
+    .map((s) => `<span class="lt-final">${escapeText(s.text)}</span>`)
+    .join('');
+  const interim = rec.liveInterim
+    ? `<span class="lt-interim">${escapeText(rec.liveInterim)}<span class="lt-caret" aria-hidden="true"></span></span>`
+    : '';
+  state.liveTranscript = rec.liveSegments.map((s) => s.text).join(' ') + (rec.liveInterim ? ` ${rec.liveInterim}` : '');
+  box.innerHTML = finals || interim
+    ? `${finals}${interim}`
     : `<span class="lt-empty">${escapeText(L(state.lang, '말씀하시면 여기에 바로 받아 적습니다.', 'Speak and the words appear here.'))}</span>`;
   box.scrollTop = box.scrollHeight;
 }
@@ -1616,6 +1605,45 @@ function removeMark(id) {
   render({ scroll: 'keep' });
 }
 
+/** 녹음 취소 — 확인 후 지금까지의 오디오를 버립니다(저장·전사 없음). */
+function cancelRecording() {
+  const lang = state.lang;
+  if (!state.rec || !state.rec.active) return;
+  confirmDialog({
+    title: L(lang, '녹음을 취소할까요?', 'Discard this recording?'),
+    body: L(lang, '지금까지 녹음한 내용을 버리고 처음으로 돌아갑니다. 저장되거나 전사되지 않아요.',
+      'The audio recorded so far is discarded and nothing is saved or transcribed.'),
+    confirm: L(lang, '버리고 그만두기', 'Discard'),
+    cancel: L(lang, '계속 녹음', 'Keep recording'),
+    danger: true,
+    onOk: discardRecording,
+  });
+}
+
+function discardRecording() {
+  const lang = state.lang;
+  clearInterval(rec.timer);
+  clearTimeout(rec.speechWatch);
+  if (rec.recorder && rec.recorder.state !== 'inactive') {
+    try { rec.recorder.onstop = null; rec.recorder.stop(); } catch { /* ignore */ }
+  }
+  if (rec.speech) { try { rec.speech.stop(); } catch { /* ignore */ } rec.speech = null; }
+  if (rec.stream) rec.stream.getTracks().forEach((tr) => tr.stop());
+  rec.stream = null;
+  rec.chunks = [];
+  rec.marks = [];
+  rec.liveSegments = [];
+  rec.liveInterim = '';
+  stopMeter();
+  state.rec = { active: false, seconds: 0, label: '00:00', paused: false };
+  state.liveTranscript = '';
+  state.liveNotice = '';
+  state.dialog = null;
+  state.modal = null;
+  render({ scroll: 'keep' });
+  toast(L(lang, '녹음을 취소했습니다. 저장된 내용은 없습니다.', 'Recording cancelled — nothing was saved.'), 'ok');
+}
+
 function stopMeter() {
   clearInterval(rec.timer);
   if (rec.raf) cancelAnimationFrame(rec.raf);
@@ -1624,36 +1652,81 @@ function stopMeter() {
   rec.analyser = null;
 }
 
-let waveData = new Array(64).fill(0.06);
+let waveBuf = null;
+let waveBars = [];
+let waveLast = 0;
+let waveRms = 0;
+
+/** 실제 마이크 레벨(AnalyserNode)로 움직이는 파형 — 가짜 애니메이션이 아닙니다. */
 function drawWave(canvas) {
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) return;
   const w = canvas.width;
   const h = canvas.height;
-  const bars = 64;
+  const bars = 56;
+  if (!waveBuf || waveBuf.length !== (rec.analyser ? rec.analyser.fftSize : 1024)) {
+    waveBuf = new Uint8Array(rec.analyser ? rec.analyser.fftSize : 1024);
+  }
+  if (waveBars.length !== bars) waveBars = new Array(bars).fill(0);
 
-  const paint = () => {
-    const buf = new Uint8Array(rec.analyser ? rec.analyser.frequencyBinCount : 64);
-    if (rec.analyser) rec.analyser.getByteTimeDomainData(buf);
-    let peak = 0;
-    for (let i = 0; i < buf.length; i += 1) peak = Math.max(peak, Math.abs((buf[i] - 128) / 128));
-    waveData.push(rec.analyser ? Math.max(0.05, peak) : 0.05 + Math.random() * 0.02);
-    if (waveData.length > bars) waveData.shift();
+  const color = getComputedStyle(document.body).getPropertyValue('--wave').trim() || '#3182f6';
+  const mid = h / 2;
+
+  const paint = (now) => {
+    // 60fps 화면에서도 30fps 면 충분히 부드럽고, 배터리·발열 부담을 줄입니다.
+    if (now - waveLast < 33) {
+      if (state.rec.active) rec.raf = requestAnimationFrame(paint);
+      return;
+    }
+    waveLast = now;
+
+    let level = 0;
+    if (rec.ctx && rec.ctx.state === 'suspended') rec.ctx.resume().catch(() => {});
+    if (rec.analyser) {
+      rec.analyser.getByteTimeDomainData(waveBuf);
+      let sum = 0;
+      let peak = 0;
+      for (let i = 0; i < waveBuf.length; i += 1) {
+        const v = (waveBuf[i] - 128) / 128;
+        sum += v * v;
+        const a = Math.abs(v);
+        if (a > peak) peak = a;
+      }
+      level = Math.min(1, Math.sqrt(sum / waveBuf.length) * 5.2 + peak * 0.55);
+    }
+    // 일시정지·무음일 때는 서서히 잦아들게(딱 멈추면 고장처럼 보입니다).
+    const target = state.rec.paused ? 0 : level;
+    waveRms = waveRms + (target - waveRms) * (target > waveRms ? 0.55 : 0.12);
+    waveBars.push(Math.max(0.02, waveRms));
+    waveBars.shift();
 
     ctx.clearRect(0, 0, w, h);
     const bw = w / bars;
-    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--wave') || '#111827';
-    waveData.forEach((v, i) => {
-      const bh = Math.max(2, v * (h - 8));
-      const x = i * bw + bw * 0.25;
-      const y = (h - bh) / 2;
-      ctx.globalAlpha = 0.25 + Math.min(0.75, v * 1.6);
-      ctx.fillRect(x, y, bw * 0.5, bh);
-    });
+    ctx.fillStyle = color;
+    for (let i = 0; i < bars; i += 1) {
+      const v = waveBars[i];
+      // 작은 소리도 보이도록 제곱근 곡선으로 살짝 끌어올립니다.
+      const bh = Math.max(3, Math.pow(v, 0.72) * (h - 18));
+      const x = i * bw + bw * 0.22;
+      const fade = 0.25 + (i / bars) * 0.75;
+      ctx.globalAlpha = fade * (state.rec.paused ? 0.35 : 1);
+      const r = Math.min(bw * 0.28, 3);
+      const y = mid - bh / 2;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, bw * 0.56, bh, r);
+      else ctx.rect(x, y, bw * 0.56, bh);
+      ctx.fill();
+    }
     ctx.globalAlpha = 1;
+    canvas.dataset.level = waveRms.toFixed(3);
+    // 중앙 기준선
+    ctx.globalAlpha = 0.18;
+    ctx.fillRect(0, mid - 0.5, w, 1);
+    ctx.globalAlpha = 1;
+
     if (state.rec.active) rec.raf = requestAnimationFrame(paint);
   };
-  paint();
+  paint(performance.now());
 }
 
 function showMicWarn(msg) {
@@ -2128,24 +2201,6 @@ function filterClientRows(raw) {
 /* ── 이벤트 ──────────────────────────────────────────────── */
 
 document.addEventListener('click', (e) => {
-  const char = e.target.closest('.sogon[data-character]');
-  if (char && !char.classList.contains('sogon-mark')) {
-    char.classList.remove('boing', 'is-pop');
-    void char.offsetWidth;
-    char.classList.add('boing', 'is-pop');
-    char.dataset.state = 'wave';
-    setTimeout(() => { char.classList.remove('boing', 'is-pop'); char.dataset.state = 'idle'; }, 900);
-    const says = char.closest('.says');
-    const line = says && says.querySelector('.says-b p');
-    if (line) {
-      // 캐릭터마다 성격이 드러나는 10가지 대사 — 직전과 겹치지 않게 골라 마치 살아 말하는 것처럼.
-      const next = nextLine(char.dataset.character, state.lang, line.textContent);
-      if (next) line.textContent = next;
-    }
-    // 말풍선(data-action=say) 안의 캐릭터라면 여기서 끝냅니다 — 한 번 더 넘어가지 않게.
-    // 설정의 캐릭터 카드처럼 버튼 안에 있으면 그 버튼 동작(char:*)이 이어집니다.
-    if (!char.closest('[data-action]:not(.says)')) return;
-  }
   const el = e.target.closest('[data-action],[data-add],[data-del]');
   if (!el) return;
 
@@ -2192,17 +2247,6 @@ document.addEventListener('click', (e) => {
   }
 
   switch (verb) {
-    case 'say': {
-      // 말풍선을 눌러도 캐릭터가 다음 한마디를 합니다.
-      const says = el.closest('.says');
-      const line = says && says.querySelector('.says-b p');
-      const who = says && says.querySelector('.sogon[data-character]');
-      if (line) {
-        const next = nextLine(who ? who.dataset.character : '', state.lang, line.textContent);
-        if (next) line.textContent = next;
-      }
-      break;
-    }
     case 'share':
       shareLink();
       break;
@@ -2249,13 +2293,6 @@ document.addEventListener('click', (e) => {
       break;
     case 'theme':
       setTheme(p1);
-      break;
-    case 'char':
-      setSetting('character', p1);
-      persist();
-      state.heroLine = nextLine(p1, state.lang);
-      state.heroLineLang = state.lang;
-      toast(L(state.lang, `${CHARACTERS[p1]?.name.ko || ''}로 바꿨습니다.`, `Switched to ${CHARACTERS[p1]?.name.en || ''}.`), 'ok');
       break;
     case 'client': {
       const sub = p1 || '';
@@ -2471,6 +2508,7 @@ document.addEventListener('click', (e) => {
       if (p1 === 'pause') pauseRecording();
       if (p1 === 'resume') resumeRecording();
       if (p1 === 'mark') addMark();
+      if (p1 === 'cancel') cancelRecording();
       break;
     case 'mark':
       if (p1 === 'goto') jumpToMark(p2);
@@ -2677,7 +2715,6 @@ function setSetting(key, value) {
     render();
   }
   if (key === 'noteFormat') { s.noteFormat[s.lang] = value; state.noteFormat = value; render(); }
-  if (key === 'character' && CHARACTERS[value]) { s.character = value; applyCharacter(value); render(); }
   persist();
 }
 

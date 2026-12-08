@@ -319,7 +319,7 @@ async def phase_flow(b, ctx):
     await page.wait_for_timeout(300)
     await page.click('[data-action="start:mic"]')
     await page.wait_for_timeout(1800)
-    ok(await page.locator(".rec.on").count() == 1, "카드에서 바로 녹음 시작")
+    ok(await page.locator(".mic-live .rec-live").count() == 1 and await page.locator("#rec-timer").count() == 1, "카드에서 바로 녹음 시작")
     ok(await page.locator('input[data-action="consent"]').is_checked(), "녹음 시작 시 동의 확인 상태")
     await page.wait_for_timeout(600)
     await page.click('[data-action="rec:pause"]')

@@ -6,7 +6,6 @@ import { BUILTIN, labelOf } from '../lib/masking.js';
 import { documentView } from './work.js';
 import { MODES, MODE_IDS, modeConfig } from '../lib/modes.js';
 import { availableFormats } from '../model.js';
-import { sogon, CHARACTERS } from '../lib/sogon.js';
 import { CONTACT_TYPES, SCALES, typeLabel, buildInquiry, issueUrl, mailtoUrl, OPERATOR_EMAIL } from '../lib/contact.js';
 import { betaModal, installModal, legalModal, legalFooter } from './beta.js';
 import { clientsModal } from './clients.js';
@@ -95,22 +94,9 @@ function settingsModal(state, lang) {
       : L(lang, '지금: 자체 서버로 연결', 'Now: your own server');
   const fmts = availableFormats(lang);
   const themeDark = s.theme === 'dark';
-  const charCard = (id) => {
-    const c = CHARACTERS[id];
-    return `<button class="char-card ${s.character === id || (!s.character && id === 'sparrow') ? 'on' : ''}" data-action="char:${id}" role="radio" aria-checked="${s.character === id}">
-      ${sogon(54, 'blue', '', id)}
-      <span class="cc-name">${esc(c.name[lang])}</span>
-      <span class="cc-desc">${esc(c.desc[lang])}</span>
-    </button>`;
-  };
-
   const body = `
     ${head(lang, t(lang, 'settings.title'), t(lang, 'settings.sub'))}
     <div class="m-body">
-      <div class="sub"><span>${esc(L(lang, '캐릭터', 'Character'))}</span></div>
-      <div class="char-grid">${['sparrow', 'mole', 'trex'].map(charCard).join('')}</div>
-      <p class="fhint">${esc(L(lang, '기록 화면·말풍선·아바타가 함께 바뀝니다. 캐릭터를 누르면 반응합니다.', 'The record screen, speech bubble and avatars all change. Tap the character for a reaction.'))}</p>
-
       <div class="sub"><span>${esc(L(lang, '화면', 'Appearance'))}</span></div>
       <div class="two">
         <div class="field">

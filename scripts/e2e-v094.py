@@ -207,9 +207,9 @@ async def modal_jank(b, width, height, tag):
     }""")
 
     # 12번 연타 — 캐릭터·테마·글자·연결 방식을 섞어서.
-    actions = ['char:mole', 'char:trex', 'char:sparrow', 'theme:dark', 'theme:light',
+    actions = ['theme:dark', 'theme:light',
                'fs:l', 'fs:n', 'set:maskedDefault:off', 'set:maskedDefault:on',
-               'char:mole', 'theme:dark', 'theme:light']
+               'fs:l', 'fs:n', 'theme:dark', 'theme:light', 'set:numberingDefault:off', 'set:numberingDefault:on']
     for a in actions:
         await page.click(f'.modal [data-action="{a}"]')
         await page.wait_for_timeout(80)
@@ -224,25 +224,16 @@ async def modal_jank(b, width, height, tag):
     ok(cls < 0.02, f"[{tag}] 연타 중 CLS 0.02 미만", f"{cls:.4f}")
     ok(long_tasks <= 2, f"[{tag}] 롱태스크 2개 이하", str(long_tasks))
 
-    # 캐릭터 이름·성격·대사
-    await page.click('.modal [data-action="char:mole"]')
-    await page.wait_for_timeout(200)
-    cards = await page.eval_on_selector_all(".char-card", "els => els.map(e => e.innerText.replace(/\\n/g, ' '))")
-    ok(any("토리" in c for c in cards) and any("모아" in c for c in cards) and any("도담" in c for c in cards), f"[{tag}] 캐릭터 고유 이름(토리·모아·도담)", " / ".join(c[:14] for c in cards))
-    ok(not any("붉은 갈색" in c or "차콜" in c for c in cards), f"[{tag}] 외형 명세 대신 성격 설명")
+    # 캐릭터 제거 · 브랜드 심볼
+    ok(await page.locator(".char-card").count() == 0, f"[{tag}] 캐릭터 선택기 없음")
     await page.keyboard.press("Escape")
     await page.wait_for_timeout(400)
-
-    # 말풍선을 연달아 눌러도 같은 대사가 반복되지 않는지 (첫 화면으로 돌아가서)
     await page.click('[data-action="new"]')
     await page.wait_for_timeout(500)
-    seen = []
-    for _ in range(8):
-        await page.click(".says-b p")
-        await page.wait_for_timeout(90)
-        seen.append((await page.inner_text(".says-b p")).strip())
-    repeats = sum(1 for i in range(1, len(seen)) if seen[i] == seen[i - 1])
-    ok(repeats == 0, f"[{tag}] 캐릭터 대사 연속 중복 없음", str(len(set(seen))) + "종")
+    ok(await page.locator(".says").count() == 0, f"[{tag}] 첫 화면에 캐릭터 말풍선 없음")
+    ok(await page.locator(".top .brand-mark svg").count() == 1, f"[{tag}] 헤더에 새 브랜드 심볼")
+    mark_rects = await page.evaluate("() => document.querySelector('.top .brand-mark svg').querySelectorAll('rect').length")
+    ok(mark_rects >= 4, f"[{tag}] 심볼이 기하 도형(타일+둥근 바)", str(mark_rects))
     ok(not errs, f"[{tag}] 페이지 오류 0건", str(errs[:2]))
     await ctx.close()
 
@@ -280,8 +271,8 @@ async def marks_ui(b):
 async def assets():
     print("5. 산출물 — 버전 · CSP · 잔여 코드")
     html = open(DIST, encoding="utf-8").read()
-    ok('content="0.9.4"' in html, "app-version 0.9.4")
-    ok("sogon-v0.9.4" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read(), "서비스워커 캐시 버전 sogon-v0.9.4")
+    ok('content="0.9.5"' in html, "app-version 0.9.5")
+    ok("sogon-v0.9.5" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read(), "서비스워커 캐시 버전 sogon-v0.9.5")
     ok("js.puter.com" not in html, "CSP 에서 Puter 출처 제거")
     ok("Puter" not in html, "번들에 Puter 코드/문구 없음", str(len(re.findall("Puter", html))))
     ok("transport:'puter'" not in html and '"puter"' not in html, "번들에 puter 연결 방식 없음")

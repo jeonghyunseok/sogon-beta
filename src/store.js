@@ -49,7 +49,6 @@ export const DEFAULT_SETTINGS = {
   fontScale: 'n',
   // 화면 테마 — 기본은 항상 라이트(토스 스타일). 다크는 사용자가 고를 때만.
   theme: 'light',
-  character: 'sparrow',
   maskedDefault: true,
   numberingDefault: true,
 };

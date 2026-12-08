@@ -201,8 +201,8 @@ export const STR = {
 
   'settings.title': { ko: '설정', en: 'Settings' },
   'settings.sub': {
-    ko: '캐릭터·화면·기록 기본값·연결 방식을 한 곳에서 바꿉니다. 기본은 로그인 없이 0원으로 동작해요.',
-    en: 'Character, appearance, record defaults and connection live in one place. The default runs with no login and no fee.',
+    ko: '화면·기록 기본값·연결 방식을 한 곳에서 바꿉니다. 기본은 로그인 없이 0원으로 동작해요.',
+    en: 'Appearance, record defaults and connection live in one place. The default runs with no login and no fee.',
   },
   'settings.key': { ko: 'OpenAI API 키', en: 'OpenAI API key' },
   'settings.keyHint': { ko: 'sk-… · 서버로 보내지 않습니다', en: 'sk-… · never sent to our server' },

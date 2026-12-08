@@ -154,26 +154,25 @@ async def main():
                     problems.append(f"{tag}@{w}: console {errs[:3]}")
                 await ctx.close()
 
-            # 캐릭터 시트
+            # 브랜드 심볼 시트 — 헤더 크기(24·30·40)와 큰 아이콘에서 선명한지
             ctx = await browser.new_context(viewport={"width": 1100, "height": 720}, device_scale_factor=2)
             page = await ctx.new_page()
             await page.goto(base + "?sheet=1")
             await page.wait_for_timeout(400)
             html = await page.evaluate("""async () => {
-              const S = await import('/src/lib/sogon.js');
-              return ['sparrow','mole','trex'].map((id) => `<figure class="c"><div class="art">${S.sogon(200,'blue','',id)}</div>
-                <div class="row">${S.sogon(56,'blue','',id)}${S.sogon(34,'blue','',id)}${S.sogon(24,'blue','',id)}</div>
-                <figcaption>${S.CHARACTERS[id].name.ko}</figcaption></figure>`).join('');
+              const M = await import('/src/lib/mark.js');
+              return [24, 30, 40, 64, 96, 160].map((px) => `<figure class=\"c\"><div class=\"art\">${M.markSVG(px)}</div>
+                <figcaption>${px}px</figcaption></figure>`).join('');
             }""")
-            await page.set_content(f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
-              <link rel="stylesheet" href="/src/styles.css">
-              <style>body{{margin:0;background:#F2F4F6;font-family:'Noto Sans CJK KR',sans-serif;padding:40px}}
-              .grid{{display:flex;gap:24px}} figure.c{{margin:0;background:#fff;border-radius:24px;padding:26px;width:330px;text-align:center}}
-              .art{{height:240px;display:grid;place-items:center}} .row{{display:flex;gap:18px;justify-content:center;align-items:flex-end}}
-              figcaption{{margin-top:10px;font-weight:700;color:#191F28}}</style></head>
-              <body><div class="grid">{html}</div></body></html>""")
-            await page.wait_for_timeout(600)
-            await page.screenshot(path=f"{OUT}/characters.png", full_page=True)
+            await page.set_content(f"""<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\">
+              <link rel=\"stylesheet\" href=\"/src/styles.css\">
+              <style>body{{margin:0;background:#F9FAFB;font-family:'Noto Sans CJK KR',sans-serif;padding:40px}}
+              .grid{{display:flex;gap:20px;align-items:flex-end}} figure.c{{margin:0;background:#fff;border-radius:20px;padding:22px;text-align:center}}
+              .art{{display:grid;place-items:center;min-height:170px}}
+              figcaption{{margin-top:8px;font-weight:700;color:#4E5968;font-size:13px}}</style></head>
+              <body><div class=\"grid\">{html}</div></body></html>""")
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=f"{OUT}/brand-mark-sizes.png", full_page=True)
             await ctx.close()
             await browser.close()
     finally:

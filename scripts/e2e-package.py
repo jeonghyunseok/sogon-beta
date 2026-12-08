@@ -239,7 +239,7 @@ async def main():
         ok(not EMOJI.search(text), "no emoji in shipped text", str(EMOJI.findall(text))[:60])
         ok("로그인 없이" in text, "no-login instant mode is named in the guide and app")
         ok("Pollinations" in text, "free AI provider is disclosed by name")
-        ok("Puter" in text, "optional Puter path is still disclosed by name")
+        ok("Puter" not in text, "the Puter login path is gone from the shipped text")
 
     finally:
         server.terminate()

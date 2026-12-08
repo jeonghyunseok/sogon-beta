@@ -10,7 +10,6 @@ import { researchSummary, researchAnalysis, researchProbes, researchPrint } from
 import { structuredPanel, structuredPrint } from './structured.js';
 import { ed, addBtn, delBtn, mSeg } from './fields.js';
 import { artSheet } from '../lib/art.js';
-import { sogonSays, currentCharacter } from '../lib/sogon.js';
 import { HOTLINES, SAFETY_CHECKLIST } from '../lib/crisis.js';
 import { betaRow, legalFooter } from './beta.js';
 import { clientStrip, clientBar } from './clients.js';
@@ -53,13 +52,7 @@ export function onboarding(state) {
         </button>
       </div>
 
-      ${sogonSays({
-        name: currentCharacter().name[lang],
-        text: state.heroLine || L(lang, '오늘 기록, 편하게 정리해 볼까요?', 'Shall we put today’s record in order?'),
-        size: 68,
-        state: state.heroSay || (state.busy ? 'think' : state.rec && state.rec.active ? 'listen' : 'idle'),
-        lang,
-      })}
+      <div class="hero-rule" aria-hidden="true"></div>
 
       <h1>${esc(m.start.h1[lang])}<br>${esc(m.start.h1b[lang])}</h1>
       <p class="start-sub">${esc(m.start.sub[lang])}</p>
@@ -206,35 +199,65 @@ export function workbench(state) {
         </div>
         <p class="hint">${esc(L(lang, '파일은 서버로 올라가지 않고 이 기기에서 전사됩니다. 처음 한 번만 전사 모델(수십 MB)을 내려받습니다.', 'Files are transcribed on this device, not uploaded. The speech model (tens of MB) is downloaded once.'))}</p>`
       : tab === 'mic'
-        ? `<div class="mic ${state.rec && state.rec.active ? 'live' : ''} ${state.rec && state.rec.paused ? 'paused' : ''}">
-            <div class="mic-l">
-              <button class="rec ${state.rec && state.rec.active ? 'on' : ''}" data-action="${state.rec && state.rec.active ? 'rec:stop' : 'rec:start'}">
-                <span class="rec-dot">${icon(state.rec && state.rec.active ? 'stop' : 'mic', 'sm')}</span>
-                <span>${esc(state.rec && state.rec.active ? t(lang, 'wb.mic.stop') : t(lang, 'wb.mic.start'))}</span>
-              </button>
-              ${state.rec && state.rec.active ? `<button class="btn pause-btn" data-action="rec:${state.rec.paused ? 'resume' : 'pause'}">
+        ? (state.rec && state.rec.active
+          ? `<div class="mic-live ${state.rec.paused ? 'paused' : ''}">
+            <div class="rec-head">
+              <span class="rec-live ${state.rec.paused ? 'paused' : ''}" role="status" aria-live="polite">
+                <span class="rec-pulse"></span>
+                <b>${esc(state.rec.paused ? L(lang, '일시정지', 'PAUSED') : 'REC')}</b>
+              </span>
+              <span class="timer ${state.rec.paused ? 'dim' : ''}" id="rec-timer" aria-label="${esc(L(lang, '녹음 시간', 'Recording time'))}">${state.rec.label || '00:00'}</span>
+              <span class="rec-hint">${icon('lock', 'xs')} ${esc(L(lang, '이 기기에서만', 'On this device only'))}</span>
+            </div>
+
+            <div class="wave-box">
+              <canvas id="wave" class="wave live-wave" width="960" height="140" aria-hidden="true"></canvas>
+              <span class="wave-cap">${esc(state.rec.paused ? L(lang, '일시정지됨 — 이어서 누르면 계속 녹음합니다', 'Paused — resume to keep recording') : L(lang, '마이크 입력', 'Microphone level'))}</span>
+            </div>
+
+            <div class="live-wrap">
+              <div class="live-h">
+                <span>${icon('wave', 'xs')} ${esc(L(lang, '실시간 받아쓰기', 'Live transcript'))}</span>
+                <em>${esc(L(lang, '확정된 문장, 듣는 중인 말', 'Heard lines, then the one in progress'))}</em>
+              </div>
+              <div class="live-transcript" id="live-transcript" aria-live="polite">${state.liveTranscript ? esc(state.liveTranscript) : `<span class="lt-empty">${esc(L(lang, '말씀하시면 여기에 바로 받아 적습니다.', 'Speak and the words appear here.'))}</span>`}</div>
+              <p class="live-notice" id="live-notice" ${state.liveNotice ? '' : 'hidden'}>${esc(state.liveNotice || '')}</p>
+            </div>
+
+            <div class="rec-actions">
+              <button class="btn rec-act" data-action="rec:${state.rec.paused ? 'resume' : 'pause'}">
                 ${icon(state.rec.paused ? 'play' : 'pause', 'sm')}
                 <span>${esc(state.rec.paused ? L(lang, '이어서 녹음', 'Resume') : L(lang, '일시정지', 'Pause'))}</span>
-              </button>` : ''}
-              ${state.rec && state.rec.active ? `<button class="btn mark-btn" data-action="rec:mark" title="${esc(L(lang, '지금이 중요하다 싶으면 눌러 두세요. 나중에 그 지점으로 바로 갑니다.', 'Tap when something matters — you can jump back to it later.'))}">
+              </button>
+              <button class="btn rec-act" data-action="rec:mark" title="${esc(L(lang, '지금이 중요하다 싶으면 눌러 두세요. 나중에 그 지점으로 바로 갑니다.', 'Tap when something matters — you can jump back to it later.'))}">
                 ${icon('bookmark', 'sm')}
                 <span>${esc(L(lang, '중요 순간', 'Mark this'))}</span>
-                <em class="mark-n" id="rec-mark-n">${(state.rec && state.rec.marks ? state.rec.marks.length : 0) || ''}</em>
-              </button>` : ''}
-              <span class="timer ${state.rec && state.rec.paused ? 'dim' : ''}" id="rec-timer">${state.rec && state.rec.label ? esc(state.rec.label) : '00:00'}</span>
-              ${state.rec && state.rec.paused ? `<span class="rec-state">${icon('pause', 'xs')} ${esc(L(lang, '일시정지됨', 'Paused'))}</span>` : ''}
+                <em class="mark-n" id="rec-mark-n">${(state.rec.marks ? state.rec.marks.length : 0) || ''}</em>
+              </button>
+              <button class="btn ink rec-done" data-action="rec:stop">
+                ${icon('check', 'sm')}
+                <span>${esc(L(lang, '녹음 끝내고 정리하기', 'Finish and draft the note'))}</span>
+              </button>
+              <button class="mini rec-cancel" data-action="rec:cancel">${esc(L(lang, '취소', 'Cancel'))}</button>
             </div>
-            <div class="mic-r">
-              <canvas id="wave" class="wave" width="480" height="56" aria-hidden="true"></canvas>
-              <p class="hint">${esc(state.sttSpeech === false
-                ? L(lang, '이 화면은 실시간 받아쓰기를 지원하지 않습니다. 녹음을 마치면 이 기기에서 전사합니다.', 'This screen has no live dictation. When you stop, the audio is transcribed on this device.')
-                : t(lang, 'wb.mic.hint'))}</p>
-            </div>
-            <div class="live-transcript" id="live-transcript" aria-live="polite">${state.liveTranscript ? esc(state.liveTranscript) : `<span class="lt-empty">${esc(L(lang, '말씀하시면 여기에 바로 받아 적습니다.', 'Speak and the words appear here.'))}</span>`}</div>
-            <p class="live-notice" id="live-notice" ${state.liveNotice ? '' : 'hidden'}>${esc(state.liveNotice || '')}</p>
             ${state.sttSpeech === false ? '' : `<p class="fhint">${esc(L(lang, '실시간 받아쓰기는 브라우저·운영체제의 음성 인식을 쓰므로 음성이 기기 밖으로 전송될 수 있습니다. 기기 안에서만 처리하려면 파일로 올려 주세요.', 'Live dictation uses the browser or operating system speech service, so audio may leave the device. To keep it on this device, upload the file instead.'))}</p>`}
             <p class="mic-warn" id="mic-warn" hidden></p>
           </div>`
+          : `<div class="mic-idle-wrap">
+            <button class="rec-big" data-action="rec:start">
+              <span class="rec-big-ic">${icon('mic', 'lg')}</span>
+              <span class="rec-big-t"><b>${esc(t(lang, 'wb.mic.start'))}</b><i>${esc(L(lang, '누르면 바로 녹음이 시작되고, 말하는 대로 받아 적어요.', 'One tap starts recording and writes what you say.'))}</i></span>
+            </button>
+            <ul class="mic-facts">
+              <li>${icon('lock', 'xs')} ${esc(L(lang, '음성은 이 기기 안에서만', 'Audio stays on this device'))}</li>
+              <li>${icon('bookmark', 'xs')} ${esc(L(lang, '중요한 순간은 그 자리에서 표시', 'Mark key moments as you go'))}</li>
+              <li>${icon('pause', 'xs')} ${esc(L(lang, '잠깐 멈추고 이어서 녹음', 'Pause and resume anytime'))}</li>
+            </ul>
+            <p class="hint">${esc(state.sttSpeech === false
+              ? L(lang, '이 화면은 실시간 받아쓰기를 지원하지 않습니다. 녹음을 마치면 이 기기에서 전사합니다.', 'This screen has no live dictation. When you stop, the audio is transcribed on this device.')
+              : t(lang, 'wb.mic.hint'))}</p>
+            <p class="mic-warn" id="mic-warn" hidden></p>
+          </div>`)
         : tab === 'text'
           ? `<div class="paste">
               <label class="paste-label" for="paste-text">${esc(L(lang, '이미 있는 축어록이나 메모를 붙여넣으세요', 'Paste a transcript or notes you already have'))}</label>

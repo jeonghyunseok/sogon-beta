@@ -114,45 +114,28 @@ async def main():
 
         ok(not console, "0 console errors across modes", json.dumps(console, ensure_ascii=False)[:240])
 
-        # ── 2. 캐릭터 3종 ───────────────────────────────────
-        print("2. 캐릭터 3종 — 선택 · 클릭 반응 · SVG 입체 렌더")
+        # ── 2. 브랜드 심볼(캐릭터 제거) ─────────────────────
+        print("2. 브랜드 심볼 — 헤더 마크 · 캐릭터 제거 확인")
         await open_settings(page)
-        ok(await page.locator(".char-card").count() == 3, "three character cards")
-        ok(await page.locator(".char-card .sogon .sg-img").count() == 3, "three hand-drawn character images rendered")
-        ok(await page.locator(".char-card .sogon .sg-fx").count() >= 3, "state overlay rendered in each character")
-        # v0.9.2 — 캐릭터는 손그림 일러스트(투명 WebP). 상태 장식만 얇은 SVG 레이어로 얹습니다.
-        fx = await page.evaluate("() => [...document.querySelectorAll('.char-card .sogon .sg-fx')].map(s => s.querySelectorAll('path, circle').length)")
-        ok(all(n >= 3 for n in fx), "each character keeps a light state overlay", str(fx))
-        art_src = await page.evaluate("() => [...document.querySelectorAll('.char-card .sogon .sg-img')].map(i => i.getAttribute('src').slice(0, 22))")
-        ok(all(str(x).startswith("data:image/webp") for x in art_src), "all three characters use inlined hand-drawn art", str(art_src)[:80])
-        await page.click('[data-action="char:mole"]')
-        await page.wait_for_timeout(300)
-        settings_raw = await page.evaluate("localStorage.getItem('mg.v2.settings')")
-        ok('"character":"mole"' in settings_raw, "character choice persisted")
+        ok(await page.locator(".char-card").count() == 0, "no character picker in settings")
         await close_modal(page)
         await page.click('[data-action="new"]')
         await page.wait_for_timeout(350)
-        ok("모아" in await page.inner_text(".says-name"), "start screen switched to Moa", await page.inner_text(".says-name"))
-        before = await page.inner_text(".says-b p")
-        await page.click(".says .sogon")
-        await page.wait_for_timeout(250)
-        after = await page.inner_text(".says-b p")
-        ok(before != after, "character click changes the line", f"{before[:14]} → {after[:14]}")
-        ok(await page.locator(".says .sogon.boing").count() >= 1, "click triggers squash animation class")
-        await page.screenshot(path=f"{OUT}/81-character-daon.png")
-        await open_settings(page)
-        await page.click('[data-action="char:trex"]')
-        await page.wait_for_timeout(250)
-        await page.click('[data-action="char:sparrow"]')
-        await page.wait_for_timeout(250)
-        await close_modal(page)
+        ok(await page.locator(".says").count() == 0, "no character speech bubble on the start screen")
+        mark = page.locator(".top .brand-mark svg")
+        ok(await mark.count() == 1, "modern brand symbol in the header")
+        shapes = await page.evaluate("() => { const s=document.querySelector('.top .brand-mark svg'); return {rects: s.querySelectorAll('rect').length, paths: s.querySelectorAll('path').length}; }")
+        ok(shapes["rects"] >= 4 and shapes["paths"] == 0, "symbol is geometric (tile + rounded bars, no hand-drawn path)", str(shapes))
+        box = await page.evaluate("() => { const r=document.querySelector('.top .brand-mark svg').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }")
+        ok(box[0] >= 24 and box[0] <= 40, "header mark size stays crisp (24–40px)", str(box))
+        await page.screenshot(path=f"{OUT}/81-brand-symbol.png")
 
         # ── 3. 통합 설정 ────────────────────────────────────
         print("3. 통합 설정 — 테마 · 글자 크기 · 기본값 · 자동 잠금")
         await page.click('[data-action="new"]')
         await page.wait_for_timeout(300)
         ok(await page.evaluate("document.documentElement.dataset.theme") == "light", "default theme is light")
-        ok(await page.evaluate("getComputedStyle(document.body).backgroundColor") in ("rgb(242, 244, 246)",), "light background #F2F4F6")
+        ok(await page.evaluate("getComputedStyle(document.body).backgroundColor") in ("rgb(249, 250, 251)",), "light background #F9FAFB (clean white)")
         # 테마·글자 크기는 헤더가 아니라 설정 모달에 있습니다.
         await open_settings(page)
         await page.click('[data-action="theme:dark"]')
@@ -302,7 +285,7 @@ async def main():
           return out;
         }""")
         ok(not [k for k in left if "draft" in k or "pii" in k or "apikey" in k or "pin" in k], "panic wipe clears session values", str(left)[:160])
-        ok(await page.locator(".says").count() >= 1, "app returns to start after wipe")
+        ok(await page.locator(".start").count() >= 1 and await page.locator(".rec-big, [data-action=\"start:mic\"]").count() >= 1, "app returns to start with recording ready after wipe")
 
         # ── 6. 내보내기 ─────────────────────────────────────
         print("6. 내보내기 — Markdown · Word · TXT · JSON · CSV")
@@ -468,12 +451,12 @@ async def main():
         ok(not mcons, "mobile: no console errors", str(mcons[:2]))
         await mctx.close()
 
-        print("8. 아이콘 · 캐릭터 마크")
+        print("8. 아이콘 · 브랜드 마크")
         mf = await page.evaluate("async () => (await fetch('./manifest.webmanifest')).json()")
         ok(len(mf.get("icons", [])) == 4, "manifest has four icons")
         icon = await page.evaluate("async () => (await fetch('./icon.svg')).text()")
-        ok("<svg" in icon and "path" in icon and "rect" in icon and "fill-rule" in icon, "hand-drawn speech-bubble icon svg")
-        ok(await page.locator(".brand .brand-mark").count() == 1, "header brand mark renders hand-drawn svg")
+        ok("<svg" in icon and "linearGradient" in icon and 'rx="118"' in icon, "modern squircle icon svg")
+        ok(await page.locator(".brand .brand-mark").count() == 1, "header brand mark renders the modern symbol")
         png = await page.evaluate("async () => [...new Uint8Array(await (await fetch('./icon-512.png')).arrayBuffer())].slice(0,8)")
         ok(png[:4] == [137, 80, 78, 71], "512 png generated", str(png))
 

@@ -1,6 +1,6 @@
 # 소곤 · Sogon — 법적 문서 모음
 
-- 버전 0.9.4 · 시행일 2026-12-08
+- 버전 0.9.5 · 시행일 2026-12-08
 - 이 파일은 `legal/*.md`에서 자동 생성됩니다 (`python3 scripts/build-legal.py`).
 - 앱 안에서는 설정 · 첫 화면 하단의 링크로 같은 내용을 모달에서 읽을 수 있습니다.
 - 배포 전에 운영자 문의처(이메일)를 실제 주소로 바꾸세요. 현재는 "배포 페이지에 표시된 문의처"로 적혀 있습니다.
@@ -310,7 +310,7 @@ During the beta the operator also acts as the privacy contact.
 ## 제6조 지식재산
 
 1. 이용자가 입력한 음성·텍스트와 서비스로 만들어 낸 문서는 이용자의 것입니다. 운영자는 이를 서비스 제공 목적 외로 사용하지 않습니다.
-2. 서비스의 화면, 코드, 브랜드(소곤·Sogon)와 캐릭터는 운영자의 것입니다. 사전 서면 동의 없이 복제·배포·판매할 수 없습니다.
+2. 서비스의 화면, 코드, 브랜드(소곤·Sogon)와 심볼은 운영자의 것입니다. 사전 서면 동의 없이 복제·배포·판매할 수 없습니다.
 3. 이용자가 서비스 사용 경험을 바탕으로 한 의견을 보내면, 운영자는 서비스 개선 목적으로 이를 활용할 수 있습니다.
 
 ## 제7조 개인정보
@@ -385,7 +385,7 @@ The service turns a session recording into:
 ## 6. Intellectual property
 
 1. The audio and text you enter, and the documents the service produces from them, are yours. The operator does not use them for any purpose other than providing the service.
-2. The interface, code, brand (Sogon) and character belong to the operator. They may not be copied, distributed or sold without written permission.
+2. The interface, code, brand (Sogon) and symbol belong to the operator. They may not be copied, distributed or sold without written permission.
 3. If you send feedback, the operator may use it to improve the service.
 
 ## 7. Privacy

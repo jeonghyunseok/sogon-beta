@@ -154,7 +154,7 @@ async def main():
             print("2. 진짜 마이크 녹음 → 청크 전사 → 축어록")
             await page.click('[data-action="start:mic"]')
             await page.wait_for_timeout(2600)          # 가짜 마이크 톤을 실제로 녹음
-            ok(await page.locator(".rec.on").count() == 1, "recording state is live")
+            ok(await page.locator(".mic-live .rec-live").count() == 1 and await page.locator("#rec-timer").count() == 1, "recording state is live")
             await page.click('[data-action="rec:stop"]')
             await page.wait_for_timeout(2500)
             turns = await page.locator(".turn").count()
@@ -241,12 +241,10 @@ async def main():
                 await page.wait_for_timeout(300)
             ok(not [h for h in api_hits if h[0] == "POST"], "no /api POST ever sent", str(api_hits[:3]))
 
-            print("6. 캐릭터 전환 · 다크 모드")
+            print("6. 브랜드 심볼 · 다크 모드")
             await page.click('[data-action="modal:settings"]')
             await page.wait_for_timeout(350)
-            await page.click('[data-action="char:mole"]')
-            await page.wait_for_timeout(300)
-            ok('"character":"mole"' in (await page.evaluate("localStorage.getItem('mg.v2.settings')")), "character switch persists")
+            ok(await page.locator(".char-card").count() == 0, "no character picker")
             await page.click('[data-action="theme:dark"]')
             await page.wait_for_timeout(300)
             ok(await page.evaluate("document.documentElement.dataset.theme") == "dark", "dark mode applies")

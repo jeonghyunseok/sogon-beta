@@ -40,7 +40,7 @@ The service turns a session recording into:
 ## 6. Intellectual property
 
 1. The audio and text you enter, and the documents the service produces from them, are yours. The operator does not use them for any purpose other than providing the service.
-2. The interface, code, brand (Sogon) and character belong to the operator. They may not be copied, distributed or sold without written permission.
+2. The interface, code, brand (Sogon) and symbol belong to the operator. They may not be copied, distributed or sold without written permission.
 3. If you send feedback, the operator may use it to improve the service.
 
 ## 7. Privacy
