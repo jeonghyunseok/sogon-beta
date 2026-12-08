@@ -4,7 +4,7 @@
 #   sh scripts/run-e2e.sh scripts/e2e-v3.py [more tests...]
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-ROOT=$(cd "$HERE/.." && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
 DEPS=""
 for d in "$ROOT/.sys/libs" "$ROOT/.local/chromium-deps"; do
   if [ -d "$d/usr/lib/x86_64-linux-gnu" ]; then DEPS="$d"; break; fi

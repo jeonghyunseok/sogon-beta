@@ -84,9 +84,15 @@ function modesModal(state, lang) {
 
 function settingsModal(state, lang) {
   const s = state.settings;
-  const hint = s.transport === 'instant'
+  const instant = s.transport === 'instant' || !s.transport;
+  const hint = instant
     ? t(lang, 'settings.instantNote')
-    : s.transport === 'puter' ? t(lang, 'settings.puterNote') : s.transport === 'byok' ? t(lang, 'settings.keyHint2') : t(lang, 'settings.proxyHint');
+    : s.transport === 'byok' ? t(lang, 'settings.keyHint2') : t(lang, 'settings.proxyHint');
+  const connLabel = instant
+    ? L(lang, '지금: 로그인 없이 즉시 모드 · 0원', 'Now: instant mode, no login · ₩0')
+    : s.transport === 'byok'
+      ? L(lang, '지금: 내 키로 연결 (로그인 없음)', 'Now: your own key (no login)')
+      : L(lang, '지금: 자체 서버로 연결', 'Now: your own server');
   const fmts = availableFormats(lang);
   const themeDark = s.theme === 'dark';
   const charCard = (id) => {
@@ -154,17 +160,30 @@ function settingsModal(state, lang) {
 
       <div class="sub"><span>${esc(t(lang, 'settings.transport'))}</span></div>
       <div class="field">
-        <div class="seg wide four">
-          <button class="${s.transport === 'instant' || !s.transport ? 'on' : ''}" data-action="set:transport:instant">${esc(t(lang, 'settings.instant'))}</button>
-          <button class="${s.transport === 'puter' ? 'on' : ''}" data-action="set:transport:puter">${esc(t(lang, 'settings.puter'))}</button>
-          <button class="${s.transport === 'byok' ? 'on' : ''}" data-action="set:transport:byok">${esc(t(lang, 'settings.byok'))}</button>
-          <button class="${s.transport === 'proxy' ? 'on' : ''}" data-action="set:transport:proxy">${esc(t(lang, 'settings.proxy'))}</button>
-        </div>
-        <p class="fhint">${esc(hint)}</p>
-        ${state.staticHost ? `<p class="fhint warn">${esc(L(lang, '이 주소는 정적 호스팅(GitHub Pages 등)입니다. 무로그인 즉시 모드와 내 키는 그대로 동작하고, 서버 프록시만 Vercel·Cloud Run처럼 API가 함께 배포된 곳에서 동작합니다.', 'This is a static host (GitHub Pages etc.). Instant mode and your own key work as-is; only the server proxy needs a deployed API such as Vercel or Cloud Run.'))}</p>` : ''}
+        <p class="conn-now ${instant ? 'on' : ''}">${icon(instant ? 'check' : 'gear', 'xs')} ${esc(connLabel)}</p>
+        <details class="adv" id="adv-conn" ${instant ? '' : 'open'}>
+          <summary>${esc(t(lang, 'settings.advanced'))}</summary>
+          <div class="adv-body">
+            <p class="fhint">${esc(t(lang, 'settings.advancedHint'))}</p>
+            <div class="seg wide three">
+              <button class="${instant ? 'on' : ''}" data-action="set:transport:instant">${esc(t(lang, 'settings.instant'))}</button>
+              <button class="${s.transport === 'byok' ? 'on' : ''}" data-action="set:transport:byok">${esc(t(lang, 'settings.byok'))}</button>
+              <button class="${s.transport === 'proxy' ? 'on' : ''}" data-action="set:transport:proxy">${esc(t(lang, 'settings.proxy'))}</button>
+            </div>
+            <p class="fhint">${esc(hint)}</p>
+            ${state.staticHost ? `<p class="fhint warn">${esc(L(lang, '이 주소는 정적 호스팅(GitHub Pages 등)입니다. 무로그인 즉시 모드와 내 키는 그대로 동작하고, 서버 프록시만 Vercel·Cloud Run처럼 API가 함께 배포된 곳에서 동작합니다.', 'This is a static host (GitHub Pages etc.). Instant mode and your own key work as-is; only the server proxy needs a deployed API such as Vercel or Cloud Run.'))}</p>` : ''}
+            ${s.transport === 'byok' ? `<div class="field">
+              <label for="set-engine">${esc(t(lang, 'settings.engine'))}</label>
+              <select id="set-engine" data-action="set:engine">
+                ${[['auto', t(lang, 'settings.engineAuto')], ['deepgram', t(lang, 'settings.engineDeepgram')], ['cloudflare', t(lang, 'settings.engineCloudflare')], ['openai', t(lang, 'settings.engineOpenai')]].map(([id, label]) => `<option value="${id}" ${(s.sttEngine || 'auto') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+              </select>
+              <p class="fhint">${esc(t(lang, 'settings.engineHint'))}</p>
+            </div>` : ''}
+          </div>
+        </details>
       </div>
 
-      ${s.transport === 'instant' || !s.transport ? `
+      ${instant ? `
       <div class="field">
         <label for="set-local-stt">${esc(L(lang, '이 기기 전사 엔진', 'On-device speech engine'))}</label>
         <select id="set-local-stt" data-action="set:localStt">
@@ -172,15 +191,6 @@ function settingsModal(state, lang) {
         </select>
         <p class="fhint">${esc(L(lang, '파일 업로드는 이 모델로 전사합니다. 마이크 녹음은 브라우저 받아쓰기가 되면 그 결과를 바로 씁니다(둘 다 기기 안에서만).', 'Uploaded files use this model. Live recording uses the browser’s built-in dictation when available. Both stay on this device.'))}</p>
       </div>` : ''}
-
-      ${s.transport === 'puter' ? '' : `
-      <div class="field">
-        <label for="set-engine">${esc(t(lang, 'settings.engine'))}</label>
-        <select id="set-engine" data-action="set:engine">
-          ${[['auto', t(lang, 'settings.engineAuto')], ['deepgram', t(lang, 'settings.engineDeepgram')], ['cloudflare', t(lang, 'settings.engineCloudflare')], ['openai', t(lang, 'settings.engineOpenai')]].map(([id, label]) => `<option value="${id}" ${(s.sttEngine || 'auto') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
-        </select>
-        <p class="fhint">${esc(t(lang, 'settings.engineHint'))}</p>
-      </div>`}
 
       ${s.transport === 'byok' && ['auto', 'openai'].includes(s.sttEngine || 'auto') ? `
       <div class="field">
@@ -213,7 +223,7 @@ function settingsModal(state, lang) {
       </div>` : ''}
 
       <div class="two">
-        ${['auto', 'openai'].includes(s.sttEngine || 'auto') || s.transport === 'puter' ? `<div class="field">
+        ${['auto', 'openai'].includes(s.sttEngine || 'auto') && s.transport === 'byok' ? `<div class="field">
           <label for="set-stt">${esc(t(lang, 'settings.stt'))}</label>
           <select id="set-stt">
             ${['gpt-4o-transcribe-diarize', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe*', 'whisper-1'].map((m) => `<option value="${m.replace('*', '')}" ${s.sttModel === m.replace('*', '') ? 'selected' : ''}>${m}</option>`).join('')}
@@ -615,15 +625,20 @@ function exportModal(state, lang) {
   const body = `
     ${head(lang, t(lang, 'exp.title'), '')}
     <div class="m-body">
+      <div class="sub"><span>${esc(L(lang, '제출·보관용', 'To submit or keep'))}</span></div>
       <div class="exp-grid">
-        <button class="exp-item" data-action="export:docview">${icon('doc', 'sm')}<span>${esc(t(lang, 'exp.preview'))}</span></button>
-        <button class="exp-item" data-action="export:print">${icon('print', 'sm')}<span>${esc(t(lang, 'exp.print'))}</span></button>
-        <button class="exp-item" data-action="export:doc">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.word'))}</span></button>
-        <button class="exp-item" data-action="export:md">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.md'))}</span></button>
-        <button class="exp-item" data-action="export:txt">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.txt'))}</span></button>
-        ${mode !== 'counseling' ? `<button class="exp-item" data-action="export:csv">${icon('table', 'sm')}<span>${esc(mode === 'research' ? L(lang, 'CSV 코딩표', 'CSV codebook') : L(lang, 'CSV 표', 'CSV table'))}</span></button>` : ''}
-        <button class="exp-item" data-action="export:json">${icon('doc', 'sm')}<span>${esc(L(lang, 'JSON (.json)', 'JSON (.json)'))}</span></button>
-        <button class="exp-item" data-action="export:copy">${icon('copy', 'sm')}<span>${esc(t(lang, 'exp.copy'))}</span></button>
+        <button class="exp-item" data-action="export:docview">${icon('doc', 'sm')}<span>${esc(t(lang, 'exp.preview'))}<i>${esc(L(lang, '화면에서 먼저 확인', 'Check it on screen first'))}</i></span></button>
+        <button class="exp-item" data-action="export:print">${icon('print', 'sm')}<span>${esc(t(lang, 'exp.print'))}<i>${esc(L(lang, '서명·종이 보관', 'Sign and file on paper'))}</i></span></button>
+        <button class="exp-item" data-action="export:doc">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.word'))}<i>${esc(L(lang, '기관 양식에 붙여넣기', 'Paste into your agency form'))}</i></span></button>
+        <button class="exp-item" data-action="export:copy">${icon('copy', 'sm')}<span>${esc(t(lang, 'exp.copy'))}<i>${esc(L(lang, '메일·메신저로 바로', 'Straight into mail or chat'))}</i></span></button>
+      </div>
+
+      <div class="sub"><span>${esc(L(lang, '다른 프로그램으로', 'For other tools'))}</span></div>
+      <div class="exp-grid">
+        <button class="exp-item" data-action="export:md">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.md'))}<i>${esc(L(lang, '노션·옵시디언', 'Notion · Obsidian'))}</i></span></button>
+        <button class="exp-item" data-action="export:txt">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.txt'))}<i>${esc(L(lang, '어디서나 열리는 글', 'Plain text anywhere'))}</i></span></button>
+        ${mode !== 'counseling' ? `<button class="exp-item" data-action="export:csv">${icon('table', 'sm')}<span>${esc(mode === 'research' ? L(lang, 'CSV 코딩표', 'CSV codebook') : L(lang, 'CSV 표', 'CSV table'))}<i>${esc(L(lang, '엑셀에서 열기', 'Open in Excel'))}</i></span></button>` : ''}
+        <button class="exp-item" data-action="export:json">${icon('doc', 'sm')}<span>${esc(L(lang, 'JSON (.json)', 'JSON (.json)'))}<i>${esc(L(lang, '백업·자동화', 'Backup · automation'))}</i></span></button>
       </div>
       <p class="fhint">${esc(t(lang, 'exp.printHint'))}</p>
     </div>`;

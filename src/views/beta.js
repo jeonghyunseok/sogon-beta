@@ -78,15 +78,13 @@ export function betaModal(state) {
         <div class="bs-credits">
           <div class="bcr ${snap.unlimited ? 'unlimited' : ''}">
             ${snap.unlimited
-              ? `<b>${esc(L(lang, '무제한', 'Unlimited'))}</b><i>${snap.kind === 'puter'
-                ? esc(L(lang, '무료 AI · 이용료 0원', 'Free AI · no fee'))
-                : snap.kind === 'instant'
-                  ? esc(L(lang, '로그인 없이 · 이용료 0원', 'No login · no fee'))
-                  : esc(L(lang, '내 키로 호출 · 요금은 OpenAI 계정', 'Calls with your key · billed by OpenAI'))}</i>`
+              ? `<b>${esc(L(lang, '무제한', 'Unlimited'))}</b><i>${snap.kind === 'instant'
+                ? esc(L(lang, '로그인 없이 · 이용료 0원', 'No login · no fee'))
+                : esc(L(lang, '내 키로 호출 · 요금은 OpenAI 계정', 'Calls with your key · billed by OpenAI'))}</i>`
               : `<b>${snap.left} / ${snap.freeRuns}</b><i>${esc(L(lang, '무료 실행 남음', 'free runs left'))}</i>`}
             <span class="bcr-dots">${dots}</span>
           </div>
-          <p class="bs-hint">${esc(L(lang, '무료 AI를 쓰면 키를 넣지 않아도 됩니다. 무료 횟수는 서버 키(프록시)를 쓸 때만 셉니다.', 'The free AI needs no key. The free-run count applies only when the deployment uses its own server key.'))}</p>
+          <p class="bs-hint">${esc(L(lang, '즉시 모드는 키도 로그인도 없이 이 기기에서 전사하고, 비식별화한 글만 무료 AI로 정리합니다. 무료 횟수는 서버 키(프록시)를 쓸 때만 셉니다.', 'Instant mode transcribes on this device with no key or login, and only redacted text goes to the free AI. The free-run count applies only when the deployment uses its own server key.'))}</p>
         </div>
       </div>
 

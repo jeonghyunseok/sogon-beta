@@ -55,9 +55,9 @@ export function onboarding(state) {
 
       ${sogonSays({
         name: currentCharacter().name[lang],
-        text: L(lang, '오늘 기록, 편하게 정리해 볼까요?', 'Shall we put today’s record in order?'),
+        text: state.heroLine || L(lang, '오늘 기록, 편하게 정리해 볼까요?', 'Shall we put today’s record in order?'),
         size: 68,
-        state: state.heroSay || 'idle',
+        state: state.heroSay || (state.busy ? 'think' : state.rec && state.rec.active ? 'listen' : 'idle'),
         lang,
       })}
 
@@ -216,6 +216,11 @@ export function workbench(state) {
                 ${icon(state.rec.paused ? 'play' : 'pause', 'sm')}
                 <span>${esc(state.rec.paused ? L(lang, '이어서 녹음', 'Resume') : L(lang, '일시정지', 'Pause'))}</span>
               </button>` : ''}
+              ${state.rec && state.rec.active ? `<button class="btn mark-btn" data-action="rec:mark" title="${esc(L(lang, '지금이 중요하다 싶으면 눌러 두세요. 나중에 그 지점으로 바로 갑니다.', 'Tap when something matters — you can jump back to it later.'))}">
+                ${icon('bookmark', 'sm')}
+                <span>${esc(L(lang, '중요 순간', 'Mark this'))}</span>
+                <em class="mark-n" id="rec-mark-n">${(state.rec && state.rec.marks ? state.rec.marks.length : 0) || ''}</em>
+              </button>` : ''}
               <span class="timer ${state.rec && state.rec.paused ? 'dim' : ''}" id="rec-timer">${state.rec && state.rec.label ? esc(state.rec.label) : '00:00'}</span>
               ${state.rec && state.rec.paused ? `<span class="rec-state">${icon('pause', 'xs')} ${esc(L(lang, '일시정지됨', 'Paused'))}</span>` : ''}
             </div>
@@ -307,7 +312,7 @@ function analysisSource(state, s) {
     ? L(lang, '이 기기 초안 · 규칙 기반', 'On-device draft · rule-based')
     : engine === 'pollinations'
       ? L(lang, '무료 AI 초안', 'Free AI draft')
-      : engine === 'puter' ? L(lang, '무료 AI 초안', 'Free AI draft') : (instant ? '' : L(lang, '모델 초안', 'Model draft'));
+      : (instant ? '' : L(lang, '모델 초안', 'Model draft'));
   return label ? `<span class="doc-src">${esc(label)}</span>` : '';
 }
 
@@ -389,7 +394,7 @@ function securityBar(state) {
     <span class="sb" id="lock-cd">${icon('clock', 'xs')} <span data-lock-cd>${esc(label)}</span></span>
     <span class="grow"></span>
     <button class="mini sb-audit" data-action="modal:audit">${icon('search', 'xs')}<span class="lbl">${esc(t(lang, 'toolbar.audit'))}</span></button>
-    <button class="mini" data-action="lock">${icon('lock', 'xs')} ${esc(t(lang, 'sec.lockNow'))}</button>
+    <button class="mini hide-sm" data-action="lock">${icon('lock', 'xs')} ${esc(t(lang, 'sec.lockNow'))}</button>
   </div>`;
 }
 
@@ -430,6 +435,39 @@ function analysisNotice(state, s) {
     <button class="btn ink" data-action="reanalyze" id="reanalyze-btn" disabled>
       ${icon('refresh', 'sm')} ${esc(L(lang, '다시 분석', 'Re-analyze'))}
     </button>
+  </div>`;
+}
+
+/** 다음 단계로 넘어가는 한 개의 버튼 — 지금 어디로 가야 하는지 늘 한 곳에. */
+function nextStepCta(state, s, mode, m) {
+  const lang = state.lang;
+  const orders = m.tabs.map((x) => x.id);
+  if (state.tab === 'verbatim') {
+    const nextId = orders.find((id) => id !== 'verbatim') || 'note';
+    const title = (m.tabs.find((x) => x.id === nextId) || {}).title?.[lang] || '';
+    return `<button class="btn ink cta-next" data-action="tab:${nextId}">
+      ${esc(L(lang, `다음: ${title}`, `Next: ${title}`))}
+      ${icon('arrowRight', 'xs')}</button>`;
+  }
+  if (state.tab !== 'coach' && mode === 'counseling') {
+    return `<button class="btn ink cta-next" data-action="modal:export">${esc(L(lang, '저장 · 내보내기', 'Save · export'))} ${icon('arrowRight', 'xs')}</button>`;
+  }
+  return '';
+}
+
+/** 녹음 중 표시해 둔 ‘중요 순간’ — 시간을 눌러 그 지점으로 이동합니다. */
+function marksBar(state, s) {
+  const lang = state.lang;
+  const marks = s.marks || [];
+  if (!marks.length) return '';
+  return `<div class="marks-bar">
+    <span class="mb-k">${icon('bookmark', 'xs')} ${esc(L(lang, '중요 순간', 'Key moments'))} <b>${marks.length}</b></span>
+    <div class="mb-list">
+      ${marks.map((mk) => `<span class="mb-chip">
+        <button data-action="mark:goto:${esc(mk.id)}" title="${esc(L(lang, '이 지점으로 이동', 'Jump to this point'))}">${esc(mk.label || `${String(Math.floor((mk.t || 0) / 60)).padStart(2, '0')}:${String(Math.floor((mk.t || 0) % 60)).padStart(2, '0')}`)}</button>
+        <button class="mb-x" data-action="mark:del:${esc(mk.id)}" aria-label="${esc(L(lang, '표시 지우기', 'Remove mark'))}">${icon('x', 'xs')}</button>
+      </span>`).join('')}
+    </div>
   </div>`;
 }
 
@@ -512,6 +550,7 @@ export function sessionView(state) {
       ${m.tabs.map((tab) => tabBtn(state, tab.id, tab.title[lang], metaFor(tab.id), shortFor(tab.id))).join('')}
     </div>
 
+    ${marksBar(state, s)}
     ${securityBar(state)}
     ${analysisNotice(state, s)}
     ${state.audio && state.audio.sessionId === s.id && state.tab === 'verbatim' ? audioBar(state) : ''}
@@ -554,6 +593,7 @@ export function sessionView(state) {
         ${state.tab === 'coach' ? '' : `<button class="mini" data-action="reanalyze" title="${esc(L(lang, '축어록을 고친 뒤 초안을 다시 만듭니다', 'Re-draft the note after you edit the transcript'))}">${icon('refresh', 'xs')} ${esc(t(lang, 'toolbar.reanalyze'))}</button>`}
         <button class="mini" data-action="copy">${icon('copy', 'xs')} ${esc(t(lang, 'exp.copy'))}</button>
         <button class="mini" data-action="modal:export">${icon('print', 'xs')} ${esc(t(lang, 'exp.print'))}</button>
+        ${nextStepCta(state, s, mode, m)}
       </div>
     </div>
   </section>`;

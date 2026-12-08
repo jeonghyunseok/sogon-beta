@@ -1,6 +1,6 @@
 # Terms of Service
 
-Effective 7 December 2026 · Version 0.9.3 (free open beta)
+Effective 8 December 2026 · Version 0.9.4 (free open beta)
 
 ## 1. Purpose
 

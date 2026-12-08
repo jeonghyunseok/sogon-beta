@@ -17,6 +17,9 @@ async def main():
         # 1) proxy 설정
         await pg.click('[data-action="modal:settings"]')
         await pg.wait_for_timeout(200)
+        if not await pg.evaluate("() => !!document.querySelector('details.adv')?.open"):
+            await pg.click("details.adv > summary")
+            await pg.wait_for_timeout(200)
         await pg.click('[data-action="set:transport:proxy"]')
         await pg.wait_for_timeout(200)
         await pg.fill("#set-proxy", "http://127.0.0.1:8801/api")

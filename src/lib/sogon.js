@@ -1,5 +1,6 @@
 /**
- * 참새 · 두더지 · 티라노 — 브랜드 캐릭터 3종 (손그림 스케치 일러스트)
+ * 토리 · 모아 · 도담 — 브랜드 캐릭터 3종 (손그림 스케치 일러스트)
+ *   내부 키(sparrow/mole/trex)는 저장값 호환을 위해 그대로 두고, 화면 이름만 고유 이름을 씁니다.
  * ------------------------------------------------------------------
  * 코드로 도형을 조합하지 않고, 잉크 펜 + 수채 터치로 그린 일러스트를
  * 투명 WebP(data URI)로 넣었습니다(src/lib/art-characters.js 자동 생성).
@@ -12,7 +13,7 @@
  *   done    : 완료 (작게 튀어오르고 반짝임)
  *   wave    : 인사 (좌우로 두 번 흔들기)
  *
- * setCharacter('sparrow' | 'mole' | 'trex') 로 앱 전체의 캐릭터를 바꿉니다.
+ * setCharacter('sparrow' | 'mole' | 'trex') 로 앱 전체의 캐릭터를 바꿉니다(표시 이름: 토리 · 모아 · 도담).
  * 예전 저장값(sogon/daon/mono)은 새 캐릭터로 자동 대응합니다.
  */
 import { CHAR_ART } from './art-characters.js';
@@ -25,41 +26,139 @@ const LEGACY = { sogon: 'sparrow', daon: 'mole', mono: 'trex' };
 export const CHARACTERS = {
   sparrow: {
     id: 'sparrow',
-    name: { ko: '참새', en: 'Sparrow' },
+    name: { ko: '토리', en: 'Tori' },
     role: { ko: '다정한 기본 파트너', en: 'The warm default partner' },
-    desc: { ko: '붉은 갈색 머리 · 크림 배 · 주황 부리', en: 'Chestnut cap · cream belly · orange beak' },
+    desc: {
+      ko: '먼저 곁에 앉아 주는 다정한 파트너. 말이 많지 않아도 괜찮다고, 한 줄씩 같이 보자고 조용히 말해 줍니다.',
+      en: 'The warm one who sits beside you first. She quietly reminds you that you need not say much — one line at a time.',
+    },
     accent: '#E4833C',
     ink: '#2A1F18',
     lines: {
-      ko: ['한 줄씩 같이 정리해요.', '오늘도 수고했어요.', '가릴 건 먼저 가릴게요.'],
-      en: ['Let’s take it line by line.', 'You did well today.', 'I’ll redact first.'],
+      ko: [
+        '오늘도 여기 앉아 있을게요.',
+        '한 줄씩 천천히 같이 볼까요?',
+        '말이 많지 않아도 괜찮아요.',
+        '방금 그 말, 마음에 남네요.',
+        '숨 한 번 고르고 시작해요.',
+        '가릴 건 제가 먼저 가릴게요.',
+        '잘한 건 꼭 챙겨 적어 둘게요.',
+        '힘들었던 부분부터 짚어 봐요.',
+        '끝나면 따뜻한 차 한 잔 어때요?',
+        '오늘 수고한 나를 칭찬해요.',
+      ],
+      en: [
+        'I’ll be right here today too.',
+        'Shall we look at one line at a time?',
+        'You don’t have to say much.',
+        'That last sentence stayed with me.',
+        'Take a breath, then we start.',
+        'I’ll hide the names first.',
+        'I’ll make sure the good parts get written down.',
+        'Let’s start with the hard part.',
+        'Tea when we’re done?',
+        'Be kind to yourself today.',
+      ],
     },
   },
   mole: {
     id: 'mole',
-    name: { ko: '두더지', en: 'Mole' },
+    name: { ko: '모아', en: 'Moa' },
     role: { ko: '꼼꼼한 탐색 파트너', en: 'The careful digger' },
-    desc: { ko: '차콜 털 · 분홍 코 · 동근 앞발', en: 'Charcoal fur · pink nose · round paws' },
+    desc: {
+      ko: '작은 단서를 놓치지 않는 관찰자. 조용히 파고들어 회기의 맥락을 한 겹씩 모아 줍니다.',
+      en: 'A quiet observer who never misses a small clue. Digs in and gathers the context of the session, one layer at a time.',
+    },
     accent: '#E08E93',
     ink: '#241D1B',
     lines: {
-      ko: ['조용히 파고들어 볼까요.', '작은 단서부터 찾아볼게요.', '천천히, 깊이 들어가요.'],
-      en: ['Let’s dig in quietly.', 'Start with the small clues.', 'Slow and deep.'],
+      ko: [
+        '조용히 파고들어 볼게요.',
+        '작은 단서부터 모아 둘게요.',
+        '말과 말 사이가 더 중요할 때가 있어요.',
+        '세 번째 발화, 다시 볼까요?',
+        '반복되는 단어를 표시해 뒀어요.',
+        '서두르지 않아도 다 보여요.',
+        '빈 곳이 어디인지 같이 찾아봐요.',
+        '기록은 정직하게 남길게요.',
+        '오늘은 한 겹만 더 들어가 볼까요.',
+        '조용한 회기일수록 이야기가 많아요.',
+      ],
+      en: [
+        'I’ll dig in quietly.',
+        'I’ll gather the small clues first.',
+        'The space between sentences matters.',
+        'Shall we reread the third turn?',
+        'I marked the words that repeat.',
+        'No rush — I see all of it.',
+        'Let’s find where the gap is.',
+        'I’ll keep the record honest.',
+        'One layer deeper today?',
+        'Quiet sessions hold the most.',
+      ],
     },
   },
   trex: {
     id: 'trex',
-    name: { ko: '티라노', en: 'T-Rex' },
+    name: { ko: '도담', en: 'Dodam' },
     role: { ko: '당찬 돌파 파트너', en: 'The bold one' },
-    desc: { ko: '세이지 그린 · 크림 배 · 둥근 등뼈', en: 'Sage green · cream belly · round spikes' },
+    desc: {
+      ko: '망설이면 먼저 문을 열어 주는 돌파형. 쟁점부터 잡고 근거를 함께 확인하며 끝까지 갑니다.',
+      en: 'The bold one who opens the door when you hesitate. Grabs the issue first, checks the evidence with you, and finishes.',
+    },
     accent: '#7E9B4A',
     ink: '#1E2A18',
     lines: {
-      ko: ['쟁점부터 잡고 가죠.', '한 번에 하나씩!', '근거를 같이 확인해요.'],
-      en: ['Let’s grab the issue first.', 'One thing at a time!', 'We’ll check the evidence.'],
+      ko: [
+        '쟁점부터 잡고 갑시다.',
+        '한 번에 하나씩, 확실하게!',
+        '망설이면 제가 먼저 열게요.',
+        '근거, 같이 확인해요.',
+        '여기서 멈추면 아까워요.',
+        '오늘 할 일 세 개만 골라요.',
+        '안 되는 건 안 된다고 적어요.',
+        '다음 회기 계획부터 세워요.',
+        '끝까지 해 봅시다, 제가 옆에 있어요.',
+        '잘하고 있어요. 진짜로요.',
+      ],
+      en: [
+        'Let’s grab the issue first.',
+        'One thing at a time — done right.',
+        'If you hesitate, I’ll open the door.',
+        'Let’s check the evidence together.',
+        'Stopping here would be a waste.',
+        'Pick just three things today.',
+        'If it doesn’t work, we say so.',
+        'Let’s plan the next session now.',
+        'We finish this — I’m right here.',
+        'You’re doing well. Truly.',
+      ],
     },
   },
 };
+
+/** 지금 캐릭터의 대사 목록(언어별). */
+export function linePool(id, lang) {
+  const c = CHARACTERS[LEGACY[id]] || CHARACTERS[id] || currentCharacter();
+  return (lang === 'en' ? c.lines.en : c.lines.ko) || [];
+}
+
+const LAST_LINE = {};
+
+/**
+ * 직전 대사와 겹치지 않는 다음 한마디.
+ * 캐릭터·언어별로 마지막 대사를 기억해, 연달아 눌러도 같은 말이 반복되지 않습니다.
+ */
+export function nextLine(id, lang, prevText) {
+  const key = `${(CHARACTERS[id] ? id : CURRENT)}|${lang}`;
+  const pool = linePool(id, lang);
+  if (!pool.length) return '';
+  const avoid = prevText || LAST_LINE[key] || '';
+  const options = pool.filter((line) => line !== avoid);
+  const pick = options[Math.floor(Math.random() * options.length)] || pool[0];
+  LAST_LINE[key] = pick;
+  return pick;
+}
 
 export function setCharacter(id) {
   const key = LEGACY[id] || id;

@@ -66,7 +66,7 @@ async def main():
             "start-mac.command", "start-windows.bat", "serve.py", "vercel.json",
             "api/health.js", "api/audio/transcriptions.js", "api/chat/completions.js",
             "supabase/schema.sql", "LEGAL.md", "BETA-GUIDE.md", "package.json",
-            "legal/privacy.ko.md", "src/services/puter.js", "build.py",
+            "legal/privacy.ko.md", "src/lib/pipeline.js", "build.py",
         ]
         missing = [p for p in required if not os.path.exists(os.path.join(KIT, p))]
         ok(not missing, "required files present", str(missing))
@@ -108,7 +108,7 @@ async def main():
             ok(sw == 200, "service worker file served", str(sw))
             reg = await page.evaluate("async () => !!(await navigator.serviceWorker.getRegistration())")
             ok(reg, "service worker registers")
-            ok(not any("js.puter.com" in c for c in cons), "no CDN errors on load", str(cons[:2]))
+            ok(not cons, "no console errors on load", str(cons[:2]))
 
             print("3. Vercel 함수 (브라우저에서 import 해서 호출)")
             health = await page.evaluate("""async () => {

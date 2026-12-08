@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS = {
   lang: 'ko',
   // 기록 모드: counseling | research | legal | hr | edu
   mode: 'counseling',
-  // 1순위: 무로그인 즉시 모드(로그인·키 없음) → 원하면 무료 AI(Puter) · 내 키(BYOK) · 자체 서버
+  // 기본: 무로그인 즉시 모드(로그인·키 없음) → 원하면 내 키(BYOK) · 자체 서버
   transport: 'instant',
   // 로컬 Whisper 크기: tiny(빠름) | base(정확) — 한국어는 base 가 기본
   localSttSize: 'base',
@@ -54,15 +54,25 @@ export const DEFAULT_SETTINGS = {
   numberingDefault: true,
 };
 
+// 지원하는 연결 방식. 예전 버전의 'puter'(무료 AI 로그인)처럼 더 이상 없는 값은
+// 무로그인 즉시 모드로 되돌립니다 — 사용자가 캐시를 지우지 않아도 바로 적용됩니다.
+export const TRANSPORTS = ['instant', 'byok', 'proxy'];
+
+export function normalizeTransport(value) {
+  return TRANSPORTS.includes(value) ? value : 'instant';
+}
+
 /**
  * 비민감 설정만 평문(localStorage)으로 읽습니다.
  * API 키·비식별화 사전·회기 초안은 lib/crypto.js 금고에서 꺼냅니다(부팅 시 비동기).
  */
 export function loadSettings() {
   const stored = safe.json(window.localStorage, KEY_SETTINGS, {}) || {};
-  return {
+  const transport = normalizeTransport(stored.transport);
+  const settings = {
     ...DEFAULT_SETTINGS,
     ...stored,
+    transport,
     customPii: { ko: [], en: [] },
     noteFormat: { ...DEFAULT_SETTINGS.noteFormat, ...(stored.noteFormat || {}) },
     apiKey: '',
@@ -70,6 +80,11 @@ export function loadSettings() {
     cfAccountId: '',
     cfToken: '',
   };
+  if (stored.transport !== transport) {
+    // 예전 버전이 남긴 연결 방식은 이 기기에 바로 덮어써 둡니다(다음 부팅부터 조용히).
+    saveSettings(settings);
+  }
+  return settings;
 }
 
 export function saveSettings(settings) {

@@ -7,7 +7,7 @@
  *   - 페이지 이동: 네트워크 우선 → 실패하면 저장된 화면
  *   - 정적 파일: 캐시 우선 → 없으면 네트워크
  */
-const VERSION = 'sogon-v0.9.3';
+const VERSION = 'sogon-v0.9.4';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {

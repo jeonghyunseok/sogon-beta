@@ -208,6 +208,9 @@ async def main():
             print("5. 설정 · 캐릭터 — 프록시 경고와 무료 AI 유지")
             await page.click('[data-action="modal:settings"]')
             await page.wait_for_timeout(400)
+            if not await page.evaluate("() => !!document.querySelector('details.adv')?.open"):
+                await page.click("details.adv > summary")
+                await page.wait_for_timeout(250)
             modal = await page.inner_text(".modal")
             ok("정적 호스팅" in modal and "Vercel" in modal, "proxy option explains static hosting", "")
             await page.click('[data-action="set:transport:proxy"]')

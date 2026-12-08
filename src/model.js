@@ -45,6 +45,8 @@ export function blankSession(lang, mode = 'counseling') {
     counselor: m.roles.k.label[lang],
     summary: '',
     pii: [],
+    // 녹음 중 ‘중요 순간’ 표시 — { id, t(초), label('MM:SS') }
+    marks: [],
     turns: [],
     note: withIds({ headline: '', chief: '', focus: '', s: [], o: [], a: [], p: [], response: [], emotions: [], interventions: [], risk: '', next: [], consentNote: '' }, ['s', 'o', 'a', 'p', 'response'], ['next']),
     concept: { headline: '', sections: [], questions: [] },

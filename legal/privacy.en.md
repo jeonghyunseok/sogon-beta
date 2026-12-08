@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Effective 7 December 2026 · Version 0.9.3 (free open beta)
+Effective 8 December 2026 · Version 0.9.4 (free open beta)
 
 Sogon ("the service") is a web application that helps counselors turn a session recording into a verbatim transcript, a progress note and a conceptualization draft. It handles clinical material, so this document starts with what the service does and does not receive.
 
@@ -13,7 +13,6 @@ Sogon ("the service") is a web application that helps counselors turn a session 
 - Analysis receives redacted text only, sent to a free AI (Pollinations). If it does not answer or is rate-limited, no text is sent and an on-device rule engine drafts the note.
 - Session audio and transcripts are not stored on the operator's servers.
 - Draft notes, your API key and your redaction list live only in your browser, encrypted with AES-GCM 256.
-- The Puter free AI is used only when you choose it in the settings, and only that path shows a sign-in window once.
 - No advertising or behavioural tracking, and no cookie-based profiling.
 - During the free beta there is no account, payment or usage database turned on by default.
 
@@ -42,7 +41,6 @@ The default setting is **no-login instant mode**.
 - **Audio to text**: the audio file is transcribed on this device by a Whisper model running in the browser (downloaded once and cached). The file itself is not sent. Only the model files are downloaded from a public CDN (Hugging Face / jsDelivr); those requests contain no session content.
 - **Live dictation**: the browser's built-in speech recognition is used. That feature may rely on the browser or operating system vendor's speech service (for example Google or Apple), so **audio may leave the device** and that vendor's policy applies. To keep audio on the device, leave live dictation off and use file upload (on-device transcription).
 - **Text analysis**: only redacted text is sent to the free AI (Pollinations, text.pollinations.ai). On 402, 429, timeout or offline, nothing is sent and the on-device rule engine drafts the note.
-- **Puter free AI (optional)**: only when you choose it. A sign-in window appears once and the session stays on Puter's domain.
 - To avoid the free AI entirely, choose **your own key (BYOK)**, **your own server**, or instant mode with local analysis.
 
 ### 2.4 What is never collected
@@ -60,7 +58,6 @@ The service calls the following providers, and only when you start processing in
 | Pollinations (text.pollinations.ai, default free AI) | Redacted text | Text generation (note and conceptualization drafts) | From your browser over HTTPS when you press analyze (nothing sent if it fails) |
 | Browser/OS speech provider (e.g. Google, Apple) | Microphone audio | Live dictation | When live dictation is on, handled by the browser |
 | Hugging Face / jsDelivr (CDN) | Model file requests (no session content) | Download the in-browser transcription model | First file transcription (one download) |
-| Puter Technologies (USA, optional) | Audio, redacted text | Free speech recognition and text generation | Only when you choose Puter in the settings |
 | OpenAI, L.L.C. (USA) | Audio (transcription), redacted text (analysis) | Speech recognition, text generation | Only when you choose your own key or your own server, over HTTPS |
 | Vercel Inc. (USA) | Request bodies (transient), access logs | Web hosting, serverless execution | When you open or use the service |
 | Supabase Inc. (USA, optional) | Account email, credit balance, usage counts | Beta credit accounting | Only if the operator turns on accounts |

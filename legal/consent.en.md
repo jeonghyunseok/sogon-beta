@@ -1,6 +1,6 @@
 # Client Consent for Recording and Transcription
 
-Version 0.9.3 · 7 December 2026
+Version 0.9.4 · 8 December 2026
 
 This form is for the counselor to explain recording and transcription assistance and to obtain consent. Read the explanation aloud, check that the client understands, then sign.
 

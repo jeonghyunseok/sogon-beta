@@ -2,7 +2,7 @@
  * 긴 녹음 → 16kHz 모노 WAV 청크
  * ------------------------------------------------------------------
  * 50분 회기(m4a 25~50MB)는 어느 경로로도 한 번에 들어가지 않습니다.
- *   · 무료 AI(Puter) 25MB · Vercel 프록시 4.5MB/60초 · OpenAI 전사 25MB
+ *   · Vercel 프록시 4.5MB/60초 · OpenAI 전사 25MB
  *   · OpenAI 화자분리 모델은 출력 2,000토큰 상한이라 50분을 한 번에 못 담습니다.
  *
  * 그래서 브라우저 안에서(음성은 서버로 보내지 않습니다):
@@ -21,7 +21,6 @@ const HEADER_BYTES = 44;
 /** 엔진별 청크 한도 — 초와 바이트 중 작은 쪽으로 자릅니다. */
 export const CHUNK_LIMITS = {
   openai: { maxSeconds: 600, maxBytes: 20 * 1024 * 1024 },      // 10분 · 25MB 한도
-  puter: { maxSeconds: 600, maxBytes: 20 * 1024 * 1024 },       // 10분 · 25MiB 한도
   proxy: { maxSeconds: 600, maxBytes: 3.5 * 1024 * 1024 },      // Vercel 4.5MB 본문
   deepgram: { maxSeconds: 1200, maxBytes: 90 * 1024 * 1024 },   // 2GB 한도, 20분씩
   cloudflare: { maxSeconds: 600, maxBytes: 20 * 1024 * 1024 },

@@ -137,7 +137,7 @@ async def main():
               const plans = {
                 instant: P.enginePlan({ transport: 'instant' }),
                 noTransport: P.enginePlan({}),
-                puter: P.enginePlan({ transport: 'puter' }),
+                legacyFreeAi: P.enginePlan({ transport: 'puter' }),
                 openai: P.enginePlan({ transport: 'byok', apiKey: 'k' }),
                 deepgram: P.enginePlan({ transport: 'byok', deepgramKey: 'd' }),
                 autoBoth: P.enginePlan({ transport: 'byok', apiKey: 'k', deepgramKey: 'd' }),
@@ -149,7 +149,7 @@ async def main():
             }""")
             ok(r["instant"][0] == "instant", "no-login instant mode is the on-device engine", str(r["instant"]))
             ok(r["noTransport"][0] == "instant", "missing transport defaults to instant", str(r["noTransport"]))
-            ok(r["puter"][0] == "puter", "optional free AI uses Puter")
+            ok(r["legacyFreeAi"][0] == "instant", "legacy free-AI transport falls back to instant (no login)", str(r["legacyFreeAi"]))
             ok(r["openai"][0] == "openai" and r["openai"][1] == "openai", "OpenAI key → OpenAI path", str(r["openai"]))
             ok(r["deepgram"][0] == "deepgram" and r["deepgram"][1] == "deepgram", "Deepgram key → diarized verbatim path", str(r["deepgram"]))
             ok(r["autoBoth"][0] == "deepgram", "auto prefers the diarizing engine", str(r["autoBoth"]))

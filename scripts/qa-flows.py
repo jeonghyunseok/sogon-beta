@@ -407,7 +407,7 @@ async def phase_mobile(b, ctx):
     await page.click('.top [data-action="modal:menu"]')
     await page.wait_for_timeout(350)
     menu = await page.inner_text(".modal")
-    for label in ("비식별화 사전", "연결 설정", "보안", "요금제", "무료 베타 안내", "앱으로 설치", "화면 잠금"):
+    for label in ("비식별화 사전", "설정", "보안", "요금제", "무료 베타 안내", "앱으로 설치", "화면 잠금"):
         ok(label in menu, f"더보기 — {label}")
     await shot(page, "51-mobile-menu")
     await close_modal(page)

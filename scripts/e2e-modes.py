@@ -132,7 +132,7 @@ async def main():
         await close_modal(page)
         await page.click('[data-action="new"]')
         await page.wait_for_timeout(350)
-        ok("두더지" in await page.inner_text(".says-name"), "start screen switched to Mole", await page.inner_text(".says-name"))
+        ok("모아" in await page.inner_text(".says-name"), "start screen switched to Moa", await page.inner_text(".says-name"))
         before = await page.inner_text(".says-b p")
         await page.click(".says .sogon")
         await page.wait_for_timeout(250)

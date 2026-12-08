@@ -5,10 +5,10 @@
  *   instant : 로그인·키 없이 — 음성은 이 브라우저에서, 분석은 Pollinations(실패 시 로컬)
  *   byok    : 브라우저 → api.openai.com  (키는 이 브라우저 밖으로 나가지 않음)
  *   proxy   : 브라우저 → 내 서버(server/app.py) → OpenAI (키는 서버 환경변수)
- *   puter   : 원하는 사용자만 고르는 무료 AI(Puter 로그인 1회)
  *
  * 음성은 ① 전사 단계에서만 외부로 나가고, ② 텍스트 분석에는 마스킹된 발화만 보냅니다.
  * 즉시 모드의 로컬 전사·로컬 분석은 어디로도 나가지 않습니다.
+ * 로그인 창이 뜨는 경로는 없습니다(무료 AI 로그인 연동은 v0.9.4에서 제거).
  */
 
 const OPENAI = 'https://api.openai.com/v1';
@@ -22,15 +22,6 @@ import { transcribeWhisper, SttError } from './stt-local.js';
 import { chatInstant, probeInstant, extractJson, InstantError } from '../services/instant.js';
 import { transcribeDeepgram, deepgramReady, deepgramUrl } from '../services/deepgram.js';
 import { transcribeCloudflare, cloudflareReady, cloudflareUrl } from '../services/cloudflare.js';
-
-import {
-  transcribe as puterTranscribe,
-  chat as puterChat,
-  preload as puterPreload,
-  isSignedIn as puterSignedIn,
-  models as PUTER_MODELS,
-  PuterError,
-} from '../services/puter.js';
 
 class ApiError extends Error {
   constructor(message, code, status) {
@@ -103,7 +94,6 @@ function networkError(e) {
 export function hasCredentials(settings) {
   if (!settings) return false;
   if (settings.transport === 'instant') return true; // 로그인·키 0번
-  if (settings.transport === 'puter') return true;   // 무료 AI — 키 없이 동작(첫 사용 시 로그인 1회)
   if (settings.transport === 'proxy') return true; // 서버에 키가 있는지는 health로 확인
   if (String(settings.apiKey || '').trim()) return true;
   if (deepgramReady(settings)) return true;
@@ -113,15 +103,15 @@ export function hasCredentials(settings) {
 
 /**
  * 설정 → 전사 엔진 계획.
- *   축어록(화자분리) = deepgram · 빠른 정리 = cloudflare · 기존 호환 = openai · 무료 체험 = puter
+ *   축어록(화자분리) = deepgram · 빠른 정리 = cloudflare · 기존 호환 = openai · 기본 = 이 기기(즉시)
  * 'auto' 는 있는 키를 안전하게 고릅니다(클라이언트 평문 노출 없음 — 키는 금고/서버에만).
  */
 export function enginePlan(settings) {
   const s = settings || {};
   const pref = ['deepgram', 'cloudflare', 'openai'].includes(s.sttEngine) ? s.sttEngine : 'auto';
-  // 무로그인 즉시 모드 — 음성은 브라우저 안에서만 처리합니다.
-  if (s.transport === 'instant' || !s.transport) return { engine: 'instant', chunk: 'instant', transport: 'instant' };
-  if (s.transport === 'puter') return { engine: 'puter', chunk: 'puter', transport: 'puter' };
+  // 기본·알 수 없는 값(예전 버전의 무료 AI 로그인 설정 등)은 모두 무로그인 즉시 모드입니다.
+  // 음성은 브라우저 안에서만 처리합니다.
+  if (s.transport !== 'byok' && s.transport !== 'proxy') return { engine: 'instant', chunk: 'instant', transport: 'instant' };
   if (s.transport === 'proxy') {
     // 정적 호스팅에서 상대 /api 는 405 — 자동으로 로컬(즉시) 전사로 내려앉습니다.
     if (proxyBlocked(s)) return { engine: 'instant', chunk: 'instant', transport: 'instant', fallbackFrom: 'proxy' };
@@ -154,12 +144,6 @@ export async function testConnection(settings) {
         // 분석 서버가 막혀 있어도 이 기기의 로컬 엔진으로 끝까지 동작합니다.
         return { ok: true, engine: 'instant', models: [], local: true, offline: true, note: e.message };
       }
-    }
-    if (settings.transport === 'puter') {
-      const p = await puterPreload();
-      let signedIn = false;
-      try { signedIn = await puterSignedIn(); } catch { signedIn = false; }
-      return { ok: true, engine: 'puter', signedIn, models: PUTER_MODELS, hasKey: Boolean(p) };
     }
     if (settings.transport === 'proxy') {
       assertProxyUsable(settings);
@@ -204,14 +188,6 @@ export async function testConnection(settings) {
 
 /** 한 청크를 선택된 엔진으로 전사합니다. */
 async function transcribeChunk({ chunk, settings, plan, lang, signal, onStage }) {
-  if (plan.engine === 'puter') {
-    try {
-      return await puterTranscribe({ blob: chunk.blob, filename: chunk.filename, lang });
-    } catch (e) {
-      throw e instanceof PuterError ? new ApiError(e.message, e.code) : e;
-    }
-  }
-
   if (plan.engine === 'deepgram') {
     if (!deepgramReady(settings)) throw new ApiError('Deepgram key is missing', 'no_key');
     try {
@@ -581,27 +557,6 @@ export async function analyze({ mode = 'counseling', turns, session, settings, l
     return analyzeInstantMode({ system, userContent, mode, turns, session, lang, format, signal, onStage, lines, who });
   }
 
-  // 1순위 — 무료 AI (Puter). 키도 서버도 없이 바로.
-  if (settings.transport === 'puter') {
-    let content;
-    try {
-      content = await puterChat({
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: userContent },
-        ],
-        model: settings.llmModel || PUTER_MODELS.chat,
-        temperature: mode === 'research' || mode !== 'counseling' ? 0.25 : 0.3,
-        json: true,
-      });
-    } catch (e) {
-      throw e instanceof PuterError ? new ApiError(e.message, e.code) : e;
-    }
-    const parsed = parseModelJson(content, lang);
-    if (onStage) onStage('analyzed');
-    return parsed;
-  }
-
   let res;
   try {
     res = await fetch(`${baseOf(settings)}/chat/completions`, {
@@ -665,21 +620,6 @@ export async function probeSuggest({ turns, session, settings, lang, focus, them
       out.__engine = 'local';
       return out;
     }
-  }
-
-  if (settings.transport === 'puter') {
-    let content;
-    try {
-      content = await puterChat({
-        messages: [{ role: 'system', content: system }, { role: 'user', content: userContent }],
-        model: settings.llmModel || PUTER_MODELS.chat,
-        temperature: 0.4,
-        json: true,
-      });
-    } catch (e) {
-      throw e instanceof PuterError ? new ApiError(e.message, e.code) : e;
-    }
-    return parseModelJson(content, lang);
   }
 
   let res;
@@ -792,24 +732,6 @@ export async function coach({ turns, session, settings, lang, angle, note, signa
       const res = suggestLocal({ ...session, turns }, L, { limit: 3 });
       return { cards: res.cards, __engine: 'local' };
     }
-  }
-
-  if (settings.transport === 'puter') {
-    let content;
-    try {
-      content = await puterChat({
-        messages: [
-          { role: 'system', content: coachPrompt(L, angle, note) },
-          { role: 'user', content: userContent },
-        ],
-        model: settings.llmModel || PUTER_MODELS.chat,
-        temperature: 0.4,
-        json: true,
-      });
-    } catch (e) {
-      throw e instanceof PuterError ? new ApiError(e.message, e.code) : e;
-    }
-    return toCoachCards(parseModelJson(content, L), L);
   }
 
   let res;

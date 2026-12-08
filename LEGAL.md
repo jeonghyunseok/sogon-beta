@@ -1,6 +1,6 @@
 # 소곤 · Sogon — 법적 문서 모음
 
-- 버전 0.9.3 · 시행일 2026-12-07
+- 버전 0.9.4 · 시행일 2026-12-08
 - 이 파일은 `legal/*.md`에서 자동 생성됩니다 (`python3 scripts/build-legal.py`).
 - 앱 안에서는 설정 · 첫 화면 하단의 링크로 같은 내용을 모달에서 읽을 수 있습니다.
 - 배포 전에 운영자 문의처(이메일)를 실제 주소로 바꾸세요. 현재는 "배포 페이지에 표시된 문의처"로 적혀 있습니다.
@@ -15,7 +15,7 @@
 
 # 개인정보 처리방침
 
-시행일: 2026년 12월 7일 · 버전 0.9.3 (무료 베타)
+시행일: 2026년 12월 8일 · 버전 0.9.4 (무료 베타)
 
 소곤(Sogon, 이하 "서비스")은 상담사가 회기 녹음을 축어록·상담일지·사례개념화 초안으로 정리하도록 돕는 웹 애플리케이션입니다. 서비스는 상담 기록이라는 민감한 정보를 다루므로, 무엇을 받고 무엇을 받지 않는지를 먼저 적습니다.
 
@@ -28,7 +28,6 @@
 - 분석에는 개인정보를 가린(비식별화한) 텍스트만 무료 AI(Pollinations)로 전송합니다. 응답이 없거나 한도에 걸리면 전송 없이 이 기기의 규칙 기반 엔진이 초안을 만듭니다.
 - 회기 음성과 축어록은 운영자의 서버에 저장하지 않습니다.
 - 작성 중인 기록 초안, API 키, 비식별화 사전은 이용자의 브라우저 안에만, AES-GCM 256으로 암호화되어 보관됩니다.
-- Puter 무료 AI는 설정에서 직접 고를 때만 쓰이며, 그 경로만 로그인 창이 한 번 뜹니다.
 - 광고·행태 추적 도구를 쓰지 않습니다. 쿠키를 이용한 프로파일링을 하지 않습니다.
 - 무료 베타 기간에는 계정·결제·이용 기록 데이터베이스가 기본으로 켜져 있지 않습니다.
 
@@ -57,7 +56,6 @@
 - **음성 → 글**: 오디오 파일은 브라우저 안의 Whisper 모델(처음 한 번 내려받아 캐시)로 이 기기에서 전사합니다. 파일 자체는 전송되지 않습니다. 모델 파일만 공개 CDN(Hugging Face/ jsDelivr)에서 내려받으며, 그 요청에는 회기 내용이 담기지 않습니다.
 - **마이크 실시간 받아쓰기**: 브라우저 내장 음성 인식(Web Speech)을 씁니다. 이 기능은 브라우저·운영체제 제공자(예: Google, Apple)의 음성 인식 서비스를 사용할 수 있어, **음성이 기기 밖으로 전송될 수 있습니다.** 해당 처리는 그 제공자의 정책을 따릅니다. 기기 밖으로 내보내지 않으려면 실시간 받아쓰기를 끄고 파일 업로드(기기 전사)를 쓰면 됩니다.
 - **텍스트 분석**: 비식별화가 끝난 텍스트만 무료 AI(Pollinations, text.pollinations.ai)로 보냅니다. 요청이 402·429·타임아웃·오프라인이면 보내지 않고 이 기기의 규칙 기반 엔진이 초안을 만듭니다.
-- **Puter 무료 AI(선택)**: 설정에서 직접 고를 때만 씁니다. 처음 한 번 로그인 창이 뜨고, 로그인 상태는 Puter 도메인에 남습니다.
 - 무료 AI를 쓰지 않으려면 설정에서 **내 키(BYOK)** 또는 **자체 서버**, 또는 즉시 모드(로컬 분석)를 고를 수 있습니다.
 
 ### 2.4 수집하지 않는 것
@@ -75,7 +73,6 @@
 | Pollinations (text.pollinations.ai, 무료 AI 기본 경로) | 비식별화된 텍스트 | 문장 생성(일지·개념화 초안) | 분석 버튼을 누를 때 브라우저에서 HTTPS로 직접(실패 시 전송 없음) |
 | 브라우저·운영체제 음성 인식 제공자 (예: Google, Apple) | 마이크 음성 | 실시간 받아쓰기 | 실시간 받아쓰기를 켰을 때 브라우저가 처리 |
 | Hugging Face / jsDelivr (CDN) | 모델 파일 요청(회기 내용 없음) | 브라우저 전사 모델 내려받기 | 파일 전사 시 모델 최초 1회 |
-| Puter Technologies (미국, 선택) | 음성, 비식별화된 텍스트 | 무료 음성 인식·문장 생성 | 설정에서 Puter를 골랐을 때 브라우저에서 직접 |
 | OpenAI, L.L.C. (미국) | 음성 파일(전사 단계), 비식별화된 텍스트(분석 단계) | 음성 인식, 문장 생성 | 내 키 또는 자체 서버를 골랐을 때 HTTPS로 전송 |
 | Vercel Inc. (미국) | 요청 본문(일시 처리), 접속 로그 | 웹 호스팅, 서버리스 실행 | 서비스 접속 시 |
 | Supabase Inc. (미국, 선택 사항) | 이메일 등 계정 정보, 크레딧 잔액, 사용 횟수 | 베타 크레딧 관리 | 운영자가 계정 기능을 켠 경우에만 |
@@ -144,7 +141,7 @@ OpenAI API로 전송된 데이터의 보관 기간과 학습 이용 여부는 Op
 
 ---
 
-Effective 7 December 2026 · Version 0.9.3 (free open beta)
+Effective 8 December 2026 · Version 0.9.4 (free open beta)
 
 Sogon ("the service") is a web application that helps counselors turn a session recording into a verbatim transcript, a progress note and a conceptualization draft. It handles clinical material, so this document starts with what the service does and does not receive.
 
@@ -157,7 +154,6 @@ Sogon ("the service") is a web application that helps counselors turn a session 
 - Analysis receives redacted text only, sent to a free AI (Pollinations). If it does not answer or is rate-limited, no text is sent and an on-device rule engine drafts the note.
 - Session audio and transcripts are not stored on the operator's servers.
 - Draft notes, your API key and your redaction list live only in your browser, encrypted with AES-GCM 256.
-- The Puter free AI is used only when you choose it in the settings, and only that path shows a sign-in window once.
 - No advertising or behavioural tracking, and no cookie-based profiling.
 - During the free beta there is no account, payment or usage database turned on by default.
 
@@ -186,7 +182,6 @@ The default setting is **no-login instant mode**.
 - **Audio to text**: the audio file is transcribed on this device by a Whisper model running in the browser (downloaded once and cached). The file itself is not sent. Only the model files are downloaded from a public CDN (Hugging Face / jsDelivr); those requests contain no session content.
 - **Live dictation**: the browser's built-in speech recognition is used. That feature may rely on the browser or operating system vendor's speech service (for example Google or Apple), so **audio may leave the device** and that vendor's policy applies. To keep audio on the device, leave live dictation off and use file upload (on-device transcription).
 - **Text analysis**: only redacted text is sent to the free AI (Pollinations, text.pollinations.ai). On 402, 429, timeout or offline, nothing is sent and the on-device rule engine drafts the note.
-- **Puter free AI (optional)**: only when you choose it. A sign-in window appears once and the session stays on Puter's domain.
 - To avoid the free AI entirely, choose **your own key (BYOK)**, **your own server**, or instant mode with local analysis.
 
 ### 2.4 What is never collected
@@ -204,7 +199,6 @@ The service calls the following providers, and only when you start processing in
 | Pollinations (text.pollinations.ai, default free AI) | Redacted text | Text generation (note and conceptualization drafts) | From your browser over HTTPS when you press analyze (nothing sent if it fails) |
 | Browser/OS speech provider (e.g. Google, Apple) | Microphone audio | Live dictation | When live dictation is on, handled by the browser |
 | Hugging Face / jsDelivr (CDN) | Model file requests (no session content) | Download the in-browser transcription model | First file transcription (one download) |
-| Puter Technologies (USA, optional) | Audio, redacted text | Free speech recognition and text generation | Only when you choose Puter in the settings |
 | OpenAI, L.L.C. (USA) | Audio (transcription), redacted text (analysis) | Speech recognition, text generation | Only when you choose your own key or your own server, over HTTPS |
 | Vercel Inc. (USA) | Request bodies (transient), access logs | Web hosting, serverless execution | When you open or use the service |
 | Supabase Inc. (USA, optional) | Account email, credit balance, usage counts | Beta credit accounting | Only if the operator turns on accounts |
@@ -276,7 +270,7 @@ During the beta the operator also acts as the privacy contact.
 
 # 서비스 이용약관
 
-시행일: 2026년 12월 7일 · 버전 0.9.3 (무료 베타)
+시행일: 2026년 12월 8일 · 버전 0.9.4 (무료 베타)
 
 ## 제1조 목적
 
@@ -351,7 +345,7 @@ During the beta the operator also acts as the privacy contact.
 
 ---
 
-Effective 7 December 2026 · Version 0.9.3 (free open beta)
+Effective 8 December 2026 · Version 0.9.4 (free open beta)
 
 ## 1. Purpose
 
@@ -430,7 +424,7 @@ Questions about these terms go to jhs92043@gmail.com, or through the app's “Pi
 
 # 내담자 녹음·전사 동의서
 
-버전 0.9.3 · 2026년 12월 7일
+버전 0.9.4 · 2026년 12월 8일
 
 이 문서는 상담사가 회기를 녹음하고 전사·정리 도구를 사용할 때, 내담자에게 설명하고 동의를 받기 위한 양식입니다. 상담사는 아래 설명을 소리 내어 읽고, 내담자가 이해했는지 확인한 뒤 서명을 받습니다.
 
@@ -483,7 +477,7 @@ Questions about these terms go to jhs92043@gmail.com, or through the app's “Pi
 
 ---
 
-Version 0.9.3 · 7 December 2026
+Version 0.9.4 · 8 December 2026
 
 This form is for the counselor to explain recording and transcription assistance and to obtain consent. Read the explanation aloud, check that the client understands, then sign.
 

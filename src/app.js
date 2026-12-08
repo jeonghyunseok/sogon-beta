@@ -5,7 +5,7 @@
 import { t, L, formatDate } from './i18n.js';
 import { SAMPLES_KO } from './data/samples-ko.js';
 import { SAMPLES_EN } from './data/samples-en.js';
-import { loadSettings, saveSettings, wipeAll, uid, clone, todayISO, nowHM } from './store.js';
+import { loadSettings, saveSettings, wipeAll, normalizeTransport, uid, clone, todayISO, nowHM } from './store.js';
 import { maskerFor, auditTexts, renderMaskedHTML } from './lib/masking.js';
 import { fromSample, blankSession, speakerStats, getByPath, setByPath, removeByPath, addByPath, availableFormats, allTexts, buildNumbering, SPEAKER, normalizeResearch, normalizeStructured, emptyStructured } from './model.js';
 import { toMarkdown, toText, toWordHTML, toResearchMarkdown, toStructuredMarkdown, toCodingCSV, toStructuredCSV, toJSON, downloadFile, copyText, fileName } from './lib/export.js';
@@ -17,11 +17,10 @@ import { deidentifyFilename, looksIdentifying } from './lib/hygiene.js';
 import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
-import { setCharacter as applyCharacter, currentCharacter, CHARACTERS } from './lib/sogon.js';
+import { setCharacter as applyCharacter, currentCharacter, nextLine, CHARACTERS } from './lib/sogon.js';
 import { assignClient, clientGroups, NO_CLIENT, suggestName } from './lib/clients.js';
 import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
-import { preload as puterPreload, available as puterAvailable, isSignedIn as puterSignedIn } from './services/puter.js';
 import { speechAvailable, startSpeechRecognition } from './lib/stt-local.js';
 import * as views from './views/work.js';
 import * as shell from './views/shell.js';
@@ -97,11 +96,10 @@ const state = {
 
 /* ── 초기화 ───────────────────────────────────────────────── */
 
-/** 연결 방식 → 화면 상태. 즉시 모드와 무료 AI 는 키가 없어도 '연결됨'입니다. */
+/** 연결 방식 → 화면 상태. 즉시 모드(기본)는 키가 없어도 '연결됨'입니다. */
 function modeFor(settings) {
   if (!settings) return 'demo';
   if (settings.transport === 'instant') return 'live';
-  if (settings.transport === 'puter') return 'live';
   if (settings.transport === 'proxy') return 'live';
   return hasCredentials(settings) ? 'live' : 'demo';
 }
@@ -110,6 +108,13 @@ async function boot() {
   state.crypto = await secureInit();
   state.settings = loadSettings();
   state.staticHost = (globalThis.__SG_STATIC_HOST__ === true) || isStaticHostname(globalThis.location && globalThis.location.hostname);
+  // 예전 버전이 이 브라우저에 남긴 연결 방식(무료 AI 로그인 등)은 무로그인 즉시 모드로 되돌립니다.
+  // 사용자가 캐시·스토리지를 직접 지우지 않아도, 다음 화면부터 다시는 로그인 창이 뜨지 않습니다.
+  const storedTransport = state.settings.transport;
+  state.settings.transport = normalizeTransport(storedTransport);
+  if (storedTransport !== state.settings.transport) {
+    saveSettings(state.settings);
+  }
   // 정적 호스팅(GitHub Pages)에 남아 있던 '서버 프록시' 설정은 절대 /api 로 나가 405가 됩니다.
   // 그런 설정을 만나면 무로그인 즉시 모드로 자동 복구합니다(사용자 데이터·다른 설정은 그대로).
   if (proxyBlocked(state.settings)) {
@@ -121,6 +126,8 @@ async function boot() {
   state.mode = isMode(state.settings.mode) ? state.settings.mode : 'counseling';
   state.fontScale = state.settings.fontScale || 'n';
   applyCharacter(state.settings.character || 'sparrow');
+  state.heroLine = nextLine(state.settings.character || 'sparrow', state.lang);
+  state.heroLineLang = state.lang;
   applyTheme();
   state.consent = false;
   state.pinSet = hasPin();
@@ -137,7 +144,6 @@ async function boot() {
     return;
   }
   await loadVault();
-  preloadFreeAi();
   render({ scroll: 'top' });
   if (state.proxyAutoFallback) {
     state.proxyAutoFallback = false;
@@ -145,13 +151,6 @@ async function boot() {
       '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없어 로그인 없는 즉시 모드로 바꿨습니다.',
       'This is a static host, so the server proxy is unavailable. Switched to the no-login instant mode.'), 'warn');
   }
-}
-
-/** 무료 AI(Puter) 스크립트를 미리 받아 둡니다 — 첫 처리 때 로그인 창이 바로 뜨도록. */
-function preloadFreeAi() {
-  if (state.settings?.transport !== 'puter') return;
-  if (!puterAvailable()) return;
-  puterPreload().catch(() => { /* 오프라인이면 그때 화면에서 안내합니다 */ });
 }
 
 /** 금고에서 민감한 값(키·초안·비식별화 사전)을 꺼냅니다. */
@@ -397,7 +396,30 @@ function startForClient(key) {
 }
 
 function render({ scroll = 'keep' } = {}) {
+  // 모달 안에서만 바뀌는 동작(설정 토글·테마 등)은 오버레이 안쪽만 다시 그립니다.
+  // 뒤 화면을 통째로 갈아엎지 않아 레이아웃이 흔들리지 않고, 배경 블러 레이어도 다시 만들지 않습니다.
+  if (state.__renderScope === 'overlay' && root().querySelector(':scope > .overlay')) {
+    state.__renderScope = null;
+    renderOverlay();
+    return;
+  }
+  state.__renderScope = null;
   const y = window.scrollY;
+  // 언어를 바꾸면 말풍선도 그 언어의 대사로.
+  if (state.heroLineLang !== state.lang) {
+    state.heroLine = nextLine(currentCharacter().id, state.lang);
+    state.heroLineLang = state.lang;
+  }
+  // 홈·대기·작업 중 — 캐릭터가 상태에 맞는 다른 한마디를 건네도록.
+  const mood = state.busy ? 'think' : (state.rec && state.rec.active ? 'listen' : 'idle');
+  if (mood !== state.__mood) {
+    const first = !state.__mood;
+    state.__mood = mood;
+    if (!state.session && !first) {
+      state.heroLine = nextLine(currentCharacter().id, state.lang);
+      state.heroLineLang = state.lang;
+    }
+  }
   applyFontScale();
   if (document.documentElement.lang !== state.lang) document.documentElement.lang = state.lang;
   if (state.locked) {
@@ -412,7 +434,7 @@ function render({ scroll = 'keep' } = {}) {
     ? views.sessionView(state)
     : start ? views.onboarding(state) : views.workbench(state);
   state.lockLabel = lockLabelText();
-  const viewKey = `${state.view}|${state.session ? state.session.id : ''}|${state.start || ''}|${state.modal || ''}`;
+  const viewKey = `${state.view}|${state.session ? state.session.id : ''}|${state.start || ''}`;
   const viewChanged = viewKey !== state.__viewKey;
   state.__viewKey = viewKey;
   root().innerHTML = `
@@ -435,8 +457,142 @@ function render({ scroll = 'keep' } = {}) {
     const top = root().querySelector('.top');
     if (top) top.classList.add('top-enter');
   }
+  syncOverlayLock();
+  // 모달을 열었을 때 키보드 포커스를 안으로 — Tab·Esc 가 본문으로 새지 않게.
+  const openedModal = root().querySelector(':scope > .overlay .modal');
+  if (openedModal && !openedModal.contains(document.activeElement)) {
+    if (!openedModal.hasAttribute('tabindex')) openedModal.setAttribute('tabindex', '-1');
+    try { openedModal.focus({ preventScroll: true }); } catch { /* noop */ }
+  }
   attachHooks();
   startClock();
+}
+
+/* ── 모달만 다시 그리기 ───────────────────────────────────── */
+
+/**
+ * 열려 있는 오버레이(.overlay) 안쪽만 새로 그립니다.
+ *  · 오버레이 노드와 배경(블러) 레이어는 그대로 두어 깜빡임·전환 재생이 없습니다.
+ *  · 모달 안의 스크롤 위치와 포커스를 유지합니다.
+ */
+function renderOverlay() {
+  const r = root();
+  const host = r.querySelector(':scope > .overlay');
+  const html = modals.modal(state);
+  if (!host || !html) {
+    render({ scroll: 'keep' });
+    return;
+  }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html.trim();
+  const next = tpl.content.firstElementChild;
+  if (!next) {
+    render({ scroll: 'keep' });
+    return;
+  }
+  const modal = host.querySelector('.modal');
+  const prevScroll = host.scrollTop;
+  const mBody = host.querySelector('.m-body');
+  const prevBodyScroll = mBody ? mBody.scrollTop : 0;
+  const focused = document.activeElement;
+  const focusKey = focused && host.contains(focused)
+    ? (focused.id || focused.dataset.action || focused.className || '')
+    : '';
+
+  // 같은 종류의 모달이면 안쪽만 교체 — 모달 노드가 살아 있어 등장 애니메이션이 다시 돌지 않습니다.
+  const nextModal = next.querySelector('.modal');
+  if (modal && nextModal && nextModal.className === modal.className) {
+    modal.innerHTML = nextModal.innerHTML;
+  } else {
+    host.replaceWith(next);
+  }
+  const live = (host.isConnected ? host : next);
+  live.scrollTop = prevScroll;
+  const body = live.querySelector('.m-body');
+  if (body) body.scrollTop = prevBodyScroll;
+  if (focusKey) {
+    const again = [...live.querySelectorAll('[id],[data-action]')]
+      .find((el) => (el.id || el.dataset.action || el.className || '') === focusKey);
+    if (again && typeof again.focus === 'function') {
+      try { again.focus({ preventScroll: true }); } catch { again.focus(); }
+    }
+  }
+  syncOverlayLock();
+  startClock();
+}
+
+/* ── 오버레이 열림 동안 뒤 화면 차단 ─────────────────────── */
+
+function overlayVisible() {
+  return Boolean(state.dialog || state.modal) || Boolean(state.locked);
+}
+
+/**
+ * 모달·다이얼로그가 떠 있는 동안:
+ *  · body 스크롤을 잠그고(iOS Safari 포함) 스크롤 위치를 기억합니다.
+ *  · 뒤쪽 화면(상단 바·본문)에 inert 를 걸어 터치·클릭·키보드 포커스가 통하지 않게 합니다.
+ */
+function syncOverlayLock() {
+  if (typeof document === 'undefined') return;
+  const docEl = document.documentElement;
+  const body = document.body;
+  const open = overlayVisible();
+  const rootEl = root();
+  const locked = docEl.classList.contains('sg-locked');
+
+  if (open) {
+    if (!locked) {
+      state.__lockY = window.scrollY || window.pageYOffset || 0;
+      const sbw = Math.max(0, window.innerWidth - docEl.clientWidth);
+      body.style.setProperty('--sg-sbw', `${sbw}px`);
+      body.style.top = `-${state.__lockY}px`;
+      docEl.classList.add('sg-locked');
+    }
+    if (!rootEl) return;
+    [...rootEl.children].forEach((node) => {
+      if (node.classList && node.classList.contains('overlay')) return;
+      if (node.id === 'toast-root') return;
+      if (!node.hasAttribute('inert')) node.setAttribute('inert', '');
+    });
+    return;
+  }
+
+  if (locked) {
+    docEl.classList.remove('sg-locked');
+    body.style.top = '';
+    const y = state.__lockY || 0;
+    state.__lockY = 0;
+    if (rootEl) [...rootEl.children].forEach((n) => n.removeAttribute('inert'));
+    // 본문을 고정했던 위치로 되돌립니다(모바일 Safari 포함).
+    window.scrollTo(0, y);
+  }
+}
+
+/* 열려 있는 모달 안에서 Tab 이 본문으로 빠져나가지 않게 합니다. */
+function trapOverlayFocus(e) {
+  const overlay = root().querySelector(':scope > .overlay');
+  if (!overlay) return;
+  const modal = overlay.querySelector('.modal');
+  if (!modal) return;
+  const nodes = [...modal.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  )].filter((el) => el.offsetParent !== null || el.getClientRects().length);
+  if (!nodes.length) return;
+  const first = nodes[0];
+  const last = nodes[nodes.length - 1];
+  const active = document.activeElement;
+  if (!modal.contains(active)) {
+    e.preventDefault();
+    first.focus({ preventScroll: true });
+    return;
+  }
+  if (e.shiftKey && active === first) {
+    e.preventDefault();
+    last.focus({ preventScroll: true });
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus({ preventScroll: true });
+  }
 }
 
 /** 위기 신호는 내담자 발화에서만 읽습니다(상담자의 위험 기록 문장은 제외). */
@@ -807,7 +963,7 @@ async function askCoach(text) {
 
 /* ── 입력 ────────────────────────────────────────────────── */
 
-async function handleAudio(blob, filename, liveSegments) {
+async function handleAudio(blob, filename, liveSegments, marks) {
   if (!state.consent) {
     toast(t(state.lang, 'err.needConsent'), 'warn');
     return;
@@ -848,37 +1004,8 @@ async function handleAudio(blob, filename, liveSegments) {
       'This host has no server, so transcription runs on this device.'), 'warn');
   }
 
-  // 무료 AI: 처음 한 번은 사용자 클릭에서 이어져야 로그인 창이 뜽니다(팝업 차단 방지).
-  if (state.settings.transport === 'puter') {
-    let signed = false;
-    try {
-      signed = await puterSignedIn();
-    } catch (e) {
-      toast(errMessage(e), 'warn');
-      return;
-    }
-    if (!signed) {
-      state.pendingAudio = { blob, filename: safeName, risky, liveSegments };
-      state.dialog = {
-        title: L(state.lang, '무료 AI로 시작', 'Start with the free AI'),
-        body: L(state.lang,
-          'API 키는 필요 없습니다. 처음 한 번만 무료 로그인 창이 뜨고, 그 뒤로는 누르면 바로 정리됩니다. 음성은 전사 단계에서만 무료 AI로 전송됩니다.',
-          'No API key needed. A free sign-in window appears once; after that every run is one tap. Audio leaves only for the transcription step.'),
-        confirm: L(state.lang, '로그인하고 시작', 'Sign in and start'),
-        cancel: t(state.lang, 'common.cancel'),
-        onOk: () => {
-          const p = state.pendingAudio;
-          state.pendingAudio = null;
-          state.dialog = null;
-          if (p) processAudio(p.blob, p.filename, p.risky, undefined, p.liveSegments);
-        },
-      };
-      render();
-      return;
-    }
-  }
-
-  processAudio(blob, safeName, risky, undefined, liveSegments);
+  // 로그인 창이 뜰 수 있는 경로는 남기지 않습니다 — 이 기기·내 키·자체 서버만.
+  processAudio(blob, safeName, risky, undefined, liveSegments, marks);
 }
 
 /* ── 텍스트 붙여넣기 (음성·마이크가 막힌 화면의 안전 경로) ───────── */
@@ -961,7 +1088,7 @@ function createFromPaste() {
   openAudit();
 }
 
-async function processAudio(blob, safeName, risky, resumeState, liveSegments) {
+async function processAudio(blob, safeName, risky, resumeState, liveSegments, marks) {
   state.busy = true;
   const onDevice = state.settings.transport === 'instant';
   state.busyLabel = onDevice
@@ -1026,6 +1153,7 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments) {
     s.durationSec = res.durationSec || 0;
     s.chunkCount = res.chunkCount;
     s.unlabeled = !!res.unlabeled;
+    s.marks = (marks || []).slice();
     s.durationMin = Math.round((res.durationSec || 0) / 60);
     s.durationLabel = s.durationMin ? `${s.durationMin}${L(state.lang, '분', ' min')}` : '—';
     s.turns = spoken.map((seg) => ({
@@ -1082,7 +1210,6 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments) {
 
 function canProcess() {
   if (state.settings.transport === 'instant') return true;  // 로그인·키 없이
-  if (state.settings.transport === 'puter') return true;   // 키 없이 무료 AI
   if (state.settings.transport === 'proxy') return true;
   return hasCredentials(state.settings);
 }
@@ -1227,6 +1354,7 @@ function bindAudio() {
 let rec = {
   stream: null, recorder: null, chunks: [], ctx: null, analyser: null, raf: null, timer: null,
   mime: '', speech: null, speechDead: false, speechWatch: null, liveSegments: [], liveInterim: '', liveEnd: 0,
+  marks: [],
 };
 
 function startRecTimer() {
@@ -1321,6 +1449,7 @@ async function startRecording() {
     return;
   }
   rec.chunks = [];
+  rec.marks = [];
   rec.liveSegments = [];
   rec.liveInterim = '';
   rec.liveEnd = 0;
@@ -1341,13 +1470,14 @@ async function startRecording() {
     if (rec.stream) rec.stream.getTracks().forEach((tr) => tr.stop());
     rec.stream = null;
     const liveSegments = rec.liveSegments.slice();
+    const marks = (rec.marks || []).slice();
     rec.liveSegments = [];
     rec.liveInterim = '';
     state.rec = { active: false, seconds: 0, label: '00:00', paused: false };
     state.liveTranscript = '';
     state.liveNotice = '';
     render();
-    if (blob.size > 2000 || liveSegments.length) handleAudio(blob, `recording-${Date.now()}.${ext}`, liveSegments);
+    if (blob.size > 2000 || liveSegments.length) handleAudio(blob, `recording-${Date.now()}.${ext}`, liveSegments, marks);
     else toast(L(lang, '녹음이 너무 짧습니다.', 'That recording is too short.'), 'warn');
   };
   rec.recorder.start(500);
@@ -1437,6 +1567,55 @@ function stopRecording() {
   else finish();
 }
 
+/** 녹음 중 ‘중요 순간’ 표시 — 전체를 다시 그리지 않고 숫자만 올려 녹음이 끊기지 않게 합니다. */
+function addMark() {
+  if (!state.rec || !state.rec.active) return;
+  const sec = state.rec.seconds || 0;
+  rec.marks = rec.marks || [];
+  const last = rec.marks[rec.marks.length - 1];
+  if (last && sec - last.t < 2) return;   // 연타로 같은 지점이 쌓이지 않게
+  rec.marks.push({ id: uid('m'), t: sec, label: fmtTime(sec) });
+  const n = document.getElementById('rec-mark-n');
+  if (n) n.textContent = String(rec.marks.length);
+  toast(L(state.lang, `${fmtTime(sec)} — 중요한 순간으로 표시했습니다. 마치면 이 지점으로 바로 갈 수 있어요.`,
+    `${fmtTime(sec)} marked. You can jump back to it after the session.`), 'ok');
+}
+
+/** 표시해 둔 순간 → 가장 가까운 발화로 이동. */
+function jumpToMark(id) {
+  const s = state.session;
+  if (!s) return;
+  const mk = (s.marks || []).find((x) => x.id === id);
+  if (!mk) return;
+  const target = Number(mk.t) || 0;
+  const turns = s.turns || [];
+  const toSec = (label) => {
+    const m = String(label || '').match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return 0;
+    return m[3] ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
+  };
+  let best = null;
+  let bestGap = Infinity;
+  turns.forEach((t) => {
+    const gap = Math.abs(toSec(t.t) - target);
+    if (gap < bestGap) { bestGap = gap; best = t; }
+  });
+  if (!best) return;
+  const el = document.querySelector(`[data-turn="${best.id}"]`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1600);
+}
+
+function removeMark(id) {
+  const s = state.session;
+  if (!s) return;
+  s.marks = (s.marks || []).filter((x) => x.id !== id);
+  persist();
+  render({ scroll: 'keep' });
+}
+
 function stopMeter() {
   clearInterval(rec.timer);
   if (rec.raf) cancelAnimationFrame(rec.raf);
@@ -1522,12 +1701,12 @@ async function runAnalysis() {
     else if (mode === 'legal' || mode === 'hr' || mode === 'edu') mergeStructured(s, data);
     else mergeAnalysis(s, data);
     const engine = data.__engine
-      || (state.settings.transport === 'instant' ? 'pollinations' : state.settings.transport === 'puter' ? 'puter' : 'model');
+      || (state.settings.transport === 'instant' ? 'pollinations' : 'model');
     const retryAfter = Number(data.__retryAfter) || 0;
     state.cooldownUntil = retryAfter ? Date.now() + retryAfter * 1000 : 0;
     s.analysis = {
       done: true,
-      source: state.settings.transport === 'puter' ? 'free' : 'model',
+      source: state.settings.transport === 'instant' ? 'free' : 'model',
       engine,
       fallback: engine === 'local',
       reason: data.__reason || '',
@@ -1817,22 +1996,30 @@ function exportAs(kind) {
   const part = L(lang, '전체', 'all');
   const md = () => (mode === 'research' ? toResearchMarkdown(s, opts) : mode === 'counseling' ? toMarkdown(s, opts) : toStructuredMarkdown(s, opts));
 
+  // 내려받은 파일 이름을 그대로 알려 줘, 어디서 열면 되는지 헤매지 않게 합니다.
+  const saved = (name) => toast(L(lang, `${name} 내려받았습니다 · 다운로드 폴더에서 열어 보세요`, `${name} downloaded · open it from your Downloads`), 'ok');
+
   if (kind === 'md') {
-    downloadFile(`${fileName(s, part, lang)}.md`, md(), 'text/markdown;charset=utf-8');
-    toast(t(lang, 'toast.exported'), 'ok');
+    const name = `${fileName(s, part, lang)}.md`;
+    downloadFile(name, md(), 'text/markdown;charset=utf-8');
+    saved(name);
   } else if (kind === 'txt') {
-    downloadFile(`${fileName(s, part, lang)}.txt`, toText(s, { ...opts, markdown: md() }), 'text/plain;charset=utf-8');
-    toast(t(lang, 'toast.exported'), 'ok');
+    const name = `${fileName(s, part, lang)}.txt`;
+    downloadFile(name, toText(s, { ...opts, markdown: md() }), 'text/plain;charset=utf-8');
+    saved(name);
   } else if (kind === 'doc') {
-    downloadFile(`${fileName(s, part, lang)}.doc`, toWordHTML(s, { ...opts, markdown: md() }), 'application/msword;charset=utf-8');
-    toast(t(lang, 'toast.exported'), 'ok');
+    const name = `${fileName(s, part, lang)}.doc`;
+    downloadFile(name, toWordHTML(s, { ...opts, markdown: md() }), 'application/msword;charset=utf-8');
+    saved(name);
   } else if (kind === 'csv') {
     const csv = mode === 'research' ? toCodingCSV(s, { lang, mask }) : toStructuredCSV(s, { lang, mask, mode });
-    downloadFile(`${fileName(s, mode === 'research' ? L(lang, '코딩표', 'codebook') : L(lang, '표', 'table'), lang)}.csv`, csv, 'text/csv;charset=utf-8');
-    toast(t(lang, 'toast.exported'), 'ok');
+    const name = `${fileName(s, mode === 'research' ? L(lang, '코딩표', 'codebook') : L(lang, '표', 'table'), lang)}.csv`;
+    downloadFile(name, csv, 'text/csv;charset=utf-8');
+    saved(name);
   } else if (kind === 'json') {
-    downloadFile(`${fileName(s, L(lang, '데이터', 'data'), lang)}.json`, toJSON(s, { lang, mask }), 'application/json;charset=utf-8');
-    toast(t(lang, 'toast.exported'), 'ok');
+    const name = `${fileName(s, L(lang, '데이터', 'data'), lang)}.json`;
+    downloadFile(name, toJSON(s, { lang, mask }), 'application/json;charset=utf-8');
+    saved(name);
   } else if (kind === 'copy') {
     const text = toText(s, { ...opts, markdown: md() });
     copyText(text).then((ok) => {
@@ -1910,6 +2097,34 @@ function updateStatsDom() {
     : t(lang, 'toolbar.revealed');
 }
 
+/** 내담자 모달의 회기 검색 — 다시 그리지 않고 지금 화면에서 걸러 냅니다(입력이 끊기지 않게). */
+function filterClientRows(raw) {
+  const q = String(raw || '').trim().toLowerCase();
+  const cards = [...document.querySelectorAll('.cl-body .cl-card')];
+  let shown = 0;
+  cards.forEach((card) => {
+    const head = (card.querySelector('.cl-t')?.textContent || '').toLowerCase();
+    const headHit = !q || head.includes(q);
+    const rows = [...card.querySelectorAll('.cl-s')];
+    let rowHit = 0;
+    rows.forEach((row) => {
+      const text = row.textContent.toLowerCase();
+      const hit = !q || headHit || text.includes(q);
+      row.style.display = hit ? '' : 'none';
+      if (hit) rowHit += 1;
+    });
+    const keep = !q || headHit || rowHit > 0;
+    card.style.display = keep ? '' : 'none';
+    if (keep) shown += rowHit || (rows.length ? 0 : 1);
+  });
+  const counter = document.getElementById('cl-search-n');
+  if (counter) {
+    counter.textContent = q
+      ? L(state.lang, `회기 ${shown}`, `${shown} sessions`)
+      : L(state.lang, `회기 ${state.sessions.length}`, `${state.sessions.length} sessions`);
+  }
+}
+
 /* ── 이벤트 ──────────────────────────────────────────────── */
 
 document.addEventListener('click', (e) => {
@@ -1923,12 +2138,9 @@ document.addEventListener('click', (e) => {
     const says = char.closest('.says');
     const line = says && says.querySelector('.says-b p');
     if (line) {
-      const raw = state.lang === 'en' ? says.dataset.sayLinesEn : says.dataset.sayLines;
-      const lines = (raw || '').split('|').filter(Boolean);
-      if (lines.length) {
-        state.sayIndex = ((state.sayIndex || 0) + 1) % lines.length;
-        line.textContent = lines[state.sayIndex];
-      }
+      // 캐릭터마다 성격이 드러나는 10가지 대사 — 직전과 겹치지 않게 골라 마치 살아 말하는 것처럼.
+      const next = nextLine(char.dataset.character, state.lang, line.textContent);
+      if (next) line.textContent = next;
     }
     // 말풍선(data-action=say) 안의 캐릭터라면 여기서 끝냅니다 — 한 번 더 넘어가지 않게.
     // 설정의 캐릭터 카드처럼 버튼 안에 있으면 그 버튼 동작(char:*)이 이어집니다.
@@ -1972,16 +2184,22 @@ document.addEventListener('click', (e) => {
   const action = el.dataset.action || '';
   const [verb, p1, p2] = action.split(':');
 
+  // 모달 안에서만 결과가 바뀌는 동작은 오버레이만 다시 그립니다(뒤 화면 재구성·깜박임 방지).
+  const OVERLAY_LOCAL = new Set(['set', 'char', 'theme', 'fs', 'mode', 'pii', 'audit', 'plan', 'legal', 'consent', 'itab', 'fmt', 'filter', 'crisis', 'beta', 'settings']);
+  if (el.closest('.overlay') && OVERLAY_LOCAL.has(verb)) {
+    state.__renderScope = 'overlay';
+    setTimeout(() => { state.__renderScope = null; }, 0);
+  }
+
   switch (verb) {
     case 'say': {
       // 말풍선을 눌러도 캐릭터가 다음 한마디를 합니다.
       const says = el.closest('.says');
       const line = says && says.querySelector('.says-b p');
-      const raw = state.lang === 'en' ? says?.dataset.sayLinesEn : says?.dataset.sayLines;
-      const lines = (raw || '').split('|').filter(Boolean);
-      if (line && lines.length) {
-        state.sayIndex = ((state.sayIndex || 0) + 1) % lines.length;
-        line.textContent = lines[state.sayIndex];
+      const who = says && says.querySelector('.sogon[data-character]');
+      if (line) {
+        const next = nextLine(who ? who.dataset.character : '', state.lang, line.textContent);
+        if (next) line.textContent = next;
       }
       break;
     }
@@ -2035,6 +2253,8 @@ document.addEventListener('click', (e) => {
     case 'char':
       setSetting('character', p1);
       persist();
+      state.heroLine = nextLine(p1, state.lang);
+      state.heroLineLang = state.lang;
       toast(L(state.lang, `${CHARACTERS[p1]?.name.ko || ''}로 바꿨습니다.`, `Switched to ${CHARACTERS[p1]?.name.en || ''}.`), 'ok');
       break;
     case 'client': {
@@ -2250,6 +2470,11 @@ document.addEventListener('click', (e) => {
       if (p1 === 'stop') stopRecording();
       if (p1 === 'pause') pauseRecording();
       if (p1 === 'resume') resumeRecording();
+      if (p1 === 'mark') addMark();
+      break;
+    case 'mark':
+      if (p1 === 'goto') jumpToMark(p2);
+      if (p1 === 'del') removeMark(p2);
       break;
     case 'audio':
       if (p1 === 'play') toggleAudio();
@@ -2308,6 +2533,22 @@ document.addEventListener('change', (e) => {
 
 /* 내담자 입력칸 — Enter 로 바로 저장(모바일 키보드에서 ‘추가’를 다시 찾지 않게) */
 document.addEventListener('keydown', (e) => {
+  if (!overlayVisible()) return;
+  if (e.key === 'Tab') { trapOverlayFocus(e); return; }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (state.dialog) {
+      const from = state.dialog.from;
+      state.dialog = null;
+      state.modal = from || null;
+      render();
+    } else if (state.modal) {
+      closeModal();
+    }
+  }
+});
+
+document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;
   const t = e.target;
   if (!t || !t.id) return;
@@ -2329,6 +2570,10 @@ document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.id === 'pii-preview') {
     updatePiiPreview(el.value);
+    return;
+  }
+  if (el.id === 'cl-search') {
+    filterClientRows(el.value);
     return;
   }
   // 문의 양식 — 고치기 시작하면 지난 오류/성공 안내를 그 자리에서 지웁니다.
@@ -2391,7 +2636,6 @@ function saveSettingsForm() {
   persist();
   state.hasKey = hasCredentials(state.settings);
   state.link = modeFor(state.settings);
-  preloadFreeAi();
   closeModal();
   toast(t(state.lang, 'settings.saved'), 'ok');
 }
@@ -2403,8 +2647,7 @@ async function testSettings() {
   render();
   try {
     await testConnection(state.settings);
-    const okKey = state.settings.transport === 'puter' ? 'settings.testOkPuter'
-      : state.settings.transport === 'instant' ? 'settings.testOkInstant' : 'settings.testOk';
+    const okKey = state.settings.transport === 'instant' ? 'settings.testOkInstant' : 'settings.testOk';
     state.testResult = { ok: true, message: t(state.lang, okKey) };
     state.link = modeFor(state.settings);
     state.hasKey = true;
@@ -2419,7 +2662,7 @@ async function testSettings() {
 function setSetting(key, value) {
   readSettingsForm();
   const s = state.settings;
-  if (key === 'transport') { s.transport = value; state.hasKey = hasCredentials(s); state.link = modeFor(s); preloadFreeAi(); render(); }
+  if (key === 'transport') { s.transport = normalizeTransport(value); state.hasKey = hasCredentials(s); state.link = modeFor(s); render(); }
   if (key === 'localStt') { s.localSttSize = value === 'tiny' ? 'tiny' : 'base'; render(); }
   if (key === 'engine') { s.sttEngine = value; state.hasKey = hasCredentials(s); state.link = modeFor(s); render(); }
   if (key === 'scope') {
@@ -2550,7 +2793,7 @@ async function wipeEverything() {
   Object.assign(state, {
     sessions: [], session: null, view: 'work', start: 'onboard', modal: null, dialog: null, audit: null,
     pinSet: false, locked: false, pinEntry: '', hasKey: false, link: 'demo', coach: null,
-    settings: { ...state.settings, apiKey: '', deepgramKey: '', cfAccountId: '', cfToken: '', customPii: { ko: [], en: [] }, disabledRules: [], autoLockMin: 0, transport: 'puter' },
+    settings: { ...state.settings, apiKey: '', deepgramKey: '', cfAccountId: '', cfToken: '', customPii: { ko: [], en: [] }, disabledRules: [], autoLockMin: 0, transport: 'instant' },
   });
   state.crypto = await secureInit();
   render({ scroll: 'top' });

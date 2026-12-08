@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-전수 버튼·모달 실사용 QA — v0.9.3
+전수 버튼·모달 실사용 QA — v0.9.4
 ------------------------------------------------------------
 화면에 있는 모든 버튼·모달·링크를 실제로 눌러 보고, 콘솔 오류·HTTP 오류·
 가로 넘침·번역 누락·아무 반응 없는 버튼을 찾습니다.
@@ -104,6 +104,13 @@ async def no_overflow(page, label):
     ok(diff <= 0, f"가로 넘침 없음 — {label}", f"{diff}px")
 
 
+async def open_adv(page):
+    """설정의 ‘고급 연결’ 접이식이 닫혀 있으면 펼칩니다(기본은 즉시 모드라 접혀 있음)."""
+    if await page.locator("details.adv").count() and not await page.evaluate("() => !!document.querySelector('details.adv').open"):
+        await page.click("details.adv > summary")
+        await page.wait_for_timeout(200)
+
+
 async def close_modal(page):
     if await page.locator(".modal [data-action='modal:close']").count():
         await page.locator(".modal [data-action='modal:close']").first.click()
@@ -202,13 +209,24 @@ async def phase_home(b, ctx):
         await page.wait_for_timeout(200)
         got = await page.evaluate("getComputedStyle(document.body).fontSize")
         ok(got == px, f"글자 크기 {v} → {px}", got)
-    for tr in ("puter", "byok", "proxy", "instant"):
+    ok(await page.locator('[data-action="set:transport:puter"]').count() == 0, "무료 AI(Puter) 버튼 없음")
+    ok(await page.evaluate("() => !document.querySelector('details.adv').open"), "기본은 고급 연결 접힘")
+    await page.click("details.adv > summary")
+    await page.wait_for_timeout(250)
+    ok(await page.evaluate("() => document.querySelector('details.adv').open"), "고급 연결 펼침")
+    for tr in ("byok", "proxy", "instant"):
+        await open_adv(page)
         await page.click(f'[data-action="set:transport:{tr}"]')
         await page.wait_for_timeout(250)
         ok(await page.locator(f'[data-action="set:transport:{tr}"].on').count() == 1, f"연결 방식 {tr} 선택")
+    await open_adv(page)
+    await page.click('[data-action="set:transport:byok"]')
+    await page.wait_for_timeout(250)
     if await page.locator("#set-engine").count():
         await page.select_option("#set-engine", "cloudflare")
         await page.wait_for_timeout(200)
+    await page.click('[data-action="set:transport:instant"]')
+    await page.wait_for_timeout(200)
     ok(await page.locator('[data-action="settings:save"]').count() == 1, "설정 저장 버튼")
     await page.click('[data-action="settings:save"]')
     await page.wait_for_timeout(400)
@@ -618,6 +636,14 @@ async def phase_session(b, ctx):
     await shot(page, "23-docview", full=False)
     await close_modal(page)
 
+    # 인쇄 — 헤드리스에서는 창이 없으므로 window.print 호출 여부로 확인합니다.
+    await page.evaluate("() => { window.__printed = 0; window.print = () => { window.__printed++; }; }")
+    await page.click('.sh-r [data-action="modal:export"]')
+    await page.wait_for_timeout(250)
+    await page.click('[data-action="export:print"]')
+    await page.wait_for_timeout(700)
+    ok(await page.evaluate("window.__printed") >= 1, "인쇄(PDF) 실행")
+
     print("6. 보안 바 — 감사 · 잠금")
     await page.click('.secbar [data-action="modal:audit"]')
     await page.wait_for_timeout(350)
@@ -791,6 +817,7 @@ async def phase_extra(b, ctx):
     print("4. 설정 — 내 키(BYOK) 입력 · 연결 테스트")
     await page.click('[data-action="modal:settings"]')
     await page.wait_for_timeout(350)
+    await open_adv(page)
     await page.click('[data-action="set:transport:byok"]')
     await page.wait_for_timeout(300)
     ok(await page.locator("#set-key").count() == 1, "BYOK 키 입력칸")
@@ -805,6 +832,7 @@ async def phase_extra(b, ctx):
     # 원래 즉시 모드로 되돌리기
     await page.click('[data-action="modal:settings"]')
     await page.wait_for_timeout(300)
+    await open_adv(page)
     await page.click('[data-action="set:transport:instant"]')
     await page.wait_for_timeout(300)
     await page.click('[data-action="settings:save"]')

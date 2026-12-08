@@ -22,8 +22,8 @@ DOCS = [
     ("consent", "내담자 녹음·전사 동의서", "Client Consent", "consent"),
 ]
 
-VERSION = "0.9.3"
-EFFECTIVE = "2026-12-07"
+VERSION = "0.9.4"
+EFFECTIVE = "2026-12-08"
 
 
 def read(name):

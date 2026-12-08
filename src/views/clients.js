@@ -143,6 +143,13 @@ export function clientsModal(state) {
         'Pick a client when you start a session and it stacks up as session 1, 2, 3. A pseudonym is enough — records stay in this browser.'))}
     <div class="m-body cl-body">
       ${assignMode ? `<p class="cl-now">${icon('swap', 'xs')} ${esc(L(lang, `지금 ${state.session.client && state.session.client.label ? state.session.client.label : '미분류'} · ${Number(state.session.sessionNo) || 1}${unit(lang, state.session.mode || mode)} — 옮길 ${clientLabel(mode, lang)}를 고르세요`, `Now ${state.session.client && state.session.client.label ? state.session.client.label : 'unassigned'} · session ${Number(state.session.sessionNo) || 1} — pick the client to move it to`))}</p>` : ''}
+      ${total > 1 ? `<div class="cl-search">
+        <label class="cl-search-l" for="cl-search">${icon('search', 'xs')}
+          <input id="cl-search" class="input" type="search" autocomplete="off" spellcheck="false"
+            placeholder="${esc(L(lang, '이름이나 날짜로 회기 찾기 (예: 김○○, 12월)', 'Find a session by name or date (e.g. J.K., Dec)'))}" />
+        </label>
+        <span class="cl-search-n" id="cl-search-n">${esc(L(lang, `회기 ${total}`, `${total} sessions`))}</span>
+      </div>` : ''}
       <div class="cl-new">
         <label class="cl-new-l" for="cl-name">${esc(L(lang, `새 ${clientLabel(mode, lang)}`, 'New client'))}</label>
         <div class="cl-new-row">

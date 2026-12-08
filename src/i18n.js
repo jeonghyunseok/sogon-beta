@@ -15,7 +15,7 @@ export const STR = {
   'nav.new': { ko: '새 회기', en: 'New session' },
   'nav.sessions': { ko: '회기', en: 'Sessions' },
   'nav.tools': { ko: '도구', en: 'Tools' },
-  'nav.settings': { ko: '연결 설정', en: 'Connection' },
+  'nav.settings': { ko: '설정', en: 'Settings' },
   'nav.pricing': { ko: '요금제', en: 'Plans' },
   'nav.security': { ko: '보안', en: 'Security' },
   'nav.pii': { ko: '비식별화 사전', en: 'Redaction list' },
@@ -26,7 +26,6 @@ export const STR = {
 
   'mode.demo': { ko: '샘플 모드', en: 'Sample mode' },
   'mode.live': { ko: 'API 연결됨', en: 'API connected' },
-  'mode.puter': { ko: '무료 AI', en: 'Free AI' },
   'mode.instant': { ko: '로그인 없이 · 0원', en: 'No login · ₩0' },
   'mode.instantHint': {
     ko: '회원가입·로그인·API 키 없이 바로 시작합니다. 음성은 이 기기에서 전사하고, 분석에는 개인정보를 가린 글만 무료 AI로 보냅니다(막히면 이 기기에서 초안).',
@@ -200,10 +199,10 @@ export const STR = {
   'doc.redacted': { ko: '개인정보 비식별화 적용', en: 'Personal identifiers redacted' },
   'doc.page': { ko: '문서 보기', en: 'Document view' },
 
-  'settings.title': { ko: '연결 설정', en: 'Connection settings' },
+  'settings.title': { ko: '설정', en: 'Settings' },
   'settings.sub': {
-    ko: '기본은 로그인·키가 필요 없는 즉시 모드입니다. 내 키나 자체 서버로 바꿀 수도 있습니다.',
-    en: 'The default is instant mode with no login or key. You can switch to your own key or your own server.',
+    ko: '캐릭터·화면·기록 기본값·연결 방식을 한 곳에서 바꿉니다. 기본은 로그인 없이 0원으로 동작해요.',
+    en: 'Character, appearance, record defaults and connection live in one place. The default runs with no login and no fee.',
   },
   'settings.key': { ko: 'OpenAI API 키', en: 'OpenAI API key' },
   'settings.keyHint': { ko: 'sk-… · 서버로 보내지 않습니다', en: 'sk-… · never sent to our server' },
@@ -213,18 +212,14 @@ export const STR = {
     ko: '기본값입니다. 회원가입·로그인·키 입력이 0번이고, 음성은 이 브라우저 안에서만 전사합니다. 분석은 개인정보를 가린 글만 무료 AI(Pollinations)로 보내며, 응답이 없으면 이 기기의 규칙 기반 엔진이 초안을 만듭니다.',
     en: 'The default. No sign-up, login or key; audio is transcribed inside this browser. Only redacted text goes to the free AI (Pollinations) for analysis, and an on-device rule engine drafts it if that fails.',
   },
-  'settings.puter': { ko: 'Puter 무료 AI (Puter 로그인 필요)', en: 'Puter free AI (Puter login needed)' },
+  'settings.advanced': { ko: '고급 연결 (내 키 · 자체 서버)', en: 'Advanced connection (my key · own server)' },
+  'settings.advancedHint': {
+    ko: '기본은 위의 즉시 모드입니다. 내 OpenAI 키를 넣거나 직접 띄운 서버를 쓸 때만 열면 됩니다. 어느 쪽을 골라도 로그인 창은 뜨지 않습니다.',
+    en: 'Instant mode above is the default. Open this only to use your own OpenAI key or a server you run yourself. Neither path shows a sign-in window.',
+  },
   'settings.testOkInstant': { ko: '즉시 모드로 동작합니다 — 로그인·키 없이 전사하고 정리합니다.', en: 'Instant mode works — transcription and drafting need no login or key.' },
   'settings.byok': { ko: '내 키 (BYOK)', en: 'My key (BYOK)' },
   'settings.proxy': { ko: '서버 프록시', en: 'Server' },
-  'settings.puterNote': {
-    ko: '무료 AI는 토큰(API 키) 입력 없이 바로 씁니다. 처음 한 번만 무료 로그인 창이 뜨고, 그 뒤로는 누르면 바로 정리됩니다.',
-    en: 'The free AI runs without an API token. A free sign-in window appears once; after that, one tap is all it takes.',
-  },
-  'settings.puterNoKey': {
-    ko: '무료 AI를 쓰는 동안에는 키를 넣지 않아도 됩니다.',
-    en: 'No key is needed while you use the free AI.',
-  },
   'settings.keyHint2': {
     ko: '내 키를 고른 경우에만 입력합니다. 키는 이 브라우저 안에만 있습니다.',
     en: 'Required only when you choose your own key. It stays in this browser.',
@@ -255,10 +250,6 @@ export const STR = {
   'settings.test': { ko: '연결 확인', en: 'Test connection' },
   'settings.testing': { ko: '확인 중…', en: 'Testing…' },
   'settings.testOk': { ko: '연결되었습니다. 이제 파일을 올리면 실제로 변환됩니다.', en: 'Connected. Uploads will now transcribe for real.' },
-  'settings.testOkPuter': {
-    ko: '무료 AI를 쓸 수 있습니다. 처음 처리할 때 무료 로그인 창이 한 번 뜹니다.',
-    en: 'The free AI is available. A free sign-in window appears once, on your first run.',
-  },
   'settings.testFail': { ko: '연결하지 못했습니다: {msg}', en: 'Could not connect: {msg}' },
   'settings.sandbox': {
     ko: '이 화면(앱 안의 미니앱)은 외부 네트워크와 마이크가 막혀 있어 음성 인식·무료 AI를 쓸 수 없습니다. 이미 있는 축어록을 ‘텍스트’ 탭에 붙여넣으면 로그인 없이 일지·개념화까지 만들 수 있고, 같은 파일을 컴퓨터 브라우저에서 열거나 배포 주소로 접속하면 녹음·파일 전사까지 됩니다.',
@@ -294,8 +285,8 @@ export const STR = {
 
   'audit.title': { ko: '전송 전 점검', en: 'Pre-flight audit' },
   'audit.sub': {
-    ko: '분석 API로 나가기 전에, 남은 개인정보가 없는지 확인합니다.',
-    en: 'Before anything is sent for analysis, confirm nothing identifiable remains.',
+    ko: '일지·사례개념화를 만들기 전에 마지막으로 확인해요. 여기서 못 가린 이름은 ‘비식별화 사전’에 넣으면 다음부터 자동으로 가려집니다.',
+    en: 'One last look before the note is drafted. Add any name that slipped through to your redaction list and it is hidden from then on.',
   },
   'audit.detected': { ko: '가린 항목', en: 'Redacted' },
   'audit.zero': { ko: '마스킹 완료 · 노출 0건', en: 'Redaction complete · 0 exposed' },
@@ -318,8 +309,8 @@ export const STR = {
     ko: '녹음 없이 붙여넣은 글만으로 시작했습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
     en: 'This session started from pasted text, with no recording. Only the turns redacted as above are sent for text analysis.',
   },
-  'audit.send': { ko: '마스킹된 발화로 분석', en: 'Analyze redacted turns' },
-  'audit.skip': { ko: '축어록만 저장', en: 'Keep verbatim only' },
+  'audit.send': { ko: '이대로 일지 만들기', en: 'Draft the note' },
+  'audit.skip': { ko: '축어록만 두기', en: 'Keep the transcript only' },
   'audit.running': { ko: '분석 중…', en: 'Analyzing…' },
 
   'sec.title': { ko: '보안', en: 'Security' },
@@ -402,7 +393,7 @@ export const STR = {
   'toast.maskedOn': { ko: '개인정보를 다시 가렸습니다.', en: 'Identifiers hidden again.' },
   'toast.maskedOff': { ko: '원문이 보입니다. 공유에 주의하세요.', en: 'Raw text shown. Take care when sharing.' },
   'toast.swapped': { ko: '화자를 바꿨습니다.', en: 'Speaker swapped.' },
-  'toast.copied': { ko: '복사했습니다. Word·한글에 붙여넣으세요.', en: 'Copied. Paste into Word or your notes app.' },
+  'toast.copied': { ko: '복사했습니다 · Word·한글·메일에 그대로 붙여넣으면 됩니다.', en: 'Copied · paste it straight into Word, Hangul or an email.' },
   'toast.deleted': { ko: '항목을 지웠습니다.', en: 'Item removed.' },
   'toast.sample': { ko: '샘플 회기를 열었어요. 실제 변환이 아니에요.', en: 'Sample opened — not a live transcription.' },
   'toast.consent': { ko: '동의 안내문을 복사했습니다.', en: 'Consent script copied.' },
