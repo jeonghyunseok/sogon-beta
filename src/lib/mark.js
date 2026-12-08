@@ -1,97 +1,105 @@
 /**
- * 소곤(Sogon) 심볼 — 웃는 말풍선 한 개와 작은 말풍선 하나
+ * 소곤(Sogon) 심볼 — 하프톤(망점) 캐릭터 · v0.9.11
  * ------------------------------------------------------------------
- * v0.9.10 — v0.9.9 의 "얼굴 달린 말풍선"이 징그럽게 보인다는 지적을 받고
- * 처음부터 다시 그렸습니다. 달라진 점:
- *   · 유령처럼 보이던 두 눈 + 눈 속 하이라이트 + 홍조 + 물결 입을 전부 뺐습니다.
- *     이제 얼굴은 아주 작은 점 두 개와 짧은 미소 하나뿐입니다.
- *   · 말풍선은 위아래로 통통하고 꼬리는 왼쪽 아래로 짧게 — '대화'로 읽힙니다.
- *   · 오른쪽 위에 작은 살구색 말풍선 하나. 상담에서 오가는 두 사람의 말,
- *     그리고 그 말을 조용히 남기는 기록을 뜻합니다.
- *   · 바탕은 깊은 인디고 그라데이션, 얼굴은 크림색. 흰색·검은색 얼굴을 쓰지 않아
- *     '유령' 느낌이 사라지고 따뜻해졌습니다.
- * 24px 에서도 점 두 개와 미소가 남고, 512px 에서도 곡선이 정교합니다.
- * 이 파일 하나가 헤더·푸터·아이콘·OG 카드의 원본입니다.
- * (icon.svg·앱 아이콘을 만드는 scripts/app-icons.py 와 같은 좌표여야 합니다.)
+ * v0.9.10 의 매끈한 말풍선을 하프톤 인쇄 질감으로 다시 그렸습니다.
+ *   · 둥근 몸통 + 왼쪽 아래 짧은 꼬리 — '말풍선 캐릭터'로 읽힙니다.
+ *   · 명암을 회색조가 아니라 망점으로: 점 지름 = 격자 간격 × √(먹 농도).
+ *     오른쪽 아래로 갈수록 점이 커지고, 끝에서는 점이 붙어 잉크 덩어리가 됩니다.
+ *   · 점은 미리 계산해 둔 목록(DOTS_*)으로만 그립니다 — 화면마다 200개 남짓.
+ *   · 작은 크기(28px 미만)는 성긴 망점 + 굵은 눈으로 바꿔 끼웁니다.
+ *   · 눈 하이라이트·홍조·물결 입은 v0.9.9 에서 뺀 그대로 넣지 않았습니다.
+ * icon.svg·PNG 아이콘과 같은 좌표계(1000 그리드)를 씁니다.
  */
 
 export const BRAND_COLORS = {
   indigo: '#5B4BFF',
   indigoDeep: '#3B2DC4',
+  indigoDeepest: '#2A1F9E',
   indigoLight: '#7B68FF',
   cream: '#FFF7EC',
   peach: '#FFD2BC',
+  ink: '#2A1F9E',
   white: '#FFFFFF',
 };
 
+const GRAD = '<linearGradient id="{gid}" x1="120" y1="40" x2="860" y2="980" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5B4BFF"/><stop offset="0.5" stop-color="#3B2DC4"/><stop offset="1" stop-color="#2A1F9E"/></linearGradient>';
+
+const BODY = 'M500 150C700 150 850 300 850 500C850 700 700 830 500 830C300 830 150 700 150 500C150 300 300 150 500 150Z';
+const TAIL = 'M286 712L226 892Q216 916 244 918Q258 919 268 904L454 712Z';
+const SMILE = 'M446 512C468 552 532 552 554 512';
+const EYES = [392, 432, 608, 432];
+
+/** 미리 계산한 망점 — [x, y, 지름] (1000 그리드) */
+const DOTS = [541.9,169.6,11.78,570.9,177.4,13.42,599.9,185.1,15.08,628.9,192.9,16.70,657.9,200.7,18.36,519.7,194.7,11.72,548.7,202.5,13.34,577.6,210.2,15.00,606.6,218,16.62,635.6,225.8,18.30,664.6,233.5,19.94,693.6,241.3,21.56,722.5,249,23.14,497.4,219.8,11.60,526.4,227.6,13.08,555.4,235.3,14.56,584.4,243.1,16.08,613.3,250.8,17.74,642.3,258.6,19.50,671.3,266.4,21.32,700.3,274.1,23.08,729.3,281.9,24.60,758.2,289.7,26.12,504.2,252.6,11.72,533.1,260.4,12.66,562.1,268.2,13.74,591.1,275.9,15.12,620.1,283.7,16.78,649,291.5,18.80,678,299.2,21.12,707,307,23.58,736,314.8,25.78,765,322.5,27.50,793.9,330.3,28.96,597.8,308.8,12.12,626.8,316.6,13.94,655.8,324.3,16.40,684.8,332.1,19.38,713.7,339.9,22.74,742.7,347.6,25.96,771.7,355.4,28.66,800.7,363.2,30.30,662.5,357.2,13.12,691.5,365,17.10,720.5,372.7,21.38,749.4,380.5,25.62,778.4,388.2,29.28,807.4,396,31.60,698.2,397.8,14.70,727.2,405.6,20.08,756.2,413.3,25.36,785.1,421.1,29.86,814.1,428.9,32.78,704.9,430.7,12.76,733.9,438.4,19.24,762.9,446.2,25.46,791.9,454,30.64,820.8,461.7,33.92,711.6,463.5,12.38,740.6,471.3,19.78,769.6,479.1,26.66,798.6,486.8,32.10,827.6,494.6,35.18,718.4,496.4,13.68,747.4,504.2,21.74,776.3,511.9,28.80,805.3,519.7,34.00,834.3,527.5,36.32,725.1,529.3,16.80,754.1,537,25.02,783.1,544.8,31.68,812,552.6,35.96,702.8,554.4,12.42,731.8,562.1,21.22,760.8,569.9,28.90,789.8,577.6,34.66,818.8,585.4,37.32,709.6,587.2,18.58,738.5,595,26.70,767.5,602.7,33.28,796.5,610.5,37.14,687.3,612.3,17.30,716.3,620.1,25.54,745.3,627.8,32.24,774.2,635.6,36.76,803.2,643.4,38.30,665.1,637.4,17.56,694,645.2,25.40,723,652.9,31.90,752,660.7,36.42,781,668.5,38.22,613.8,654.7,12.02,642.8,662.5,19.14,671.8,670.3,26.22,700.8,678,32.32,729.7,685.8,36.48,758.7,693.6,38.18,214.9,578.9,11.48,243.8,586.7,11.56,591.6,679.8,16.00,620.6,687.6,22.16,649.5,695.4,28.18,678.5,703.1,33.36,707.5,710.9,36.76,736.5,718.7,38.14,192.6,604,12.06,221.6,611.8,13.26,250.6,619.5,13.66,279.5,627.3,13.30,308.5,635,12.34,511.4,689.4,12.78,540.3,697.2,16.54,569.3,704.9,20.84,598.3,712.7,25.82,627.3,720.5,30.64,656.3,728.2,34.66,685.2,736,36.98,714.2,743.7,38.08,199.3,636.8,13.62,228.3,644.6,15.16,257.3,652.4,16.04,286.3,660.1,16.32,315.2,667.9,16.02,344.2,675.7,15.64,373.2,683.4,15.34,402.2,691.2,15.38,431.2,699,15.78,460.1,706.7,17.18,489.1,714.5,19.40,518.1,722.3,22.38,547.1,730,25.92,576,737.8,29.46,605,745.5,33.00,634,753.3,35.64,663,761.1,36.94,692,768.8,38.00,206.1,669.7,15.22,235,677.5,16.88,264,685.2,18.38,293,693,19.28,322,700.8,19.94,351,708.5,20.46,379.9,716.3,21.08,408.9,724.1,21.98,437.9,731.8,23.12,466.9,739.6,24.94,495.8,747.4,27.22,524.8,755.1,29.78,553.8,762.9,32.22,582.8,770.6,34.40,611.8,778.4,35.74,640.7,786.2,36.88,241.8,710.3,18.42,270.7,718.1,20.06,299.7,725.9,21.64,328.7,733.6,23.06,357.7,741.4,24.32,386.7,749.2,25.60,415.6,756.9,26.90,444.6,764.7,28.46,473.6,772.4,30.16,502.6,780.2,31.84,531.5,788,33.22,560.5,795.7,34.48,589.5,803.5,35.68,277.5,751,21.58,306.4,758.7,23.16,335.4,766.5,24.72,364.4,774.2,26.24,393.4,782,27.72,422.4,789.8,29.14,451.3,797.5,30.54,480.3,805.3,31.88,509.3,813.1,33.18,538.3,820.8,34.42,284.2,783.8,23.10,313.2,791.6,24.66,342.1,799.3,26.18,290.9,816.7,24.54,319.9,824.4,26.06,268.7,841.8,24.48,297.6,849.5,26.00,246.4,866.9,24.42,275.4,874.6,25.94,253.1,899.7,25.88];
+
+const ACCENT = [812, 186, 76];
+
 let seq = 0;
 
-/** 말풍선 실루엣 — 100 그리드. 통통한 몸통 + 왼쪽 아래 짧은 꼬리. */
-const BUBBLE =
-  'M34 26H60A23 23 0 0 1 83 49V51A23 23 0 0 1 60 74H45L36.5 83.2C34.6 85.2 31.6 84.2 31.9 81.6L33 74H34A23 23 0 0 1 11 51V49A23 23 0 0 1 34 26Z';
+function dotsSVG(list, ink) {
+  let d = '';
+  for (let i = 0; i < list.length; i += 3) {
+    const x = list[i], y = list[i + 1], r = list[i + 2] / 2;
+    d += 'M' + (x - r).toFixed(1) + ' ' + (y - r).toFixed(1)
+      + 'a' + r.toFixed(2) + ' ' + r.toFixed(2) + ' 0 1 0 ' + (r * 2).toFixed(2) + ' 0'
+      + 'a' + r.toFixed(2) + ' ' + r.toFixed(2) + ' 0 1 0 ' + (-r * 2).toFixed(2) + ' 0z';
+  }
+  return '<path d="' + d + '" fill="' + ink + '"/>';
+}
 
-/** 작은 말풍선 — 오른쪽 위. 같은 대화의 두 번째 목소리. */
-const SMALL = { cx: 78, cy: 22, r: 9.6 };
+function faceSVG(small, ink) {
+  const r = small ? 54 : 46;
+  let out = '';
+  for (let i = 0; i < EYES.length; i += 2) {
+    const cx = EYES[i], cy = EYES[i + 1];
+    out += '<path d="M' + (cx - r) + ' ' + (cy - r) + 'a' + r + ' ' + r + ' 0 1 0 ' + r * 2 + ' 0'
+      + 'a' + r + ' ' + r + ' 0 1 0 ' + -r * 2 + ' 0z" fill="' + ink + '"/>';
+  }
+  out += '<path d="' + SMILE + '" fill="none" stroke="' + ink + '" stroke-width="'
+    + (small ? 42 : 32) + '" stroke-linecap="round"/>';
+  return out;
+}
 
-/** 눈 — 작은 점 두 개. 하이라이트 없음(징그러움의 원인이었습니다). */
-export const EYES = { cx: [39, 55], cy: 46, r: 3.7 };
-
-/** 미소 — 짧고 얕은 입꼬리 하나. */
-const SMILE = 'M42.9 56.6c1.5 3.3 6.7 3.3 8.2 0';
-
-/** 채운 원 하나를 path 로 (circle 요소는 쓰지 않습니다 — 구멍처럼 보임). */
-const dot = (cx, cy, r, fill, extra = '') =>
-  `<path ${extra}d="M${(cx - r).toFixed(2)} ${(cy - r).toFixed(2)}a${r} ${r} 0 1 0 ${(r * 2).toFixed(2)} 0a${r} ${r} 0 1 0 ${(-r * 2).toFixed(2)} 0z" fill="${fill}"/>`;
-
-/**
- * 얼굴 — 점 두 개 + 미소.
- * @param {boolean} mono 한 색으로 그릴 때는 테두리 없이 currentColor.
- */
-function faceSVG(mono) {
-  const ink = mono ? 'currentColor' : BRAND_COLORS.indigoDeep;
-  const eyes = EYES.cx.map((cx, i) => dot(cx, EYES.cy, EYES.r, ink, `data-eye="${i}" `)).join('');
-  const smile = `<path d="${SMILE}" fill="none" stroke="${ink}" stroke-width="3.1" stroke-linecap="round"/>`;
-  return eyes + smile;
+function accentSVG() {
+  const cx = ACCENT[0], cy = ACCENT[1], r = ACCENT[2];
+  return '<path d="M' + cx + ' ' + (cy - r) + 'A' + r + ' ' + r + ' 0 1 1 ' + cx + ' ' + (cy + r)
+    + 'A' + r + ' ' + r + ' 0 1 1 ' + cx + ' ' + (cy - r) + 'Z" fill="' + BRAND_COLORS.peach + '"/>';
 }
 
 /**
  * 심볼 SVG.
  * @param {number} size px
  * @param {object} opt
- *   tile=false 이면 타일 없이 글리프만 그립니다(밝은 배경·단색 자리).
- *   mono=true 이면 한 색(잉크)으로 그립니다 — 말풍선은 테두리, 점은 채움.
+ *   tile=false 이면 타일 없이 심볼만(밝은 배경 자리)
+ *   mono=true 이면 한 색 윤곽선(점 대신 실루엣)
  */
 export function markSVG(size = 24, opt = {}) {
   const { tile = true, mono = false, radius = 26 } = opt;
-  const id = `sg${++seq}`;
+  const id = 'sg' + (++seq);
+  const small = size < 34;
 
-  const inner = mono
-    ? `<path d="${BUBBLE}" fill="none" stroke="currentColor" stroke-width="6.6" stroke-linejoin="round"/>` +
-      dot(SMALL.cx, SMALL.cy, SMALL.r, 'none', 'stroke="currentColor" stroke-width="4" ') +
-      faceSVG(true)
-    : `<path d="M${SMALL.cx} ${SMALL.cy - SMALL.r}A${SMALL.r} ${SMALL.r} 0 1 1 ${SMALL.cx} ${SMALL.cy + SMALL.r}A${SMALL.r} ${SMALL.r} 0 1 1 ${SMALL.cx} ${SMALL.cy - SMALL.r}Z" fill="${BRAND_COLORS.peach}"/>` +
-      `<path d="${BUBBLE}" fill="${BRAND_COLORS.cream}"/>${faceSVG(false)}`;
+  if (mono) {
+    const inner = '<path d="' + BODY + '" fill="none" stroke="currentColor" stroke-width="54" stroke-linejoin="round"/>'
+      + '<path d="' + TAIL + '" fill="none" stroke="currentColor" stroke-width="54" stroke-linejoin="round"/>'
+      + faceSVG(small, 'currentColor');
+    const t = tile ? '<rect width="1000" height="1000" rx="' + radius * 10 + '" fill="currentColor" opacity="0.08"/>' : '';
+    return '<svg viewBox="0 0 1000 1000" width="' + size + '" height="' + size + '" fill="none" aria-hidden="true" focusable="false">'
+      + t + inner + '</svg>';
+  }
 
-  const tileSVG =
-    tile && !mono
-      ? `<defs>
-        <linearGradient id="${id}" x1="12" y1="4" x2="86" y2="98" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="${BRAND_COLORS.indigoLight}"/>
-          <stop offset="0.55" stop-color="${BRAND_COLORS.indigo}"/>
-          <stop offset="1" stop-color="${BRAND_COLORS.indigoDeep}"/>
-        </linearGradient>
-      </defs>
-      <rect width="100" height="100" rx="${radius}" fill="url(#${id})"/>`
-      : tile && mono
-        ? `<rect width="100" height="100" rx="${radius}" fill="currentColor" opacity="0.08"/>`
-        : '';
-
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" fill="none" aria-hidden="true" focusable="false" data-eyes="${EYES.cx.length}">
-    ${tileSVG}<g transform="translate(3 3) scale(0.94)">${inner}</g>
-  </svg>`;
+  const tileSVG = tile
+    ? '<defs>' + GRAD.replace('{gid}', id) + '</defs><rect width="1000" height="1000" rx="' + radius * 10 + '" fill="url(#' + id + ')"/>'
+    : '';
+  return '<svg viewBox="0 0 1000 1000" width="' + size + '" height="' + size + '" fill="none" aria-hidden="true" focusable="false" data-halftone="' + (small ? 'coarse' : 'fine') + '">'
+    + tileSVG + accentSVG()
+    + '<path d="' + BODY + '" fill="' + BRAND_COLORS.cream + '"/>'
+    + '<path d="' + TAIL + '" fill="' + BRAND_COLORS.cream + '"/>'
+    + dotsSVG(DOTS, BRAND_COLORS.ink)
+    + faceSVG(small, BRAND_COLORS.ink)
+    + '</svg>';
 }
 
-/** 파비콘용 — 타일 없이 글리프만, 현재 색을 따릅니다. */
+/** 파비콘용 — 타일 없이 윤곽선, 현재 색. */
 export function markGlyph(size = 24) {
   return markSVG(size, { tile: false, mono: true });
 }

@@ -187,6 +187,8 @@ def main():
         "icon-512.png",
         "icon-maskable-512.png",
         "apple-touch-icon.png",
+        "favicon-16.png",
+        "favicon-32.png",
         "og-image.png",
         "robots.txt",
     ]
