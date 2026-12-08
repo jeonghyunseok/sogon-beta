@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-v0.9.7 검증 — 퓨어 화이트 · 모던 인디고 브랜드 · 버튼 위계 · 전사 엔진 · 모바일 키보드
+v0.9.7~0.9.8 검증 — 퓨어 화이트 · 모던 인디고 브랜드 · 눈 두 개 심볼 · 큰 글자 첫 화면 · 전사 엔진 · 모바일 키보드
 --------------------------------------------------------------------------------------------
   python3 build.py
   sh scripts/run-e2e.sh scripts/e2e-v097.py
@@ -54,9 +54,9 @@ def source_checks():
     pkg = open(os.path.join(ROOT, "package.json"), encoding="utf-8").read()
     man = open(os.path.join(ROOT, "manifest.webmanifest"), encoding="utf-8").read()
     css = open(os.path.join(ROOT, "src", "styles.css"), encoding="utf-8").read()
-    ok('content="0.9.7"' in html, "index.html app-version 0.9.7")
-    ok("sogon-v0.9.7" in sw, "서비스워커 캐시 sogon-v0.9.7")
-    ok('"version": "0.9.7"' in pkg, "package.json 0.9.7")
+    ok('content="0.9.8"' in html, "index.html app-version 0.9.8")
+    ok("sogon-v0.9.8" in sw, "서비스워커 캐시 sogon-v0.9.8")
+    ok('"version": "0.9.8"' in pkg, "package.json 0.9.8")
     ok('"theme_color": "#FFFFFF"' in man, "manifest theme_color 화이트", re.search(r'"theme_color": "([^"]+)"', man).group(1))
     ok('"background_color": "#FFFFFF"' in man, "manifest background 퓨어 화이트")
 
@@ -70,6 +70,7 @@ def source_checks():
     # 로고 · 아이콘
     icon = open(os.path.join(ROOT, "icon.svg"), encoding="utf-8").read()
     ok('viewBox="0 0 512 512"' in icon and "scale(5.12)" in icon, "icon.svg 512 그리드")
+    ok(icon.count('data-eye=') == 2, "icon.svg 에도 눈 두 개", f"{icon.count('data-eye=')}개")
     ok("gradient" in icon and "#5B4BFF" in icon, "icon.svg 딥 세이지 그라디언트")
     for name, size in (("icon-192.png", 192), ("icon-512.png", 512), ("icon-maskable-512.png", 512),
                        ("apple-touch-icon.png", 180), ("og-image.png", 1200)):
@@ -97,9 +98,16 @@ async def ui_checks(b):
     # 로고
     ok(await page.locator(".top .brand-mark svg").count() == 1, "헤더 브랜드 심볼 1개")
     shapes = await page.evaluate("""() => { const s = document.querySelector('.top .brand-mark svg');
+        const eyes = s.querySelectorAll('[data-eyes]');
+        const eye = eyes.length ? eyes[eyes.length - 1] : null;
+        const first = s.querySelectorAll('[data-eye]');
         return { rect: s.querySelectorAll('rect').length, path: s.querySelectorAll('path').length,
-                 circle: s.querySelectorAll('circle').length, vb: s.getAttribute('viewBox') }; }""")
-    ok(shapes["path"] >= 1 and shapes["circle"] == 0, "심볼 = 말풍선 하나(점·구멍 없음)", str(shapes))
+                 circle: s.querySelectorAll('circle').length, vb: s.getAttribute('viewBox'),
+                 eyes: first.length, eyeFill: first.length ? getComputedStyle(first[0]).fill : (
+                   eye ? eye.getAttribute('fill') : '') }; }""")
+    ok(shapes["path"] >= 2 and shapes["circle"] == 0, "심볼 = 말풍선 + 눈 두 개(구멍·동심원 없음)", str(shapes))
+    ok(shapes["eyes"] == 2, "말풍선 안에 점눈 두 개", f"{shapes['eyes']}개")
+    ok(shapes["eyeFill"].replace(' ', '') in ("rgb(91,75,255)", "#5B4BFF"), "눈은 인디고 #5B4BFF", shapes["eyeFill"])
     ok(shapes["vb"] == "0 0 100 100", "심볼 100 그리드", shapes["vb"])
     box = await page.evaluate("() => { const r = document.querySelector('.top .brand-mark svg').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }")
     ok(box[0] >= 24 and box[0] <= 34, "헤더 심볼 24~34px", f"{box[0]}px")
@@ -136,7 +144,7 @@ async def ui_checks(b):
     ph = await page.evaluate("() => Math.round(document.querySelector('.act.primary').getBoundingClientRect().height)")
     sh = await page.evaluate("() => Math.round(document.querySelector('.act-row .act').getBoundingClientRect().height)")
     ok(ph >= 52, "주 버튼 52px 이상", f"{ph}px")
-    ok(44 <= sh <= 48, "보조 버튼 44~48px", f"{sh}px")
+    ok(44 <= sh <= 52, "보조 버튼 44~52px", f"{sh}px")
     pbg = await page.evaluate("() => getComputedStyle(document.querySelector('.act.primary')).backgroundColor")
     ok(pbg == "rgb(91, 75, 255)", "주 버튼은 솔리드 인디고 #5B4BFF", pbg)
     obg = await page.evaluate("() => getComputedStyle(document.querySelector('.act-row .act')).backgroundColor")
@@ -161,6 +169,7 @@ async def ui_checks(b):
     card_text = await page.inner_text(".start [data-engine]")
     ok("내려받기" in card_text and "나중에" in card_text, "‘지금 내려받기 / 나중에 받기’ 둘 다", card_text.split("\n")[0])
     ok("약 80MB" in card_text or "80MB" in card_text, "크기 안내 포함")
+    ok(len(card_text.split("\n")[1].strip()) <= 20, "엔진 카드 본문은 한 줄", card_text.split("\n")[1].strip())
     wb = await page.evaluate("() => getComputedStyle(document.querySelector('.engine-card .ec-t p')).wordBreak")
     ok(wb in ("keep-all", "normal"), "안내 문구 줄바꿈 유지(word-break)", wb)
 

@@ -22,10 +22,10 @@ function bar(st) {
 
 const title = (lang, st) => {
   if (st.status === 'ready') return L(lang, '음성 인식 엔진 준비됨', 'Speech engine ready');
-  if (st.status === 'downloading') return L(lang, '음성 인식 엔진 내려받는 중', 'Downloading the speech engine');
-  if (st.status === 'error') return L(lang, '음성 인식 엔진을 받지 못했어요', 'The speech engine could not be downloaded');
-  if (st.decision === 'later') return L(lang, '음성 인식 엔진은 아직 받지 않았어요', 'The speech engine is not downloaded yet');
-  return L(lang, '이 기기에서 바로 전사하려면', 'To transcribe right on this device');
+  if (st.status === 'downloading') return L(lang, '엔진 내려받는 중', 'Downloading the engine');
+  if (st.status === 'error') return L(lang, '엔진을 받지 못했어요', 'The engine could not be downloaded');
+  if (st.decision === 'later') return L(lang, '엔진은 아직 안 받았어요', 'The engine is not downloaded yet');
+  return L(lang, '기기 전사 엔진 받기', 'Download the on-device engine');
 };
 
 const desc = (lang, st) => {
@@ -34,8 +34,8 @@ const desc = (lang, st) => {
   if (st.status === 'error') return L(lang, '연결을 확인하고 다시 시도해 주세요. 파일 전사 대신 텍스트로 바로 시작할 수도 있습니다.', 'Check the connection and try again. You can also start from text instead.');
   return L(
     lang,
-    `약 80MB를 한 번만 받습니다. 와이파이에서 미리 받아 두면 회기 중에 기다리지 않습니다.`,
-    'About 80MB, downloaded once. On Wi-Fi it saves waiting mid-session.'
+    `약 80MB · 한 번만 받으면 끝`,
+    'About 80MB, downloaded once'
   ).replace('약 80MB', ENGINE_SIZE.ko);
 };
 

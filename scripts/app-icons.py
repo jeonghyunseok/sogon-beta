@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-app-icons.py — v0.9.6 심볼로 앱 아이콘 · OG 카드 만들기
+app-icons.py — v0.9.8 심볼(눈 두 개)로 앱 아이콘 · OG 카드 만들기
 
   icon.svg            (512, 둥근 모서리 118) — 원본 벡터
   icon-192/512.png    (둥근 모서리, 모서리 투명)
@@ -11,7 +11,7 @@ app-icons.py — v0.9.6 심볼로 앱 아이콘 · OG 카드 만들기
   python3 scripts/app-icons.py
 
 도형은 src/lib/mark.js 와 같은 좌표를 씁니다
-(100 그리드 · 말풍선 실루엣 + 감싸는 호 + 목소리 점).
+(100 그리드 · 말풍선 실루엣 + 채운 눈 두 개).
 """
 import asyncio
 import os
@@ -30,7 +30,11 @@ FOREST_LIGHT = "#7B68FF"
 IVORY = "#FFFFFF"
 
 BUBBLE = "M50 17c18.8 0 33 13.6 33 30.8 0 10.5-5.4 19.6-14.2 25-1.1 6.2.5 11.6 4.9 16.2-7.4-.3-13.3-2.6-17.6-6.9-1.9.3-3.9.4-6.1.4-18.8 0-33-13.6-33-30.8S31.2 17 50 17z"
-ARC = "M61 35.6c-12.4-4.1-24 2.7-24 11.9 0 9.1 11.6 16 24 11.9"
+# 눈 — src/lib/mark.js 의 EYES 와 같은 좌표
+EYE_CX = (44.25, 55.75)
+EYE_CY = 47
+EYE_RX = 5.6
+EYE_RY = 6.6
 
 
 def gradient(gid):
@@ -42,10 +46,20 @@ def gradient(gid):
     )
 
 
+def eye_paths(color=FOREST):
+    return "".join(
+        f'<path data-eye="{i}" d="M{cx - EYE_RX} {EYE_CY}a{EYE_RX} {EYE_RY} 0 1 0 {EYE_RX * 2} 0a{EYE_RX} {EYE_RY} 0 1 0 {-EYE_RX * 2} 0z" fill="{color}"/>'
+        for i, cx in enumerate(EYE_CX)
+    )
+
+
 def glyph(scale=1.0, color=IVORY, ink=FOREST):
     tx = 50 - 50 * scale
     ty = 50 - 50 * scale
-    return f'<g transform="translate({tx:.3f} {ty:.3f}) scale({scale})"><path d="{BUBBLE}" fill="{color}"/></g>'
+    return (
+        f'<g transform="translate({tx:.3f} {ty:.3f}) scale({scale})">'
+        f'<path d="{BUBBLE}" fill="{color}"/>{eye_paths(ink)}</g>'
+    )
 
 
 def mark_svg(size, radius=27, scale=1.0, tile=True, bg=None, stroke=True):
@@ -120,7 +134,7 @@ async def main():
               녹음 하나면<br>축어록부터 상담일지까지
             </p>
             <p style="margin:0;font-size:22px;line-height:1.6;color:#4B5563">
-              로그인 없이 · 음성은 이 기기에서 · 개인정보를 먼저 가린 뒤 정리
+              로그인 없이 · 음성은 이 기기에서 · 무료 베타
             </p>
           </div>
           <div style="display:flex;align-items:center;gap:28px;font-size:15px;font-weight:600;color:#6B7280">

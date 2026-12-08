@@ -37,7 +37,7 @@ export function clientStrip(state) {
   const nextNo = activeGroup ? activeGroup.count + 1 : 0;
   const hint = activeGroup
     ? L(lang, `${activeGroup.label} · ${nextNo}${unit(lang, mode)}로 저장됩니다`, `Saved as ${activeGroup.label} · session ${nextNo}`)
-    : L(lang, '정하지 않으면 미분류로 저장되고, 나중에 언제든 지정할 수 있어요', 'If you skip this, it is saved as unassigned — you can set it later');
+    : L(lang, '미분류로 저장돼요 · 나중에 바꿀 수 있어요', 'Saved as unassigned — change it later');
 
   const chips = groups.slice(0, 6).map((g) => `<button class="cl-chip ${g.key === active ? 'on' : ''}" data-action="client:pick:${encodeURIComponent(g.key)}">
       <b>${esc(g.label || suggestName(groups.indexOf(g) + 1))}</b><em>${g.count}</em>

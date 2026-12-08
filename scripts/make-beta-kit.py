@@ -25,7 +25,7 @@ ZIP = os.path.join(PROJECTS, "sogon-free-beta-kit.zip")
 
 # kit 에 넣지 않는 것
 EXCLUDE_DIRS = {
-    "shots", "shots-v092", "shots-v093", "shots-v094", "shots-v096", "shots-v097", "shots-final", "legacy-v1", ".probe", "dist", "__pycache__", ".git", "node_modules",
+    "shots", "shots-v092", "shots-v093", "shots-v094", "shots-v096", "shots-v097", "shots-v098", "shots-final", "legacy-v1", ".probe", "dist", "__pycache__", ".git", "node_modules",
     ".tmp", ".venv", "dist-vite", "_kit", "art-src", "browser", "tool-results",
 }
 EXCLUDE_FILES = {

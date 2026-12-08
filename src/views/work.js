@@ -47,7 +47,7 @@ export function onboarding(state) {
         <button class="mode-inline" data-action="modal:modes">
           <b>${esc(m.name[lang])}</b>${icon('chevron', 'xs')}
         </button>
-        <span class="meta-caption">${esc(L(lang, '음성은 이 기기에서만 전사 · 개인정보를 먼저 가림 · 로그인·결제 없이 0원', 'Transcribed on this device · personal details masked · no login, ₩0'))}</span>
+        <span class="meta-caption">${esc(L(lang, '기기 안 전사 · 로그인·결제 없이 0원', 'On-device · no login, ₩0'))}</span>
       </div>
 
       ${clientStrip(state)}
@@ -73,9 +73,10 @@ export function onboarding(state) {
 
       ${recent.length ? `<div class="start-recent">
         <div class="list-label"><span>${esc(t(lang, 'nav.sessions'))}</span><em>${(state.sessions || []).length}</em></div>
-        ${recent.map((s) => `<button class="r-item" data-action="open:${esc(s.id)}">
-          <span class="r-top"><b>${esc(s.client?.label || '')}</b><span class="r-no">${esc(modeConfig(s.mode).unit[lang])} ${s.sessionNo}</span></span>
+        ${recent.slice(0, 3).map((s) => `<button class="r-item r-one" data-action="open:${esc(s.id)}">
+          <b>${esc(s.client?.label || '')}</b>
           <span class="r-meta">${esc(formatDate(s.date, lang))} · ${esc(s.durationLabel || '')}</span>
+          <em class="r-no">${esc(modeConfig(s.mode).unit[lang])} ${s.sessionNo}</em>
         </button>`).join('')}
       </div>` : ''}
 
@@ -94,7 +95,7 @@ export function onboarding(state) {
         <button class="link" data-action="modal:beta">${esc(L(lang, '무료 베타', 'Free beta'))}</button>
       </div>
 
-      <p class="start-safe">${esc(L(lang, '회기가 끝나면 기록은 이 브라우저에만 남습니다 · 서버 저장 없음', 'When the session ends, the record stays in this browser · no server storage'))}</p>
+      <p class="start-safe">${esc(L(lang, '기록은 이 브라우저에만 남습니다 · 서버 저장 없음', 'Saved in this browser only · no server storage'))}</p>
 
       ${legalFooter(state)}
     </div>

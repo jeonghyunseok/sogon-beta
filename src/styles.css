@@ -5316,3 +5316,168 @@ html[data-theme="dark"] { --bg-canvas: #0B0F17; --bg-surface: #121725; }
 .shell.bare .main { justify-content: center; }
 .start { margin: 0 auto; max-width: 640px; }
 .start-inner { max-width: 640px; }
+
+/* ============================================================
+   v0.9.8 — 첫 화면부터 큰 글자 · 짧은 문장 · 한눈에 들어오는 도구
+   ------------------------------------------------------------
+   ① 기본 글자 크기를 한 단계 올립니다(html 17px, 본문 17px).
+      작은 캡션·칩·버튼도 답답하지 않게 1~2px 씩 함께 올립니다.
+   ② 첫 화면은 설명을 줄인 만큼 여백을 조이고,
+      모드·내담자·녹음·파일·텍스트·샘플·엔진·최근 회기가
+      390px 화면에서도 스크롤 없이 한 번에 보이게 맞춥니다.
+   ③ 글자가 커져도 줄바꿈·버튼·카드가 깨지지 않도록 keep-all 과
+      최소 높이를 함께 손봅니다.
+   ============================================================ */
+
+html { font-size: 106.25%; }            /* 16 → 17px */
+html[data-fs='l'] { font-size: 19px; }
+html[data-fs='xl'] { font-size: 21px; }
+body { font-size: 1rem; line-height: 1.58; }
+
+:root {
+  --fs-display: clamp(2.1rem, 3.5vw, 2.9rem);
+  --fs-h1: 1.52rem;
+  --fs-h2: 1.18rem;
+  --fs-h3: 1.03rem;
+  --fs-body: 1rem;
+  --fs-sm: 0.9375rem;
+  --fs-label: 0.875rem;
+  --fs-caption: 0.8125rem;
+}
+
+/* ── 공통 UI — 1~2px 씩 올림 ─────────────────────────────── */
+.btn { font-size: 1rem; }
+.btn.sm { min-height: 36px; height: 36px; font-size: 0.92rem; }
+.btn.lg { font-size: 1rem; }
+.btn.xl { font-size: 1.06rem; }
+.mini { font-size: 0.92rem; min-height: 38px; }
+.chip { font-size: 0.9rem; height: 32px; }
+.chip.sm { font-size: 0.875rem; height: 26px; }
+.mode-chip { font-size: 0.92rem; }
+.hint { font-size: 0.92rem; line-height: 1.55; }
+.meta { font-size: 0.93rem; }
+.kicker, .doc-kicker { font-size: 0.85rem; }
+.tab { font-size: 1.03rem; }
+.field label { font-size: 0.95rem; }
+.field input, .field select, .field textarea, .row select, .pin-set input { font-size: 1rem; }
+.seg button { font-size: 0.93rem; }
+.seg-tab button { font-size: 0.95rem; }
+.toast { font-size: 0.98rem; }
+.m-title { font-size: 1.2rem; }
+.m-body { font-size: 0.98rem; }
+.trust, .start-steps { font-size: 0.92rem; }
+.list-label { font-size: 0.88rem; }
+.r-item .r-top b, .r-item b { font-size: 1rem; }
+.r-item .r-meta { font-size: 0.9rem; }
+.r-no { font-size: 0.85rem; }
+
+/* ── 첫 화면 — 큰 제목 · 한 줄 부제 ───────────────────────── */
+.shell.bare .main { padding: 30px 32px 48px; }
+.start, .start-inner { max-width: 660px; }
+
+.start-head { margin: 0 0 4px; }
+.start h1 {
+  font-size: clamp(1.72rem, 2.6vw, 2.05rem);
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  word-break: keep-all;
+}
+.start-sub {
+  margin-top: 8px;
+  max-width: none;
+  font-size: 1.03rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--gray-600);
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+
+.start-meta {
+  gap: 6px 10px;
+  padding: 11px 0;
+  margin-top: 14px;
+}
+.mode-inline { height: 30px; font-size: 0.95rem; font-weight: 700; }
+.mode-inline .ic { width: 14px; height: 14px; }
+.meta-caption {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--gray-400);
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+
+/* 내담자 — 칩을 키우고 안내는 한 줄 */
+.cl-strip { padding: 12px 0 0; }
+.cl-strip-h { gap: 6px; margin-bottom: 6px; }
+.cl-lbl { font-size: 0.89rem; font-weight: 700; }
+.cl-hint { font-size: 0.84rem; }
+.cl-chip { height: 42px; padding: 0 15px; font-size: 1rem; font-weight: 650; }
+.cl-chip em { font-size: 0.8rem; }
+.cl-note { margin-top: 7px; font-size: 0.84rem; line-height: 1.45; color: var(--gray-400); word-break: keep-all; }
+
+/* 액션 — 주 버튼은 더 크게, 보조는 한 줄에 */
+.start-actions { gap: 8px; margin-top: 13px; }
+.act { min-height: 56px; font-size: 1.06rem; letter-spacing: -0.015em; }
+.act.primary { min-height: 60px; font-size: 1.22rem; font-weight: 700; }
+.act-row .act { min-height: 50px; padding: 0 10px; gap: 6px; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.act-quiet { height: 36px; font-size: 0.93rem; font-weight: 550; }
+
+/* 엔진 카드 — 한 줄 설명 · 작은 버튼 */
+.engine-card { margin-top: 14px; padding: 11px 13px; gap: 11px; border-radius: 12px; }
+.engine-card .ec-ic { width: 28px; height: 28px; border-radius: 8px; }
+.ec-t b { font-size: 0.95rem; font-weight: 700; }
+.ec-t p { font-size: 0.875rem; line-height: 1.4; color: var(--gray-400); margin-top: 2px; word-break: keep-all; }
+.ec-actions .btn.sm { min-height: 36px; height: 36px; font-size: 0.92rem; }
+.ec-actions .mini { min-height: 32px; font-size: 0.88rem; }
+
+/* 최근 회기 · 하단 링크 */
+.start-recent { margin-top: 16px; padding: 8px 12px 10px; }
+.start-recent .list-label { margin-bottom: 4px; }
+.start-recent .r-item { padding: 0.5rem 0.35rem; }
+/* 최근 회기는 한 줄 — 이름 · 날짜 · 회기 번호 */
+.r-item.r-one {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 6px;
+  border-radius: 10px;
+}
+.r-item.r-one b { font-size: 0.98rem; font-weight: 650; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.r-item.r-one .r-meta { font-size: 0.87rem; color: var(--gray-400); white-space: nowrap; }
+.r-item.r-one .r-no { margin-left: auto; font-family: var(--mono); font-size: 0.82rem; color: var(--gray-400); white-space: nowrap; }
+.r-item.r-one + .r-item.r-one { border-top: 1px solid var(--gray-100); }
+.start-foot { margin-top: 14px; padding-top: 12px; gap: 2px 16px; }
+.start-foot .dot-sep { display: none; }
+.link { height: 30px; font-size: 0.9rem; }
+.start-safe { margin-top: 8px; font-size: 0.85rem; line-height: 1.45; }
+
+@media (max-width: 700px) {
+  .shell.bare .main { padding: 16px 16px 24px; }
+  .start h1 { font-size: 1.62rem; }
+  .start-sub { font-size: 1rem; }
+  .start-head { margin-bottom: 2px; }
+  .start-meta { margin-top: 12px; padding: 10px 0; }
+  .cl-chip { height: 42px; font-size: 0.98rem; }
+  .act.primary { min-height: 58px; font-size: 1.18rem; }
+  .act-row .act { min-height: 50px; padding: 0 8px; gap: 6px; font-size: 0.95rem; }
+  .act-row .act span { font-size: 0.95rem; }
+  /* 엔진 카드 — 좁은 화면에서는 아이콘을 빼고 두 줄로 조인다 */
+  .engine-card { flex-wrap: nowrap; align-items: center; gap: 9px; padding: 10px 12px; }
+  .engine-card .ec-ic { display: none; }
+  .engine-card .ec-t { flex: 1 1 auto; min-width: 0; }
+  .engine-card .ec-actions { width: 94px; margin-top: 0; flex-direction: column; align-items: stretch; gap: 6px; flex: none; }
+  .engine-card .ec-actions .btn.sm { width: 100%; padding: 0 6px; font-size: 0.88rem; }
+  .engine-card .ec-actions .mini { width: 100%; padding: 0 2px; font-size: 0.82rem; }
+  .start-foot { gap: 0 14px; }
+  .link { height: 28px; font-size: 0.88rem; }
+}
+
+/* 아주 좁은 화면 — 부제·캡션이 딱 한 줄로 떨어지게 */
+@media (max-width: 400px) {
+  .meta-caption { font-size: 0.86rem; }
+  .start-foot { gap: 2px 14px; }
+}

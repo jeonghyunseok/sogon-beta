@@ -198,7 +198,7 @@ async def phase_home(b, ctx):
     await shot(page, "04-settings-dark")
     await page.click('[data-action="theme:light"]')
     await page.wait_for_timeout(200)
-    for v, px in (("l", "18px"), ("xl", "20px"), ("n", "16px")):
+    for v, px in (("l", "19px"), ("xl", "21px"), ("n", "17px")):
         await page.click(f'[data-action="fs:{v}"]')
         await page.wait_for_timeout(200)
         got = await page.evaluate("getComputedStyle(document.body).fontSize")

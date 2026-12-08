@@ -10,3 +10,6 @@ dist/
 __pycache__/
 *.pyc
 .DS_Store
+
+# 검수용 스크린샷(버전별)
+shots-v0*/
