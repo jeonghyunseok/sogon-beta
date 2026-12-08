@@ -47,6 +47,22 @@
       "enabled": true,
       "rollback": false,
       "files": 13
+    },
+    {
+      "version": "1.0.4",
+      "seq": 4,
+      "webVersion": "0.9.8",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.4-0.9.8.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.4-0.9.8.zip",
+      "checksum": "6e127b1dc17a6e4b91648009a8220f58b494a60602294eab6d87041c5a103931",
+      "sha256": "6e127b1dc17a6e4b91648009a8220f58b494a60602294eab6d87041c5a103931",
+      "size": 490494,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-08T06:04:34Z",
+      "notes": "웹앱 v0.9.8 — 눈 두 개 심볼 · 큰 글자 첫 화면",
+      "enabled": true,
+      "rollback": false,
+      "files": 13
     }
   ]
 }

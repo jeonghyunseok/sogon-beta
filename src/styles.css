@@ -5496,6 +5496,13 @@ html[data-theme="dark"] .btn.solid:hover {
 }
 html[data-theme="dark"] .engine-card .ec-actions .mini { color: var(--gray-400); }
 
+/* 아주 좁은 화면 — 상단 바가 넘치지 않게 상태 칩·베타 뱃지는 숨김(같은 정보가 첫 화면에 있음) */
+@media (max-width: 380px) {
+  .top .chip, .top .beta-pill, .top .cl-top { display: none; }
+  .top .mode-chip { padding: 0 8px; gap: 4px; }
+  .top .mode-chip .mc-t { display: none; }
+}
+
 /* 아주 좁은 화면 — 부제·캡션이 딱 한 줄로 떨어지게 */
 @media (max-width: 400px) {
   .meta-caption { font-size: 0.86rem; }
