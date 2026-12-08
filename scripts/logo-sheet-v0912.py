@@ -67,13 +67,13 @@ def sheet():
     d.text((440, 148), "같은 아이콘, 다른 크기", font=font(22), fill=INK)
     s.paste(rounded(icon, 190), (440, 172))
     d.text((646, 258), "192px", font=font(20), fill=MUTED)
-    s.paste(rounded(icon, 96), (440, 396))
-    d.text((552, 432), "96px", font=font(20), fill=MUTED)
-    x = 580
+    s.paste(rounded(icon, 96), (440, 392))
+    d.text((548, 464), "96px", font=font(20), fill=MUTED)
+    x = 620
     for px in (48, 32, 16):
-        s.paste(rounded(icon, px), (x, 396 + (48 - px)))
-        d.text((x, 462), f"{px}", font=font(18), fill=MUTED)
-        x += 78
+        s.paste(rounded(icon, px), (x, 416 + (48 - px)))
+        d.text((x, 476), f"{px}", font=font(18), fill=MUTED)
+        x += 74
 
     # 3. 앱 헤더 실제 화면
     hz = Image.open(os.path.join(SHOTS, "_header-zoom.png"))
