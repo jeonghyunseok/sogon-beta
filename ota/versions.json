@@ -111,6 +111,38 @@
       "enabled": true,
       "rollback": false,
       "files": 13
+    },
+    {
+      "version": "1.0.8",
+      "seq": 8,
+      "webVersion": "0.9.11",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.8-0.9.11.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.8-0.9.11.zip",
+      "checksum": "086b623b24c308c1d314a69944254d19be1f0e115c88a00ebc70207e8534224c",
+      "sha256": "086b623b24c308c1d314a69944254d19be1f0e115c88a00ebc70207e8534224c",
+      "size": 507814,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-08T14:04:03Z",
+      "notes": "웹 0.9.11 — 하프톤(망점) 캐릭터 로고",
+      "enabled": true,
+      "rollback": false,
+      "files": 13
+    },
+    {
+      "version": "1.0.9",
+      "seq": 9,
+      "webVersion": "0.9.11",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.9-0.9.11.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.9-0.9.11.zip",
+      "checksum": "dd829f55657efee61efd24607d01de1283e55fa9bf3cb786151c195592f5a994",
+      "sha256": "dd829f55657efee61efd24607d01de1283e55fa9bf3cb786151c195592f5a994",
+      "size": 510697,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-08T14:04:14Z",
+      "notes": "웹 0.9.11 — 하프톤 캐릭터 로고",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
