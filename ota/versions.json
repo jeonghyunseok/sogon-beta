@@ -95,6 +95,22 @@
       "enabled": true,
       "rollback": false,
       "files": 13
+    },
+    {
+      "version": "1.0.7",
+      "seq": 7,
+      "webVersion": "0.9.10",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.7-0.9.10.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.7-0.9.10.zip",
+      "checksum": "04b43dfb1cb257c2b808e82f163b48473db9db711cecc58588e3d4030fc0d3a2",
+      "sha256": "04b43dfb1cb257c2b808e82f163b48473db9db711cecc58588e3d4030fc0d3a2",
+      "size": 509512,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-08T12:29:27Z",
+      "notes": "v0.9.10 — 귀여운 로고 · 가독성 · 플레이스홀더 수리",
+      "enabled": true,
+      "rollback": false,
+      "files": 13
     }
   ]
 }
