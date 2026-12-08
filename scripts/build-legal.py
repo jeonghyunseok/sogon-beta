@@ -22,7 +22,7 @@ DOCS = [
     ("consent", "내담자 녹음·전사 동의서", "Client Consent", "consent"),
 ]
 
-VERSION = "0.9.5"
+VERSION = "0.9.6"
 EFFECTIVE = "2026-12-08"
 
 

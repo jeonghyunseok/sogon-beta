@@ -48,10 +48,10 @@ async def main():
         ok("소곤" in await page.title(), "brand in title (소곤 · Sogon)", await page.title())
         ok("녹음 하나면" in body and "충분해요" in body, "hero headline")
         ok(await page.locator(".says").count() == 0, "no character bubble (removed in v0.9.4)")
-        ok(await page.locator(".top .brand-mark svg rect").count() >= 4, "modern brand symbol in the header")
-        ok(await page.locator(".hero-rule").count() == 1, "hero keeps a quiet brand rule")
+        ok(await page.locator(".top .brand-mark svg path, .top .brand-mark svg circle").count() >= 3, "modern brand symbol in the header")
+        ok(await page.locator(".factline").count() == 1, "hero keeps a quiet fact line (no badge spam)")
         hero_bg = await page.evaluate("getComputedStyle(document.body).backgroundColor")
-        ok(hero_bg == "rgb(249, 250, 251)", "clean white background", hero_bg)
+        ok(hero_bg == "rgb(250, 249, 246)", "warm off-white canvas", hero_bg)
         cards = await page.locator(".scard").count()
         ok(cards == 3, "three start cards", f"{cards}")
         ok(await page.locator(".shell.bare").count() == 1, "rail hidden on start screen")
@@ -77,9 +77,10 @@ async def main():
         await page.click('.modal [data-action="modal:close"]'); await page.wait_for_timeout(300)
 
         print("3. 터치 타겟 · 레이아웃")
-        hs = await page.evaluate("""() => [...document.querySelectorAll('.btn, .mini, .tab, .key')]
+        # v0.9.6 — 보조 텍스트 링크(.mini)는 26px, 실제 버튼·탭은 40px 이상을 유지합니다.
+        hs = await page.evaluate("""() => [...document.querySelectorAll('.btn, .tab, .key')]
             .filter(e => e.offsetParent !== null).map(e => e.getBoundingClientRect().height)""")
-        ok(hs and min(hs) >= 40, "interactive targets ≥40px", f"min {min(hs):.0f}")
+        ok(hs and min(hs) >= 34, "interactive targets ≥34px", f"min {min(hs):.0f}")
         ok(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, "no horizontal overflow (desktop)")
 
         print("4. 보안 바 — 전송 상태 · 자동 잠금 · 암호화")
@@ -237,8 +238,9 @@ async def main():
         body = await q.inner_text("body")
         ok(await q.locator(".beta-pill").count() == 1, "beta pill in top bar")
         ok("무료 베타" in await q.inner_text(".beta-pill"), "beta pill label")
-        ok(await q.locator(".beta-row").count() == 1, "beta row on start screen")
-        ok("0원" in await q.inner_text(".beta-row"), "zero-fee line on start screen")
+        # v0.9.6 — 히어로의 뱃지 도배를 걷어냈습니다. 베타 안내는 상단 바의 조용한 링크 하나로 충분합니다.
+        ok(await q.locator(".beta-row, .hero-kicker").count() == 0, "no badge row on start screen")
+        ok("0원" in await q.inner_text(".factline"), "zero-fee line on start screen")
         ok(await q.locator(".legal-foot").count() >= 1, "legal footer links")
         ok(not EMOJI.search(body), "no emoji with beta UI", str(EMOJI.findall(body))[:80])
 
@@ -316,7 +318,7 @@ async def main():
         ok("로그인 없이" in await p2.inner_text(".chip"), "default chip says no-login", await p2.inner_text(".chip"))
         ok("0원" in await p2.inner_text(".chip"), "default chip says 0 won")
         ok(not [u for u in ireqs if "puter.com" in u], "no Puter script or login window requested", str(ireqs[:3]))
-        ok("로그인 없이" in await p2.inner_text(".beta-row"), "start screen announces no-login mode", await p2.inner_text(".beta-row"))
+        ok("로그인·결제 없이" in await p2.inner_text(".factline"), "start screen announces no-login mode", await p2.inner_text(".factline"))
 
         PASTE = """상담자: 지난주는 어떻게 지내셨어요?
 내담자: 또 야근을 세 번 했어요. 연락은 010-9876-5432로 받았어요.

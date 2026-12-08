@@ -306,6 +306,16 @@ export async function transcribeWhisper({ blob, lang = 'ko', size, onProgress, s
   return { segments, durationSec: duration, engine: 'local-whisper', unlabeled: true };
 }
 
+/**
+ * 모델만 미리 받아 둡니다(전사 없음). 앱이 처음 열릴 때 백그라운드로 부르는 용도.
+ * 브라우저 캐시에 남으므로 다음 전사부터는 다시 받지 않습니다.
+ */
+export async function preloadWhisper({ lang = 'ko', size, onProgress, signal } = {}) {
+  const pipe = await getPipeline(lang, size, onProgress, signal);
+  if (onProgress) onProgress({ stage: 'ready' });
+  return Boolean(pipe);
+}
+
 /** 캐시된 모델을 비웁니다(메모리 회수). */
 export function releaseWhisper() {
   pipelines.clear();

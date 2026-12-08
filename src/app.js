@@ -17,6 +17,7 @@ import { deidentifyFilename, looksIdentifying } from './lib/hygiene.js';
 import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
+import { engineInit, engineState, engineDecide, engineDownload, engineSubscribe } from './lib/engine.js';
 import { assignClient, clientGroups, NO_CLIENT, suggestName } from './lib/clients.js';
 import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
@@ -91,6 +92,8 @@ const state = {
   installed: false,
   pendingAudio: null,
   contact: { type: 'pilot', status: '', statusKind: '' },
+  /* 이 기기 전사 엔진 */
+  engine: { decision: '', status: 'idle', pct: 0 },
 };
 
 /* ── 초기화 ───────────────────────────────────────────────── */
@@ -106,6 +109,8 @@ function modeFor(settings) {
 async function boot() {
   state.crypto = await secureInit();
   state.settings = loadSettings();
+  engineInit();
+  state.engine = { ...engineState() };
   state.staticHost = (globalThis.__SG_STATIC_HOST__ === true) || isStaticHostname(globalThis.location && globalThis.location.hostname);
   // 예전 버전이 이 브라우저에 남긴 연결 방식(무료 AI 로그인 등)은 무로그인 즉시 모드로 되돌립니다.
   // 사용자가 캐시·스토리지를 직접 지우지 않아도, 다음 화면부터 다시는 로그인 창이 뜨지 않습니다.
@@ -1686,7 +1691,7 @@ function drawWave(canvas) {
   }
   if (waveBars.length !== bars) waveBars = new Array(bars).fill(0);
 
-  const color = getComputedStyle(document.body).getPropertyValue('--wave').trim() || '#3182f6';
+  const color = getComputedStyle(document.body).getPropertyValue('--wave').trim() || '#1E5E4B';
   const mid = h / 2;
 
   const paint = (now) => {
@@ -2264,6 +2269,19 @@ document.addEventListener('click', (e) => {
   }
 
   switch (verb) {
+    case 'engine': {
+      const st = engineState();
+      if (p1 === 'yes' || p1 === 'retry') {
+        engineDecide('yes');
+        engineDownload(state.lang);
+      } else if (p1 === 'later') {
+        engineDecide('later');
+        toast(L(state.lang, '나중에 설정에서 다시 받을 수 있어요.', 'You can download it later in settings.'), 'ok');
+      }
+      state.engine = { ...st };
+      render({ scroll: 'keep' });
+      break;
+    }
     case 'share':
       shareLink();
       break;
@@ -2963,6 +2981,83 @@ if (!window.__SG_MINI__ && typeof navigator !== 'undefined' && 'serviceWorker' i
     navigator.serviceWorker.register(`./sw.js?v=${v}`).catch(() => { /* 오프라인 캐시는 없어도 동작 */ });
   });
 }
+
+
+/* ── 이 기기 전사 엔진 — 진행률만 제자리에서 갱신 ─────────────
+ * 상태가 바뀔 때(내려받기 시작·완료·실패)만 화면을 다시 그리고,
+ * 퍼센트가 올라가는 동안에는 노드 안의 숫자와 바만 바꿉니다.
+ * → 글자 폭·줄바꿈·버튼 위치가 흔들리지 않습니다.
+ */
+function paintEngineProgress(st) {
+  const pct = Math.max(0, Math.min(100, st.pct || 0));
+  document.querySelectorAll('[data-engine]').forEach((node) => {
+    if (node.dataset.state !== st.status) node.dataset.state = st.status;
+    const pctEl = node.querySelector('[data-engine-pct]');
+    if (pctEl) pctEl.textContent = `${String(Math.round(pct)).padStart(2, '0')}%`;
+    const barEl = node.querySelector('[data-engine-bar]');
+    if (barEl) barEl.style.transform = `scaleX(${Math.max(0.02, pct / 100).toFixed(4)})`;
+    const prog = node.querySelector('[role="progressbar"]');
+    if (prog) prog.setAttribute('aria-valuenow', String(Math.round(pct)));
+  });
+}
+
+let engineStatusSeen = null;
+engineSubscribe((st) => {
+  state.engine = { ...st };
+  if (engineStatusSeen !== st.status) {
+    engineStatusSeen = st.status;
+    if (!state.locked) render({ scroll: 'keep' });
+    return;
+  }
+  paintEngineProgress(st);
+});
+
+/* ── 모바일 키보드 — 실제 보이는 높이를 CSS에 알려 줍니다 ─────
+ * visualViewport가 줄어들면(--vvh) 모달은 그 안에서만 커지고,
+ * 본문(.m-body)이 스크롤됩니다. 포커스된 입력칸은 가리지 않게 맞춰 줍니다.
+ */
+function initViewport() {
+  if (typeof window === 'undefined') return;
+  const docEl = document.documentElement;
+  const vv = window.visualViewport;
+  const apply = () => {
+    const h = vv ? vv.height : window.innerHeight;
+    const top = vv ? vv.offsetTop : 0;
+    docEl.style.setProperty('--vvh', `${Math.round(h)}px`);
+    docEl.style.setProperty('--vv-top', `${Math.round(top)}px`);
+    const kb = Math.max(0, Math.round(window.innerHeight - h - top));
+    docEl.style.setProperty('--kb', `${kb}px`);
+    docEl.classList.toggle('kb-open', kb > 110);
+  };
+  apply();
+  if (vv) {
+    vv.addEventListener('resize', apply, { passive: true });
+    vv.addEventListener('scroll', apply, { passive: true });
+  }
+  window.addEventListener('resize', apply, { passive: true });
+  window.addEventListener('orientationchange', apply, { passive: true });
+}
+
+function keepFieldVisible(el) {
+  if (!el || !el.closest || !el.closest('.overlay')) return;
+  if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;
+  const body = el.closest('.m-body') || el.closest('.modal');
+  if (!body) return;
+  // 키보드가 올라온 뒤에 재어야 실제 가시 영역이 나옵니다.
+  setTimeout(() => {
+    const vv = window.visualViewport;
+    const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const r = el.getBoundingClientRect();
+    const pad = 24;
+    if (r.bottom > bottom - pad || r.top < (vv ? vv.offsetTop : 0) + pad) {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, 280);
+}
+
+document.addEventListener('focusin', (e) => keepFieldVisible(e.target));
+
+initViewport();
 
 /* ── 시작 ────────────────────────────────────────────────── */
 

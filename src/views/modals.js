@@ -9,6 +9,7 @@ import { availableFormats } from '../model.js';
 import { CONTACT_TYPES, SCALES, typeLabel, buildInquiry, issueUrl, mailtoUrl, OPERATOR_EMAIL } from '../lib/contact.js';
 import { betaModal, installModal, legalModal, legalFooter } from './beta.js';
 import { clientsModal } from './clients.js';
+import { engineBody, engineHead, engineSettingRow } from './engine.js';
 
 const backdrop = (inner, cls = '') => `<div class="overlay ${cls}" data-action="modal:close">${inner}</div>`;
 
@@ -39,6 +40,7 @@ export function modal(state) {
     case 'menu': return menuModal(state, lang);
     case 'dialog': return dialogModal(state, lang);
     case 'copy': return copyModal(state, lang);
+    case 'engine': return backdrop(`<div class="modal" role="dialog" aria-modal="true">${engineHead(lang)}${engineBody(state)}</div>`);
     case 'beta': return betaModal(state);
     case 'install': return installModal(state);
     case 'legal': return legalModal(state);
@@ -176,6 +178,7 @@ function settingsModal(state, lang) {
           ${[['base', L(lang, 'Whisper base — 정확도 우선 (처음 한 번 내려받음)', 'Whisper base — accuracy first (one download)')], ['tiny', L(lang, 'Whisper tiny — 빠름 (작은 모델)', 'Whisper tiny — faster (small model)')]].map(([id, label]) => `<option value="${id}" ${(s.localSttSize || 'base') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
         </select>
         <p class="fhint">${esc(L(lang, '파일 업로드는 이 모델로 전사합니다. 마이크 녹음은 브라우저 받아쓰기가 되면 그 결과를 바로 씁니다(둘 다 기기 안에서만).', 'Uploaded files use this model. Live recording uses the browser’s built-in dictation when available. Both stay on this device.'))}</p>
+        ${engineSettingRow(state)}
       </div>` : ''}
 
       ${s.transport === 'byok' && ['auto', 'openai'].includes(s.sttEngine || 'auto') ? `

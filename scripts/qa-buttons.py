@@ -836,13 +836,13 @@ async def phase_extra(b, ctx):
     print("5. 설치 안내 — 다시 보지 않기")
     await page.click('[data-action="new"]')
     await page.wait_for_timeout(300)
-    ok(await page.locator(".beta-row [data-action=\"modal:install\"]").count() == 1, "첫 화면 설치 링크")
+    ok(await page.locator(".start-links [data-action=\"modal:install\"]").count() == 1, "첫 화면 설치 링크")
     await page.click('[data-action="modal:install"]')
     await page.wait_for_timeout(300)
     if await page.locator('[data-action="beta:hideinstall"]').count():
         await page.click('[data-action="beta:hideinstall"]')
         await page.wait_for_timeout(450)
-        ok(await page.locator(".beta-row [data-action=\"modal:install\"]").count() == 0, "다시 보지 않기 → 설치 링크 사라짐")
+        ok(await page.locator(".start-links [data-action=\"modal:install\"]").count() == 0, "다시 보지 않기 → 설치 링크 사라짐")
         ok("다시 띄우지" in await toast_text(page) or "not be shown" in await toast_text(page), "안내 토스트", (await toast_text(page))[:40])
     else:
         ok(False, "다시 보지 않기 버튼")

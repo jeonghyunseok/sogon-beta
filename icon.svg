@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="소곤">
-  <defs>
-    <linearGradient id="sg" x1="72" y1="30" x2="450" y2="492" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#6FB0FF"/>
-      <stop offset="0.55" stop-color="#3182F6"/>
-      <stop offset="1" stop-color="#1B64DA"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="118" fill="url(#sg)"/>
-  <rect width="512" height="512" rx="118" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="6"/>
-  <g fill="#FFFFFF">
-    <rect x="158" y="219" width="56" height="133" rx="28" opacity="0.72"/>
-    <rect x="228" y="153" width="56" height="256" rx="28"/>
-    <rect x="298" y="219" width="56" height="133" rx="28" opacity="0.72"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="소곤"><defs><linearGradient id="sg" x1="12" y1="4" x2="88" y2="98" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2C7A5F"/><stop offset="0.55" stop-color="#1E5E4B"/><stop offset="1" stop-color="#123A2E"/></linearGradient></defs><rect width="512" height="512" rx="118" fill="url(#sg)"/><g transform="translate(0 0) scale(5.12)"><g transform="translate(0.000 0.000) scale(1.0)"><path d="M50 17.5c18.2 0 32 12.9 32 28.4S68.2 74.3 50 74.3h-3.4L31.4 85.2V70.8C24.6 66.9 18 58 18 45.9 18 30.4 31.8 17.5 50 17.5z" fill="#FBFBF7"/><path d="M61 35.6c-12.4-4.1-24 2.7-24 11.9 0 9.1 11.6 16 24 11.9" fill="none" stroke="#1E5E4B" stroke-width="6.4" stroke-linecap="round"/><circle cx="49.5" cy="47.6" r="5.3" fill="#1E5E4B"/></g></g></svg>

@@ -232,8 +232,9 @@ async def modal_jank(b, width, height, tag):
     await page.wait_for_timeout(500)
     ok(await page.locator(".says").count() == 0, f"[{tag}] 첫 화면에 캐릭터 말풍선 없음")
     ok(await page.locator(".top .brand-mark svg").count() == 1, f"[{tag}] 헤더에 새 브랜드 심볼")
-    mark_rects = await page.evaluate("() => document.querySelector('.top .brand-mark svg').querySelectorAll('rect').length")
-    ok(mark_rects >= 4, f"[{tag}] 심볼이 기하 도형(타일+둥근 바)", str(mark_rects))
+    # v0.9.6 — 심볼 구성이 바뀌어(말풍선 실루엣 + 감싸는 호 + 점) 사각형 개수 대신 벡터 도형 전체를 셉니다.
+    mark_shapes = await page.evaluate("() => { const s = document.querySelector('.top .brand-mark svg'); return s.querySelectorAll('rect, path, circle').length; }")
+    ok(mark_shapes >= 4, f"[{tag}] 심볼이 기하 도형(타일+벡터)", str(mark_shapes))
     ok(not errs, f"[{tag}] 페이지 오류 0건", str(errs[:2]))
     await ctx.close()
 
@@ -271,8 +272,8 @@ async def marks_ui(b):
 async def assets():
     print("5. 산출물 — 버전 · CSP · 잔여 코드")
     html = open(DIST, encoding="utf-8").read()
-    ok('content="0.9.5"' in html, "app-version 0.9.5")
-    ok("sogon-v0.9.5" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read(), "서비스워커 캐시 버전 sogon-v0.9.5")
+    ok('content="0.9.6"' in html, "app-version 0.9.6")
+    ok("sogon-v0.9.6" in open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read(), "서비스워커 캐시 버전 sogon-v0.9.6")
     ok("js.puter.com" not in html, "CSP 에서 Puter 출처 제거")
     ok("Puter" not in html, "번들에 Puter 코드/문구 없음", str(len(re.findall("Puter", html))))
     ok("transport:'puter'" not in html and '"puter"' not in html, "번들에 puter 연결 방식 없음")
