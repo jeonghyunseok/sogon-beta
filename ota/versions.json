@@ -159,6 +159,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.11",
+      "seq": 11,
+      "webVersion": "0.9.12",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.11-0.9.12.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.11-0.9.12.zip",
+      "checksum": "5641a4b39b15e22b7eeb52bff2e1f725492aadd4919f21093eedcb9409273720",
+      "sha256": "5641a4b39b15e22b7eeb52bff2e1f725492aadd4919f21093eedcb9409273720",
+      "size": 653948,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-08T14:43:33Z",
+      "notes": "웹 0.9.12 — 포근한 말풍선 인형 로고 · 홈 화면 아이콘 갱신",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
