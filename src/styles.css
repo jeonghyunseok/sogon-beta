@@ -2832,7 +2832,7 @@ h1, h2, h3, h4 { letter-spacing: -0.03em; line-height: 1.25; }
 .brand:hover { background: rgba(17, 24, 39, 0.045); }
 .brand-mark {
   display: block; border-radius: 9px; flex: none;
-  box-shadow: 0 2px 6px rgba(59, 45, 196, 0.20), 0 0 0 1px rgba(17, 24, 39, 0.04);
+  box-shadow: 0 2px 6px rgba(214, 138, 82, 0.26), 0 0 0 1px rgba(17, 24, 39, 0.04);
 }
 .brand-lock { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-word { display: inline-flex; align-items: baseline; gap: 7px; line-height: 1; }
@@ -3355,7 +3355,7 @@ html[data-theme="dark"] .sogon::before {
 }
 
 /* ── 브랜드 마크 · 워드마크 ───────────────────────────────── */
-.brand-mark { display: block; flex: none; border-radius: 9px; box-shadow: 0 2px 6px rgba(59, 45, 196, 0.20), 0 0 0 1px rgba(17, 24, 39, .04); }
+.brand-mark { display: block; flex: none; border-radius: 9px; box-shadow: 0 2px 6px rgba(214, 138, 82, 0.26), 0 0 0 1px rgba(17, 24, 39, .04); }
 .sogon-mark-wrap { display: inline-flex; flex: none; }
 .brand-word b {
   font-family: var(--sans);
@@ -5591,7 +5591,7 @@ body {
 .brand:hover { background: var(--hair-soft); }
 .brand-mark {
   border-radius: 8px;
-  box-shadow: 0 3px 8px -3px rgba(59, 45, 196, 0.35), 0 0 0 1px rgba(17, 24, 39, 0.03);
+  box-shadow: 0 3px 8px -3px rgba(214, 138, 82, 0.34), 0 0 0 1px rgba(17, 24, 39, 0.03);
 }
 .brand-lock { gap: 9px; }
 .brand-word { gap: 6px; }

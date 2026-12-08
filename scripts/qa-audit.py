@@ -9,7 +9,7 @@ qa-audit.py — v0.9.11 전수 대비 · 플레이스홀더 · 넘침 감사
   1) 글자/버튼 대비 (WCAG 2.1 AA: 본문 4.5:1, 큰 글자 3:1, 아이콘 3:1)
   2) 플레이스홀더 잘림·씹힘·대비
   3) 가로 넘침 · 글자 잘림 · 버튼 줄바꿈
-을 계산된 스타일로 검사합니다. 결과는 shots-v0911/audit.json.
+을 계산된 스타일로 검사합니다. 결과는 shots-v0912/audit.json.
 """
 import asyncio
 import functools
@@ -29,7 +29,7 @@ from playwright.async_api import async_playwright  # noqa: E402
 
 ROOT = _HERE
 DIST = os.path.join(ROOT, "dist")
-OUT = os.path.join(ROOT, "shots-v0911")
+OUT = os.path.join(ROOT, "shots-v0912")
 PORT = 8821
 BASE = f"http://127.0.0.1:{PORT}/index.html"
 
