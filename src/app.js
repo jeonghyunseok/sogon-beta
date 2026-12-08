@@ -790,11 +790,28 @@ function setMode(mode) {
 }
 
 function startFromMic() {
+  const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
+  const micBlocked = mini || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
   state.view = 'work';
   state.start = 'input';
   state.inputTab = 'mic';
   state.consent = true;              // 카드에서 동의 확인까지 한 번에
   render({ scroll: 'top' });
+  // 녹음은 어디에서도 빼지 않습니다. 막힌 화면에서는 이유와 대안을 그 자리에서 알려 줍니다.
+  if (micBlocked) {
+    const lang = state.lang;
+    state.dialog = {
+      title: L(lang, '이 화면에서는 마이크를 쓸 수 없어요', 'The microphone is blocked on this screen'),
+      body: L(lang,
+        `앱 안 화면(미니앱)은 마이크가 막혀 있습니다. 브라우저에서 ${BRAND.url} 을 열면 바로 녹음할 수 있고, 지금은 ‘텍스트’ 탭에 축어록을 붙여넣어도 일지까지 만들 수 있습니다.`,
+        `This in-app screen blocks the microphone. Open ${BRAND.url} in a browser to record, or paste a transcript in the Text tab to draft the note now.`),
+      confirm: L(lang, '텍스트로 붙여넣기', 'Paste a transcript'),
+      cancel: L(lang, '닫기', 'Close'),
+      onOk: () => { state.dialog = null; state.modal = null; state.inputTab = 'text'; render({ scroll: 'top' }); },
+    };
+    render();
+    return;
+  }
   startRecording();
 }
 

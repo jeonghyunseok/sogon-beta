@@ -67,16 +67,20 @@ export function onboarding(state) {
             <i>${esc(L(lang, '이 화면에서도 바로 됩니다 · 축어록이나 메모를 붙여넣으세요', 'Works right here — paste a transcript or your notes'))}</i>
           </span>
           <span class="sc-go">${icon('arrowRight', 'sm')}</span>
-        </button>` : `<button class="scard ${primary === 'mic' ? 'primary' : ''} ${micOk ? '' : 'off'}" data-action="start:mic">
+        </button>` : ''}
+
+        <button class="scard ${!mini && primary === 'mic' ? 'primary' : ''} ${!mini && !micOk ? 'off' : ''}" data-action="start:mic">
           <span class="sc-ic">${icon('mic', 'lg')}</span>
           <span class="sc-t">
             <b>${esc(L(lang, '바로 녹음하기', 'Record now'))}</b>
-            <i>${esc(micOk
-              ? L(lang, '동의 확인 후 바로 시작해요', 'Confirm consent, then go')
-              : L(lang, '이 화면에서는 마이크를 쓸 수 없어요 · 파일로 올려 주세요', 'Microphone is unavailable here — upload a file instead'))}</i>
+            <i>${esc(mini
+              ? L(lang, '앱 안 화면은 마이크가 막혀 있어요 · 눌러서 방법 보기', 'This in-app screen blocks the mic — tap to see how')
+              : micOk
+                ? L(lang, '동의 확인 후 바로 시작해요', 'Confirm consent, then go')
+                : L(lang, '이 화면에서는 마이크를 쓸 수 없어요 · 눌러서 방법 보기', 'Microphone is unavailable here — tap to see how'))}</i>
           </span>
           <span class="sc-go">${icon('arrowRight', 'sm')}</span>
-        </button>`}
+        </button>
 
         <button class="scard" data-action="start:file">
           <span class="sc-ic">${icon('upload', 'lg')}</span>
