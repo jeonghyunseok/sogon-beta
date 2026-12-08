@@ -25,7 +25,7 @@ const title = (lang, st) => {
   if (st.status === 'downloading') return L(lang, '엔진 내려받는 중', 'Downloading the engine');
   if (st.status === 'error') return L(lang, '엔진을 받지 못했어요', 'The engine could not be downloaded');
   if (st.decision === 'later') return L(lang, '엔진은 아직 안 받았어요', 'The engine is not downloaded yet');
-  return L(lang, '기기 전사 엔진 받기', 'Download the on-device engine');
+  return L(lang, '기기 전사 엔진 받기', 'Download the engine');
 };
 
 const desc = (lang, st) => {
@@ -35,7 +35,7 @@ const desc = (lang, st) => {
   return L(
     lang,
     `약 80MB · 한 번만 받으면 끝`,
-    'About 80MB, downloaded once'
+    'About 80MB, once'
   ).replace('약 80MB', ENGINE_SIZE.ko);
 };
 

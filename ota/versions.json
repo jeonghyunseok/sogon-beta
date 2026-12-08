@@ -31,6 +31,22 @@
       "enabled": true,
       "rollback": false,
       "files": 13
+    },
+    {
+      "version": "1.0.3",
+      "seq": 3,
+      "webVersion": "0.9.8",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.3-0.9.8.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.3-0.9.8.zip",
+      "checksum": "6ebf3a0a9bf28e432a3e4666d2a407ffd37bad2f1a681a022a440da5f431e1a8",
+      "sha256": "6ebf3a0a9bf28e432a3e4666d2a407ffd37bad2f1a681a022a440da5f431e1a8",
+      "size": 490395,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-08T05:59:16Z",
+      "notes": "웹앱 갱신",
+      "enabled": true,
+      "rollback": false,
+      "files": 13
     }
   ]
 }

@@ -41,7 +41,7 @@ export const MODES = {
       h1b: cfg('충분해요', 'all it takes'),
       sub: cfg(
         '축어록\u2060·\u2060상담일지\u2060·\u2060기법 제안까지 한 번에',
-        'A transcript, a progress note and technique ideas — at once.',
+        'Transcript, note, techniques — at once.',
       ),
       step3: cfg('일지 확인', 'Review the note'),
       sample: cfg('상담 샘플', 'A counseling sample'),

@@ -5439,6 +5439,7 @@ body { font-size: 1rem; line-height: 1.58; }
 /* 최근 회기는 한 줄 — 이름 · 날짜 · 회기 번호 */
 .r-item.r-one {
   display: flex;
+  flex-direction: row;
   align-items: baseline;
   gap: 8px;
   width: 100%;
@@ -5475,6 +5476,25 @@ body { font-size: 1rem; line-height: 1.58; }
   .start-foot { gap: 0 14px; }
   .link { height: 28px; font-size: 0.88rem; }
 }
+
+/* 다크 모드 — 주 버튼은 두 테마 모두 인디고(밝은 바탕 + 흰 글자 조합 금지) */
+html[data-theme="dark"] .btn.ink,
+html[data-theme="dark"] .btn.solid,
+html[data-theme="dark"] .sheet .btn.ink,
+html[data-theme="dark"] .card .btn.ink,
+html[data-theme="dark"] .m-foot .btn.ink,
+html[data-theme="dark"] .modal .btn.ink {
+  background: var(--brand-600);
+  border-color: var(--brand-600);
+  color: #fff;
+}
+html[data-theme="dark"] .btn.ink:hover,
+html[data-theme="dark"] .btn.solid:hover {
+  background: var(--brand-700);
+  border-color: var(--brand-700);
+  color: #fff;
+}
+html[data-theme="dark"] .engine-card .ec-actions .mini { color: var(--gray-400); }
 
 /* 아주 좁은 화면 — 부제·캡션이 딱 한 줄로 떨어지게 */
 @media (max-width: 400px) {
