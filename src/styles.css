@@ -6105,18 +6105,6 @@ html[data-theme="dark"] .turn .tag { background: #171E2E; border-color: var(--ha
 html[data-theme="dark"] .m-row:hover { background: #171E2E; }
 html[data-theme="dark"] .overlay { background: rgba(0, 0, 0, 0.62); }
 
-/* 데스크톱 — 첫 화면 뒤에 아주 옅은 브랜드 빛 한 겹(깊이감) */
-@media (min-width: 900px) {
-  .shell.bare .main { position: relative; }
-  .shell.bare .main::before {
-    content: "";
-    position: absolute; inset: -40px 0 auto 0; height: 380px;
-    background: radial-gradient(560px 260px at 50% 0%, rgba(91, 75, 255, 0.055), rgba(91, 75, 255, 0) 70%);
-    pointer-events: none;
-  }
-  .start { position: relative; }
-}
-
 /* ── 좁은 화면 ───────────────────────────────────────────── */
 
 @media (max-width: 700px) {
