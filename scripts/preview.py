@@ -2,9 +2,35 @@
 사용:  python3 build.py && python3 -m http.server 8799 &   python3 scripts/preview.py
 """
 import asyncio
+import functools
+import http.server
+import os
+import socketserver
+import threading
+
+_HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIBS = os.path.abspath(os.path.join(_HERE, "..", "..", ".sys", "libs", "usr", "lib", "x86_64-linux-gnu"))
+if os.path.isdir(LIBS):
+    os.environ["LD_LIBRARY_PATH"] = LIBS + ":" + LIBS + "/nss"
+
 from playwright.async_api import async_playwright
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = "http://127.0.0.1:8799/dist/index.html"
+
+
+def start_server():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+    class S(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    httpd = S(("127.0.0.1", 8799), functools.partial(Quiet, directory=ROOT))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
 
 
 async def settle(pg, ms=500):
@@ -17,6 +43,8 @@ async def settle(pg, ms=500):
 
 
 async def main():
+    os.chdir(ROOT)
+    httpd = start_server()
     async with async_playwright() as p:
         b = await p.chromium.launch()
 

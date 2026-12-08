@@ -6147,3 +6147,198 @@ html[data-theme="dark"] .overlay { background: rgba(0, 0, 0, 0.62); }
 @media (max-width: 340px) {
   .meta-caption { display: none; }
 }
+
+/* ============================================================
+   v0.9.10 — 가독성 · 터치 · 넘침 정리
+   ------------------------------------------------------------
+   현석 님 지적: "밝은 배경에 흰 글자라 잘 안 보이는 것" 전수 수정.
+   실제 Chromium 계산 스타일로 전 화면을 스캔해(WCAG AA) 잡은 값을
+   토큰 한 곳에서 고칩니다. 회색 글자·시각 표시·구분선이 대상입니다.
+
+   · 보조 글자(--gray-400)  #9BA3AF → #646B78
+       흰 바탕 5.36:1 · 회색 칩(#F1F3F6) 위 4.82:1 (AA 4.5 통과)
+   · 본문 보조(--gray-500)  #6B7280 → #5B6472
+       회색 칩 위 5.2:1
+   · 축어록 시각·발화번호(.tt/.num)  #D3D7DF → --gray-500
+       흰 바탕 1.4:1 이던 것을 4.8:1 로
+   · 플레이스홀더 색을 토큰으로 고정(브라우저 기본 회색 대신 4.8:1)
+   · 다크 모드 보조 글자 #6E7A8E → #98A2B4 (남색 바탕 6.4:1)
+   · 화자 칩(.sp) 터치 높이 20 → 26px, 좁은 화면에서 줄바꿈 허용
+   ============================================================ */
+
+:root {
+  --gray-400: #646B78;
+  --gray-500: #5B6472;
+  --faint: #646B78;
+  --ph: #626A78;
+}
+
+html[data-theme="dark"] {
+  --gray-400: #98A2B4;
+  --gray-500: #A7B1C2;
+  --faint: #98A2B4;
+  --ph: #98A2B4;
+}
+
+/* 입력·검색 플레이스홀더 — 색을 고정하고, 잘리지 않게 */
+input::placeholder,
+textarea::placeholder {
+  color: var(--ph);
+  opacity: 1;
+}
+
+/* 축어록 시각·화자 번호 — 흰 바탕에서도 읽히게 */
+.tt,
+.num {
+  color: var(--gray-500);
+}
+
+/* 화자 칩 — 손가락으로 누를 수 있는 높이(26px)로, 좁으면 줄바꿈 */
+.turn .sp {
+  height: 26px;
+  padding: 0 8px;
+}
+.tw {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+
+/* 빈 상태·안내 문구가 아주 연한 회색으로 사라지지 않게 */
+.start-safe,
+.fhint,
+.hint,
+.meta-caption,
+.cl-hint,
+.cl-note,
+.cl-save,
+.doc-hint,
+.doc-meta,
+.dsec h3,
+.doc-kicker,
+.kicker,
+.m-head p,
+.sub span,
+.toolbar .stat,
+.mic-facts li,
+.live-h em {
+  color: var(--gray-400);
+}
+
+/* 상단 언어 토글 — 선택 안 된 쪽도 읽히게 */
+.lang button {
+  color: var(--gray-500);
+}
+
+/* 탭 — 선택 안 된 탭 라벨 */
+.tab {
+  color: var(--gray-500);
+}
+
+/* 다크 모드에서 보조 글자가 배경에 묻히지 않게 (개별 지정 덮어쓰기) */
+html[data-theme="dark"] .start-safe,
+html[data-theme="dark"] .fhint,
+html[data-theme="dark"] .hint,
+html[data-theme="dark"] .meta-caption,
+html[data-theme="dark"] .cl-hint,
+html[data-theme="dark"] .cl-note,
+html[data-theme="dark"] .doc-hint,
+html[data-theme="dark"] .doc-meta,
+html[data-theme="dark"] .doc-kicker,
+html[data-theme="dark"] .kicker {
+  color: var(--gray-400);
+}
+
+/* v0.9.10 — 장식 아이콘도 배경에 묻히지 않게 */
+.mic-facts li .ic { color: var(--gray-400); }
+.secbar .sb .ic { color: var(--gray-500); }
+.cl-chip .ic,
+.mode-chip .ic,
+.mode-row .ic { color: var(--gray-500); }
+.cl-chip.on .ic { color: var(--brand-700); }
+html[data-theme="dark"] .cl-chip.on .ic { color: #B3A9FF; }
+html[data-theme="dark"] .mode-inline .ic,
+html[data-theme="dark"] .mode-inline .ic.xs { color: #C6BFFF; }
+html[data-theme="dark"] .mode-inline { color: #C6BFFF; }
+
+/* v0.9.10 — 축어록 한 줄이 2px 넘치던 것: 긴 낱말·구두점 처리 */
+.turn .tb,
+.turn-txt,
+.doc .p,
+.dsec .p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.turn { grid-template-columns: 42px minmax(0, 1fr) 18px; }
+
+/* v0.9.10 — 시작 화면 모드 아이콘·모달 설명 글자 */
+.mode-inline .ic,
+.mode-inline .ic.xs { color: var(--brand-700); }
+.mode-row i,
+.mode-row em,
+.mode-row .mr-t i,
+.mode-row .mr-t em,
+.mode-inline { color: var(--gray-500); }
+.turn { grid-template-columns: 42px minmax(0, 1fr) 26px; }
+.turn .del { width: 26px; height: 26px; border-radius: 7px; }
+.turn .tb { min-width: 0; }
+
+/* v0.9.10 — 위험·경고 글자 대비 (라이트 4.4:1 → 5.1:1, 다크 경고문) */
+:root { --bad-500: #C4281C; --bad: #C4281C; }
+.tag.draft { color: var(--gray-500); }
+.tag.caution { color: var(--bad); }
+html[data-theme="dark"] { --bad-500: #FF8A82; --bad: #FF8A82; }
+html[data-theme="dark"] .mic-warn { color: #F3B27E; }
+
+/* v0.9.10 — 코치 입력칸: 세로 정렬에서 flex:1 이 높이를 0으로 눌러
+   글자가 위아래로 씹히던 문제 (17px → 46px) */
+.ask-row input {
+  flex: 1 1 auto;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+/* v0.9.10 — 빨간 버튼 위 아이콘이 회색이던 것 / PIN 줄이 모달 밖으로 넘치던 것 */
+.btn.danger .ic { color: #fff; }
+.pin-set { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.pin-set input { min-width: 0; width: 100%; }
+.pin-set .btn { grid-column: 1 / -1; min-height: 38px; }
+.sec-block { min-width: 0; }
+:root { --ok-500: #0E7051; }
+
+/* v0.9.10 — 데스크톱 탭 옆 작은 숫자(24 발화·SOAP·초안)가 거의 안 보이던 것 */
+.tab em { color: var(--gray-500); font-weight: 600; }
+
+/* v0.9.10 — 탭이 화면 밖으로 잘릴 때: 옆으로 넘길 수 있다는 걸 보이게 */
+.tabs {
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.tab { scroll-snap-align: start; white-space: nowrap; flex: 0 0 auto; }
+
+/* v0.9.10 — 다크 모드 스위치 손잡이가 검정이라 보이지 않던 것 */
+html[data-theme="dark"] .sw .thumb { background: #FFFFFF; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55); }
+
+/* v0.9.10 — 긴 모달이 화면 위로 넘쳐 제목·닫기 버튼이 잘리던 것
+   (베타 안내·보안 모달: 높이 832px > 화면 844px - 위아래 여백) */
+@media (max-width: 700px) {
+  .overlay { padding: 20px 12px calc(14px + env(safe-area-inset-bottom)); align-items: flex-end; }
+  .overlay .modal { max-height: calc(100dvh - 34px); }
+  .m-body { min-height: 0; }
+}
+
+/* v0.9.10 — 모달 본문 끝에서 내용이 뚝 잘려 보이지 않게 아래쪽을 부드럽게 */
+.m-body {
+  padding-bottom: 20px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent 100%);
+}
+
+/* v0.9.10 — 요금제 카드 라벨·작은 버튼 */
+.p-name { color: var(--gray-500); }
+.modal .btn.block { min-height: 44px; }
+
+/* v0.9.10 — 문의 모달의 이메일 링크 터치 영역 */
+.linklike { min-height: 24px; padding: 2px 0; display: inline-flex; align-items: center; }

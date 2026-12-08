@@ -48,8 +48,8 @@ export const MODES = {
     },
     tabs: [
       { id: 'verbatim', title: cfg('축어록', 'Verbatim'), meta: 'turns' },
-      { id: 'note', title: cfg('상담일지', 'Progress note'), meta: 'format' },
-      { id: 'concept', title: cfg('사례개념화', 'Conceptualization'), meta: cfg('초안', 'Draft') },
+      { id: 'note', title: cfg('상담일지', 'Note'), meta: 'format' },
+      { id: 'concept', title: cfg('사례개념화', 'Concept'), meta: cfg('초안', 'Draft') },
       { id: 'coach', title: cfg('기법 제안', 'Techniques'), meta: cfg('다음 회기', 'Next session') },
     ],
     outputs: [

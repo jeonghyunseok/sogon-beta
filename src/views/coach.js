@@ -79,7 +79,7 @@ export function coachPanel(state) {
         ${ANGLES.map((a) => `<button class="chip-btn ${co.angle === a.id ? 'on' : ''}" data-action="coach:angle:${a.id}">${esc(a[lang === 'en' ? 'en' : 'ko'])}</button>`).join('')}
       </div>
       <div class="ask-row">
-        <input id="coach-input" type="text" value="${esc(co.note || '')}" placeholder="${esc(L(lang, '상황을 한 줄로 (예: 내담자가 또 “모르겠다”고만 합니다)', 'Describe the situation (e.g. the client keeps saying “I don’t know”)'))}" spellcheck="false">
+        <input id="coach-input" type="text" value="${esc(co.note || '')}" placeholder="${esc(L(lang, '상황 한 줄 (예: “모르겠다”만 반복)', 'Situation in a line (e.g. “I don’t know”)'))}" spellcheck="false">
         <button class="btn ink" data-action="coach:ask">${esc(L(lang, '제안받기', 'Suggest'))}</button>
       </div>
       <p class="fhint">${esc(L(lang, '키가 연결되어 있으면 이 장면을 모델에 보내 더 구체적인 제안을 받습니다(마스킹된 발화만 전송).', 'With a connected key this focus goes to the model for a more specific suggestion (redacted turns only).'))}</p>

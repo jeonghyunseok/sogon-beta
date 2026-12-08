@@ -146,7 +146,7 @@ export function clientsModal(state) {
       ${total > 1 ? `<div class="cl-search">
         <label class="cl-search-l" for="cl-search">${icon('search', 'xs')}
           <input id="cl-search" class="input" type="search" autocomplete="off" spellcheck="false"
-            placeholder="${esc(L(lang, '이름이나 날짜로 회기 찾기 (예: 김○○, 12월)', 'Find a session by name or date (e.g. J.K., Dec)'))}" />
+            placeholder="${esc(L(lang, '이름·날짜로 찾기 (예: 김○○)', 'Find by name or date (e.g. Dec)'))}" />
         </label>
         <span class="cl-search-n" id="cl-search-n">${esc(L(lang, `회기 ${total}`, `${total} sessions`))}</span>
       </div>` : ''}
@@ -154,7 +154,7 @@ export function clientsModal(state) {
         <label class="cl-new-l" for="cl-name">${esc(L(lang, `새 ${clientLabel(mode, lang)}`, 'New client'))}</label>
         <div class="cl-new-row">
           <input id="cl-name" class="input" type="text" maxlength="24" autocomplete="off" spellcheck="false"
-            placeholder="${esc(L(lang, `가명 또는 이니셜 (예: ${nextSuggestion}, 김○○)`, `Pseudonym or initials (e.g. ${nextSuggestion}, J.K.)`))}" />
+            placeholder="${esc(L(lang, `가명·이니셜 (예: ${nextSuggestion})`, `Pseudonym or initials (e.g. ${nextSuggestion})`))}" />
           <button class="btn ink" data-action="client:create">${icon('plus', 'xs')} ${esc(L(lang, '추가', 'Add'))}</button>
         </div>
         <p class="fhint">${esc(L(lang, '실명 대신 가명을 쓰면 축어록·일지·내보내기까지 같은 이름으로 정리됩니다.', 'A pseudonym carries through the verbatim, the note and every export.'))}</p>

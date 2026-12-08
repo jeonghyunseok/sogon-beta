@@ -108,8 +108,8 @@ export const STR = {
   'sess.summary': { ko: '한 줄 요약', en: 'Summary' },
 
   'tabs.verbatim': { ko: '축어록', en: 'Verbatim' },
-  'tabs.note': { ko: '상담일지', en: 'Progress note' },
-  'tabs.concept': { ko: '사례개념화', en: 'Conceptualization' },
+  'tabs.note': { ko: '상담일지', en: 'Note' },
+  'tabs.concept': { ko: '사례개념화', en: 'Concept' },
   'tabs.verbatimMeta': { ko: '수퍼비전 제출용', en: 'For supervision' },
   'tabs.noteMeta': { ko: 'SOAP', en: 'SOAP' },
   'tabs.conceptMeta': { ko: '초안', en: 'Draft' },
