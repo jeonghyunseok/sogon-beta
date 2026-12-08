@@ -76,7 +76,7 @@ OG_HTML = """<div style="width:1200px;height:630px;background:#FFFFFF;color:#111
 </div>"""
 
 
-async def shoot(browser, html, path, w, h, transparent=False, scale=2):
+async def shoot(browser, html, path, w, h, transparent=False, scale=1, quantize=0):
     page = await browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=scale)
     await page.set_content(f'<html><body style="margin:0;background:transparent">{html}</body></html>')
     await page.wait_for_timeout(140)
@@ -85,7 +85,9 @@ async def shoot(browser, html, path, w, h, transparent=False, scale=2):
     img = Image.open(io.BytesIO(png)).convert("RGBA")
     if scale != 1:
         img = img.resize((w, h), Image.LANCZOS)
-    img.save(path)
+    if quantize:
+        img = img.convert("RGB").quantize(colors=quantize, method=Image.MEDIANCUT)
+    img.save(path, optimize=True)
     return path
 
 
@@ -103,9 +105,9 @@ def main():
             await shoot(browser, svg_doc(192, "mid"),
                         os.path.join(ROOT, "icon-192.png"), 192, 192, transparent=True)
             await shoot(browser, svg_doc(512, "full", radius=0, scale=0.76),
-                        os.path.join(ROOT, "icon-maskable-512.png"), 512, 512)
+                        os.path.join(ROOT, "icon-maskable-512.png"), 512, 512, quantize=128)
             await shoot(browser, svg_doc(180, "mid", radius=0, scale=0.86),
-                        os.path.join(ROOT, "apple-touch-icon.png"), 180, 180)
+                        os.path.join(ROOT, "apple-touch-icon.png"), 180, 180, quantize=128)
             for px, mode in ((32, "compact"), (16, "tiny")):
                 await shoot(browser, svg_doc(px, mode),
                             os.path.join(ROOT, f"favicon-{px}.png"), px, px)

@@ -35,7 +35,7 @@ MODES = {
     "full":    dict(pitch=19,  erode=10, eye=46, smile=32, keep=(0.31, 0.94), threshold=0.05),
     "mid":     dict(pitch=30,  erode=6,  eye=50, smile=36, keep=(0.33, 0.96), threshold=0.06),
     "compact": dict(pitch=80,  erode=0,  eye=62, smile=46, keep=(0.38, 1.00), threshold=0.10),
-    "tiny":    dict(pitch=105, erode=0,  eye=84, smile=64, keep=(0.46, 1.00), threshold=0.18),
+    "tiny":    dict(pitch=105, erode=0,  eye=68, smile=96, keep=(0.46, 1.00), threshold=1.00),
     # mark.js — 헤더(36~48px)
     "mark":    dict(pitch=58,  erode=8,  eye=46, smile=32, keep=(0.31, 0.94), threshold=0.05),
     "markS":   dict(pitch=104, erode=0,  eye=62, smile=44, keep=(0.38, 1.00), threshold=0.10),
