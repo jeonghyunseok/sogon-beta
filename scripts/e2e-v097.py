@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-v0.9.7~0.9.8 검증 — 퓨어 화이트 · 모던 인디고 브랜드 · 눈 두 개 심볼 · 큰 글자 첫 화면 · 전사 엔진 · 모바일 키보드
+v0.9.7~0.9.9 검증 — 퓨어 화이트 · 모던 인디고 브랜드 · 눈 두 개 심볼 · 큰 글자 첫 화면 · 전사 엔진 · 모바일 키보드
 --------------------------------------------------------------------------------------------
   python3 build.py
   sh scripts/run-e2e.sh scripts/e2e-v097.py
@@ -54,9 +54,9 @@ def source_checks():
     pkg = open(os.path.join(ROOT, "package.json"), encoding="utf-8").read()
     man = open(os.path.join(ROOT, "manifest.webmanifest"), encoding="utf-8").read()
     css = open(os.path.join(ROOT, "src", "styles.css"), encoding="utf-8").read()
-    ok('content="0.9.8"' in html, "index.html app-version 0.9.8")
-    ok("sogon-v0.9.8" in sw, "서비스워커 캐시 sogon-v0.9.8")
-    ok('"version": "0.9.8"' in pkg, "package.json 0.9.8")
+    ok('content="0.9.9"' in html, "index.html app-version 0.9.9")
+    ok("sogon-v0.9.9" in sw, "서비스워커 캐시 sogon-v0.9.9")
+    ok('"version": "0.9.9"' in pkg, "package.json 0.9.9")
     ok('"theme_color": "#FFFFFF"' in man, "manifest theme_color 화이트", re.search(r'"theme_color": "([^"]+)"', man).group(1))
     ok('"background_color": "#FFFFFF"' in man, "manifest background 퓨어 화이트")
 

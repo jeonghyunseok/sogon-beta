@@ -69,7 +69,7 @@ function modesModal(state, lang) {
   }).join('');
 
   const body = `
-    ${head(lang, L(lang, '기록 모드', 'Record mode'), L(lang, '하는 일에 맞는 모드로 바꾸면, 첫 화면·샘플·결과 탭·AI 프롬프트가 함께 바뀝니다.', 'Switch to the mode that fits the work: the start screen, samples, result tabs and AI prompt all change with it.'))}
+    ${head(lang, L(lang, '기록 모드', 'Record mode'), L(lang, '모드를 바꾸면 첫 화면·샘플·결과 탭과 AI 프롬프트가 함께 바뀝니다.', 'Switch to the mode that fits the work: the start screen, samples, result tabs and AI prompt all change with it.'))}
     <div class="m-body">
       <div class="mode-list" role="radiogroup" aria-label="${esc(L(lang, '기록 모드', 'Record mode'))}">${rows}</div>
       <p class="fhint">${esc(L(lang, '진행 중인 기록도 선택한 모드의 결과 구조로 바뀝니다. 상담 모드의 일지 데이터는 지워지지 않고 그대로 보관됩니다.', 'An open record switches to the chosen structure. Data from other modes is kept, not deleted.'))}</p>
@@ -111,7 +111,7 @@ function settingsModal(state, lang) {
         <div class="field">
           <label>${esc(t(lang, 'fs.label'))}</label>
           <div class="seg wide three">
-            ${['n', 'l', 'xl'].map((v) => `<button class="${(state.fontScale || 'n') === v ? 'on' : ''}" data-action="fs:${v}">${esc({ n: L(lang, '보통', 'M'), l: L(lang, '크게', 'L'), xl: L(lang, '아주 크게', 'XL') }[v])}</button>`).join('')}
+            ${['n', 'l', 'xl'].map((v) => `<button class="${(state.fontScale || 'n') === v ? 'on' : ''}" data-action="fs:${v}" title="${{ n: '15.5px', l: '17.5px', xl: '19.5px' }[v]}">${esc({ n: L(lang, '보통', 'M'), l: L(lang, '크게', 'L'), xl: L(lang, '아주 크게', 'XL') }[v])}</button>`).join('')}
           </div>
         </div>
       </div>

@@ -80,20 +80,19 @@ export function onboarding(state) {
         </button>`).join('')}
       </div>` : ''}
 
-      <div class="start-foot">
-        <button class="link" data-action="share">${esc(L(lang, '동료에게 링크 보내기', 'Send the link to a colleague'))}</button>
-        <span class="dot-sep" aria-hidden="true">·</span>
-        <button class="link" data-action="modal:contact">${esc(L(lang, '도입 · 제휴', 'Pilot & partnership'))}</button>
-        ${installHintHidden() ? '' : `<span class="dot-sep" aria-hidden="true">·</span><button class="link" data-action="modal:install">${esc(L(lang, '앱으로 설치', 'Install app'))}</button>`}
-        <span class="dot-sep" aria-hidden="true">·</span>
-        <button class="link" data-action="start:advanced">${esc(L(lang, '직접 설정', 'Set up manually'))}</button>
-        <span class="dot-sep" aria-hidden="true">·</span>
-        <button class="link" data-action="modal:consent">${esc(L(lang, '동의 안내문', 'Consent script'))}</button>
-        <span class="dot-sep" aria-hidden="true">·</span>
-        <button class="link" data-action="modal:security">${esc(L(lang, '보안', 'Security'))}</button>
-        <span class="dot-sep" aria-hidden="true">·</span>
-        <button class="link" data-action="modal:beta">${esc(L(lang, '무료 베타', 'Free beta'))}</button>
-      </div>
+      <nav class="start-foot" aria-label="${esc(L(lang, '안내', 'More'))}">
+        <div class="foot-grp">
+          <button class="link" data-action="share">${esc(L(lang, '동료에게 링크 보내기', 'Send the link to a colleague'))}</button>
+          ${installHintHidden() ? '' : `<button class="link" data-action="modal:install">${esc(L(lang, '앱으로 설치', 'Install app'))}</button>`}
+          <button class="link" data-action="modal:contact">${esc(L(lang, '도입 · 제휴', 'Pilot & partnership'))}</button>
+        </div>
+        <div class="foot-grp quiet">
+          <button class="link" data-action="start:advanced">${esc(L(lang, '직접 설정', 'Set up manually'))}</button>
+          <button class="link" data-action="modal:consent">${esc(L(lang, '동의 안내문', 'Consent script'))}</button>
+          <button class="link" data-action="modal:security">${esc(L(lang, '보안', 'Security'))}</button>
+          <button class="link" data-action="modal:beta">${esc(L(lang, '무료 베타', 'Free beta'))}</button>
+        </div>
+      </nav>
 
       <p class="start-safe">${esc(L(lang, '기록은 이 브라우저에만 남습니다 · 서버 저장 없음', 'Saved in this browser only · no server storage'))}</p>
 

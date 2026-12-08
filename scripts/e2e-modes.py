@@ -149,10 +149,10 @@ async def main():
 
         await page.click('[data-action="fs:l"]')
         await page.wait_for_timeout(250)
-        ok(await page.evaluate("getComputedStyle(document.documentElement).fontSize") == "18px", "font scale 18px")
+        ok(await page.evaluate("getComputedStyle(document.documentElement).fontSize") == "17.5px", "font scale 17.5px")
         await page.click('[data-action="fs:xl"]')
         await page.wait_for_timeout(250)
-        ok(await page.evaluate("getComputedStyle(document.documentElement).fontSize") == "20px", "font scale 20px")
+        ok(await page.evaluate("getComputedStyle(document.documentElement).fontSize") == "19.5px", "font scale 19.5px")
         await page.click('[data-action="fs:n"]')
         await page.wait_for_timeout(250)
 
