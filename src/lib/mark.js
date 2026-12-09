@@ -36,7 +36,9 @@ const EYES = [432, 618];
 const EYE_Y = 468;
 const EYE_RX = 46;
 const EYE_RY = 61;
-const SCALE = 0.88;
+const SCALE = 0.92;
+/** 캐릭터가 타일 아래쪽에 붙어 보이지 않게 광학 중심을 살짝 내립니다 */
+const OFFSET_Y = 22;
 
 let seq = 0;
 
@@ -119,11 +121,12 @@ export function markSVG(size = 24, opt = {}) {
 
   return '<svg ' + vb + ' fill="none" aria-hidden="true" focusable="false">'
     + tileSVG
+    + '<g transform="translate(0 ' + OFFSET_Y + ')">'
     + '<g transform="translate(500 500) scale(' + SCALE + ') translate(-500 -500)">'
     + bodySVG(id)
     + eyesSVG(BRAND_COLORS.ink)
     + sparkleEyesSVG()
-    + '</g></svg>';
+    + '</g></g></svg>';
 }
 
 /** 파비콘·단색 자리용 — 타일 없이 윤곽선, 현재 색. */

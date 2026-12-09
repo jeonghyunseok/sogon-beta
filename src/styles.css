@@ -6726,3 +6726,79 @@ html[data-theme="dark"] .cl-chip.on em { color: #B9B0FF; }
 .cc-foot .mini { min-height: 36px; }
 .ask-row { align-items: center; }
 .ask-row .btn { height: 46px; }
+
+/* 모드 카드의 항목 줄 — '·'를 없애고 고른 간격의 토큰으로 (줄 끝에 홀로 남는 구분자 방지) */
+.mode-row .dotline { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 9px; row-gap: 1px; word-break: keep-all; }
+.mode-row .dotline > span { white-space: nowrap; }
+.mode-row .dotline > span + span::before { content: ''; }
+
+/* 축어록 한 줄: 수정(연필)·삭제(×)를 상단 메타 줄 오른쪽에 나란히 (8px 간격) */
+.turn { grid-template-columns: 56px minmax(0, 1fr); }
+.turn .tw { align-items: center; }
+.turn-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex: none; padding-left: 6px; }
+.turn-tools .row-ed-btn { opacity: 0.38; margin-top: 0; }
+.turn-tools .del { opacity: 0.38; margin-top: 0; }
+.turn:hover .turn-tools .row-ed-btn,
+.turn:hover .turn-tools .del,
+.turn-tools .row-ed-btn.on,
+.turn-tools .del:focus-visible,
+.turn-tools .row-ed-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .turn-tools .row-ed-btn, .turn-tools .del { opacity: 0.45; } }
+@media (max-width: 480px) { .turn { grid-template-columns: 40px minmax(0, 1fr); } }
+
+/* ============================================================
+   v0.9.15 — 큰 팝업은 화면 위·아래에 반드시 숨 쉴 틈을 두고,
+   안쪽 머리/본문/푸터도 경계에 붙지 않게.
+   ============================================================ */
+@media (max-width: 700px) {
+  .overlay {
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 12px calc(24px + env(safe-area-inset-bottom, 0px));
+    align-items: flex-end;
+  }
+  .overlay > .modal {
+    max-height: calc(100dvh - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  html.kb-open .overlay {
+    padding-top: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  html.kb-open .overlay > .modal { max-height: calc(var(--vvh, 100dvh) - 24px); }
+  .m-head { padding: 16px 18px 12px; }
+  .m-body { padding: 14px 18px; }
+  .m-foot { padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  html.kb-open .m-head { padding: 10px 16px 8px; }
+  html.kb-open .m-foot { padding-top: 8px; }
+  .modal.clients .m-body { padding: 14px 18px; }
+}
+
+/* 내담자 카드 — 좁은 화면에서는 이름이 눌리지 않게 버튼을 다음 줄로 */
+@media (max-width: 560px) {
+  .cl-card-h {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "av t" "tools tools";
+    gap: 8px 10px;
+    padding: 12px;
+    align-items: center;
+  }
+  .cl-card-h .cl-av { grid-area: av; }
+  .cl-card-h .cl-t { grid-area: t; min-width: 0; }
+  .cl-card-h .cl-tools { grid-area: tools; width: 100%; justify-content: flex-end; }
+  .cl-card-h .cl-tools .btn.sm { flex: 1 1 auto; justify-content: center; }
+  .cl-card-h .cl-t i { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ============================================================
+   v0.9.15 — 세그먼트·토글·배지가 트랙 안에서 정확히 중앙
+   (위/아래 1px 어긋남, 아래만 남는 여백 제거)
+   ============================================================ */
+.lang { height: 32px; padding: 3px; box-sizing: border-box; }
+.lang button { align-self: center; }
+.seg, .seg-tab, .fs, .fmt .seg { height: auto; align-items: center; }
+.seg > button, .seg-tab > button, .fs > button { align-self: center; }
+/* 트랙 안의 남는 높이는 위·아래 반씩 — 내용 상자와 버튼 높이를 맞춥니다 */
+.seg::after, .seg-tab::after { content: none; }
+
+/* 로고 타일: 인라인 SVG 의 baseline 여백(아래 5px) 제거 — 타일과 이미지가 정확히 같은 상자 */
+.brand-mark { line-height: 0; }
+.brand-mark > svg, .brand-mark svg { display: block; width: 100%; height: 100%; }

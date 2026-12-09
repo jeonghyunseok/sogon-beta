@@ -589,7 +589,7 @@ function verbatim(state) {
     .map((turn) => {
       const sp = speakerKey(turn.sp);
       return `
-      <li class="turn ${sp}" data-turn="${esc(turn.id)}">
+      <li class="turn ${sp}" data-turn="${esc(turn.id)}" data-row="turns/${esc(turn.id)}">
         <span class="tt">${esc(turn.t)}</span>
         <div class="tb">
           <div class="tw">
@@ -600,10 +600,13 @@ function verbatim(state) {
             ${turn.tech ? `<span class="tag" title="${esc(turn.tech)}">${esc(turn.tech)}</span>` : ''}
             ${(turn.codes || []).map((c) => `<span class="code" title="${esc(L(lang, '개방 코딩', 'Open code'))}">${esc(c)}</span>`).join('')}
             ${turn.emo ? `<span class="emo">${esc(turn.emo)}</span>` : ''}
+            <span class="turn-tools">
+              ${rowEditBtn(state, `turns/${turn.id}/text`)}
+              ${delBtn(lang, `turns/${turn.id}`)}
+            </span>
           </div>
-          ${ed(state, `turns/${turn.id}/text`, turn.text, 'turn-txt')}
+          ${ed(state, `turns/${turn.id}/text`, turn.text, 'turn-txt', { pencil: false })}
         </div>
-        ${delBtn(lang, `turns/${turn.id}`)}
       </li>`;
     })
     .join('');

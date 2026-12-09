@@ -2781,7 +2781,13 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     const wrap = start.closest('.ed-wrap');
-    const el = wrap && wrap.querySelector('.ed[data-edit]');
+    let el = wrap && wrap.querySelector('.ed[data-edit]');
+    if (!el) {
+      const row = start.closest('[data-row]');
+      const path = start.dataset.editstart || '';
+      const scope = row || document;
+      el = [...scope.querySelectorAll('.ed[data-edit]')].find((n) => n.dataset.edit === path);
+    }
     if (!el) return;
     if (start.classList.contains('on')) endEdit(el);
     else beginEdit(el);

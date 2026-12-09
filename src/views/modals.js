@@ -52,6 +52,14 @@ export function modal(state) {
 /* ── 모드 선택 ─────────────────────────────────────────── */
 
 function modesModal(state, lang) {
+  // '·' 구분자는 항목과 함께 묶어 줄 끝/줄 앞에 홀로 남지 않게 합니다.
+  const dotline = (text) =>
+    String(text || '')
+      .split('·')
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((x) => `<span>${esc(x)}</span>`)
+      .join('');
   const rows = MODE_IDS.map((id) => {
     const m = MODES[id];
     const on = state.mode === id;
@@ -61,8 +69,8 @@ function modesModal(state, lang) {
       <span class="mr-ic">${icon(m.icon, 'sm')}</span>
       <span class="mr-t">
         <b>${esc(m.name[lang])}</b>
-        <i>${esc(m.tagline[lang])}</i>
-        <em>${esc(roles)}</em>
+        <i class="dotline">${dotline(m.tagline[lang])}</i>
+        <em class="dotline">${dotline(roles)}</em>
       </span>
       ${on ? `<span class="mr-go">${icon('check', 'sm')}</span>` : ''}
     </button>`;
