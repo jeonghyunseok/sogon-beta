@@ -6687,3 +6687,42 @@ html[data-theme="dark"] .chip-btn { background: var(--sheet-2); border-color: va
 
 /* 메뉴 모달: 마지막 행의 선과 법적 고지의 선이 겹쳐 두 줄로 보이지 않게 */
 .m-row + .legal-foot { border-top: 0; margin-top: 4px; padding-top: 10px; }
+
+/* ============================================================
+   v0.9.15 — 선택 칩·버튼의 대비와 같은 줄 수직 정렬
+   (연보라 배경 + 흰 글자처럼 보이지 않는 조합을 없앱니다.)
+   ============================================================ */
+
+/* 선택된 내담자 칩: 연보라 배경에는 진한 인디고 글자 */
+.cl-chip.on,
+.cl-chip[aria-pressed="true"] {
+  background: var(--brand-50);
+  border-color: var(--brand-200);
+  color: var(--brand-700);
+}
+.cl-chip.on b { color: var(--brand-700); opacity: 1; }
+.cl-chip.on em { color: var(--brand-500); opacity: 1; }
+.cl-chip.on:hover { background: var(--brand-100); border-color: var(--brand-300); }
+html[data-theme="dark"] .cl-chip.on,
+html[data-theme="dark"] .cl-chip[aria-pressed="true"] {
+  background: rgba(91, 75, 255, 0.2);
+  border-color: rgba(91, 75, 255, 0.4);
+  color: #D8D3FF;
+}
+html[data-theme="dark"] .cl-chip.on b { color: #EDEAFF; }
+html[data-theme="dark"] .cl-chip.on em { color: #B9B0FF; }
+
+/* '+ 새 내담자'가 일반 '항목 추가' 버튼의 margin-top 8px을 물려받아
+   혼자 아래로 처지던 문제 — 같은 줄 칩과 중심선을 0px로 맞춥니다. */
+.cl-strip-row { align-items: center; }
+.cl-chip.add { margin: 0; padding: 0 13px; }
+.cl-strip-row > .cl-chip { vertical-align: middle; }
+
+/* 같은 줄에 놓이는 버튼은 높이·중심선을 똑같이 */
+.foot-btns { align-items: center; }
+.foot-btns .mini { min-height: 34px; }
+.foot-btns .cta-next { height: 34px; }
+.cc-foot { align-items: center; }
+.cc-foot .mini { min-height: 36px; }
+.ask-row { align-items: center; }
+.ask-row .btn { height: 46px; }
