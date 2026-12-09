@@ -47,6 +47,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.13",
+      "seq": 13,
+      "webVersion": "0.9.13",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.13-0.9.13.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.13-0.9.13.zip",
+      "checksum": "329bef123a87d4892dc11fc372f67c1628c7964c8ebe3cf18502e9389495cb8c",
+      "sha256": "329bef123a87d4892dc11fc372f67c1628c7964c8ebe3cf18502e9389495cb8c",
+      "size": 662350,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-09T06:25:06Z",
+      "notes": "웹 0.9.13 (2) — 엔진 모달 정리",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
