@@ -29,9 +29,9 @@ const title = (lang, st) => {
   if (st.status === 'warming') return L(lang, '엔진 마무리 중', 'Finishing the engine');
   if (st.status === 'checking') return L(lang, '엔진 확인 중', 'Checking the engine');
   if (st.status === 'downloading') return L(lang, '엔진 내려받는 중', 'Downloading the engine');
-  if (st.status === 'error') return L(lang, '엔진을 받지 못했어요', 'The engine could not be downloaded');
-  if (st.decision === 'later') return L(lang, '엔진은 아직 안 받았어요', 'The engine is not downloaded yet');
-  return L(lang, '기기 전사 엔진 받기', 'Download the engine');
+  if (st.status === 'error') return L(lang, '엔진을 받지 못했어요(녹음과 정리는 그대로 됩니다)', 'The engine could not be downloaded (recording and drafting still work)');
+  if (st.decision === 'later') return L(lang, '파일 전사 엔진은 아직 안 받았어요(선택)', 'File engine not downloaded yet (optional)');
+  return L(lang, '녹음은 바로 됩니다 — 파일 전사만 미리 받아 둘까요?', 'Recording works now — pre-download the file engine?');
 };
 
 const errorText = (lang, st) => {
@@ -71,7 +71,9 @@ const desc = (lang, st) => {
   if (st.status === 'checking') return L(lang, '이 기기에 모델이 있는지 보는 중이에요.', 'Looking for the model on this device.');
   if (st.status === 'error') return errorText(lang, st);
   const size = st.size === 'tiny' ? '약 42MB' : '약 76MB';
-  return L(lang, `${size} · 한 번만 받으면 끝`, st.size === 'tiny' ? 'About 42MB, once' : 'About 76MB, once');
+  return L(lang,
+    `${size} · 한 번만 · 올린 녹음 파일을 이 기기에서 받아쓰는 데만 씁니다`,
+    st.size === 'tiny' ? 'About 42MB, once — only for transcribing uploaded audio on this device' : 'About 76MB, once — only for transcribing uploaded audio on this device');
 };
 
 function subline(lang, st) {
@@ -154,6 +156,7 @@ export function engineInline(state) {
       <span class="ei-t">${esc(L(lang, '음성 인식 엔진을 받지 못했어요', 'The speech engine was not downloaded'))}</span>
       <span class="ei-sub" data-engine-sub>${esc(errorText(lang, st))}</span>
       <button class="mini" data-action="engine:retry">${esc(L(lang, '다시 시도', 'Try again'))}</button>
+      ${st.size === 'tiny' ? '' : `<button class="mini" data-action="engine:tiny">${esc(L(lang, '가벼운 모델(42MB)', 'Lighter (42MB)'))}</button>`}
     </div>`;
   }
   return `<div class="engine-inline" data-engine data-state="${esc(st.status)}">

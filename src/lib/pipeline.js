@@ -13,6 +13,9 @@
 
 const OPENAI = 'https://api.openai.com/v1';
 
+/** 앱 안 화면(미니앱)은 바깥 연결이 막혀 있습니다 — 오래 기다리지 말고 이 기기 초안으로 넘어갑니다. */
+const SHORT_NET = (typeof window !== 'undefined' && window.__SG_MINI__) ? 9000 : 45000;
+
 import { systemPrompt as modeSystemPrompt, probesPrompt, modeConfig, speakerTag } from './modes.js';
 import { parseJSON } from './safe.js';
 import { prepareChunks, mergeChunkResults, CHUNK_LIMITS, decoderAvailable } from './audio-chunker.js';
@@ -488,7 +491,8 @@ async function analyzeInstantMode({ system, mode, turns, session, lang, format, 
       temperature: mode === 'research' || mode !== 'counseling' ? 0.25 : 0.3,
       json: true,
       signal,
-      models: ['openai', 'openai-fast', 'mistral'],
+      timeoutMs: SHORT_NET,
+      models: ['openai', 'openai-fast'],
     });
     const parsed = extractJson(raw);
     if (!parsed) throw new InstantError('model did not return JSON', 'parse');
@@ -609,6 +613,7 @@ export async function probeSuggest({ turns, session, settings, lang, focus, them
         temperature: 0.4,
         json: true,
         signal,
+        timeoutMs: SHORT_NET,
       });
       const parsed = extractJson(raw);
       if (!parsed) throw new InstantError('no JSON', 'parse');
@@ -721,6 +726,7 @@ export async function coach({ turns, session, settings, lang, angle, note, signa
         temperature: 0.4,
         json: true,
         signal,
+        timeoutMs: SHORT_NET,
       });
       const parsed = extractJson(raw);
       if (!parsed) throw new InstantError('no JSON', 'parse');

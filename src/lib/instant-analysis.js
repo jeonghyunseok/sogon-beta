@@ -171,7 +171,7 @@ function actionCandidates(b) {
     en: /(need to|will try|plan to|next|by \w+|practice|record|schedule|contact|prepare|change|reduce|start)/i,
   };
   const cue = re[b.L] || re.ko;
-  const scored = [...b.client, ...b.counselor]
+  const scored = [...b.heard, ...b.counselor]
     .flatMap((t) => sentences(t.text).map((sentence) => ({ ...t, sentence })))
     .map((x) => ({
       x,
@@ -223,10 +223,13 @@ function build(turns, session, lang) {
   const client = all.filter((t) => t.sp === 'c');
   const counselor = all.filter((t) => t.sp === 'k');
   const other = all.filter((t) => t.sp !== 'c' && t.sp !== 'k');
-  const cText = client.map((t) => t.text).join(' ');
+  // 화자 분리가 안 된 녹음(내담자 표시 없음)은 전체 발화를 기준으로 읽습니다 — 빈 일지가 나오지 않게.
+  const labeled = client.length > 0;
+  const heard = client.length ? client : all;
+  const cText = heard.map((t) => t.text).join(' ');
   const kText = counselor.map((t) => t.text).join(' ');
   const allText = all.map((t) => t.text).join(' ');
-  const cSentences = client.flatMap((t) => sentences(t.text).map((s) => ({ ...t, sentence: s })));
+  const cSentences = heard.flatMap((t) => sentences(t.text).map((s) => ({ ...t, sentence: s })));
   const kSentences = counselor.flatMap((t) => sentences(t.text).map((s) => ({ ...t, sentence: s })));
 
   const emotions = Object.entries(EMOTIONS[L])
@@ -239,7 +242,7 @@ function build(turns, session, lang) {
     .sort((a, b) => b.count - a.count);
 
   const questions = counselor.filter((t) => /[?？]/.test(t.text) || (L === 'ko' && /(까요|나요|을까|실까|세요|죠\?)/.test(t.text))).length;
-  const cChars = client.reduce((n, t) => n + t.text.length, 0);
+  const cChars = heard.reduce((n, t) => n + t.text.length, 0);
   const kChars = counselor.reduce((n, t) => n + t.text.length, 0);
 
   return {
@@ -248,16 +251,18 @@ function build(turns, session, lang) {
     client,
     counselor,
     other,
+    heard,
     cText,
     kText,
     allText,
     cSentences,
     kSentences,
+    labeled,
     emotions,
     topEmotion: emotions[0] || null,
     questions,
     cShare: all.length ? client.length / all.length : 0,
-    avgClient: client.length ? Mt(cChars / client.length) : 0,
+    avgClient: heard.length ? Mt(cChars / heard.length) : 0,
     avgCounselor: counselor.length ? Mt(kChars / counselor.length) : 0,
     concepts: detectedConcepts(cText || allText, L),
     keywords: keywords(cText || allText, L, 10),
@@ -351,9 +356,15 @@ function localCounseling(b, session, format) {
   ].map((x) => quoteLine(x, 110))).slice(0, 5);
 
   const o = [];
-  o.push(ko
-    ? `발화 비율은 상담자 ${b.counselor.length}개 / 내담자 ${b.client.length}개(내담자 ${Math.round(b.cShare * 100)}%)였습니다.`
-    : `Turns: clinician ${b.counselor.length}, client ${b.client.length} (client ${Math.round(b.cShare * 100)}%).`);
+  if (!b.labeled) {
+    o.push(ko
+      ? `화자가 나뉘지 않은 녹음이라 발화 ${b.all.length}개 전체를 기준으로 정리했습니다. 축어록에서 화자를 지정하면 해석이 더 정확해집니다.`
+      : `Speakers were not separated, so all ${b.all.length} turns were read together. Label the speakers for a sharper read.`);
+  } else {
+    o.push(ko
+      ? `발화 비율은 상담자 ${b.counselor.length}개 / 내담자 ${b.client.length}개(내담자 ${Math.round(b.cShare * 100)}%)였습니다.`
+      : `Turns: clinician ${b.counselor.length}, client ${b.client.length} (client ${Math.round(b.cShare * 100)}%).`);
+  }
   if (b.topEmotion) {
     o.push(ko
       ? `내담자 발화에서 ‘${b.topEmotion.key}’ 정서 표현이 ${b.topEmotion.count}회 나타났습니다${b.topEmotion.quote ? ` (“${clip(b.topEmotion.quote, 48)}”)` : ''}.`
@@ -366,9 +377,8 @@ function localCounseling(b, session, format) {
     o.push(ko ? `상담자 질문은 ${b.questions}회였습니다. 질문이 이어지는 구간에서는 내담자 발화가 짧아지는 흐름이 보였습니다.` : `The clinician asked ${b.questions} questions; client turns shortened after runs of questions.`);
   }
   o.push(ko
-    ? `내담자 평균 발화 길이는 ${b.avgClient}자, 상담자 ${b.avgCounselor}자입니다.`
-    : `Average client turn ${b.avgClient} characters, clinician ${b.avgCounselor}.`);
-  if (!b.client.length) o.push(ko ? '화자 분리가 되지 않아 내담자 발화를 따로 셀 수 없었습니다. 축어록에서 화자를 직접 확인해 주세요.' : 'Speakers were not separated, so client turns could not be counted. Check speaker labels in the verbatim.');
+    ? `${b.labeled ? '내담자' : '발화'} 평균 길이는 ${b.avgClient}자, 상담자 ${b.avgCounselor}자입니다.`
+    : `Average ${b.labeled ? 'client' : ''} turn ${b.avgClient} characters, clinician ${b.avgCounselor}.`);
 
   const a = [];
   if (b.concepts.length) {

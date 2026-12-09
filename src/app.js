@@ -17,7 +17,7 @@ import { deidentifyFilename, looksIdentifying } from './lib/hygiene.js';
 import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
-import { engineInit, engineState, engineDecide, engineDownload, engineSubscribe, engineCancel, engineClear, engineVerify, engineMB, engineSpeed, humanEta, engineSyncSize } from './lib/engine.js';
+import { engineInit, engineState, engineFail, engineDecide, engineDownload, engineSubscribe, engineCancel, engineClear, engineVerify, engineMB, engineSpeed, humanEta, engineSyncSize } from './lib/engine.js';
 import { assignClient, clientGroups, NO_CLIENT, suggestName } from './lib/clients.js';
 import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
@@ -872,8 +872,12 @@ function coachSummary(ctx, lang) {
     bits.push(lang === 'ko' ? `정서 ‘${ctx.topEmotion.key}’ ${ctx.topEmotion.count}회` : `“${ctx.topEmotion.key}” ${ctx.topEmotion.count}×`);
   }
   bits.push(lang === 'ko'
-    ? `상담자 발화 ${ctx.kTurns.length}개 중 질문 ${ctx.questions}개(${Math.round(ctx.questionRatio * 100)}%)`
-    : `${ctx.questions} questions in ${ctx.kTurns.length} turns (${Math.round(ctx.questionRatio * 100)}%)`);
+    ? (ctx.unlabeled
+      ? `화자 미분리 · 발화 ${ctx.turns.length}개`
+      : `상담자 발화 ${ctx.kTurns.length}개 중 질문 ${ctx.questions}개(${Math.round(ctx.questionRatio * 100)}%)`)
+    : (ctx.unlabeled
+      ? `speakers unlabeled · ${ctx.turns.length} turns`
+      : `${ctx.questions} questions in ${ctx.kTurns.length} turns (${Math.round(ctx.questionRatio * 100)}%)`));
   if (ctx.techniqueCount) bits.push(lang === 'ko' ? `기법 태그 ${ctx.techniqueCount}개` : `${ctx.techniqueCount} technique tags`);
   if (ctx.interpersonal) bits.push(lang === 'ko' ? `관계 인물 언급 ${ctx.interpersonal}회` : `${ctx.interpersonal} mentions of people`);
   return lang === 'ko'
@@ -1109,6 +1113,9 @@ function createFromPaste() {
   openAudit();
 }
 
+/** 받아쓰기 실패로 남은 녹음 — 엔진을 받은 뒤 이어서 다시 시도할 수 있게 이 탭 메모리에만 둡니다. */
+let retryAudio = null;
+
 async function processAudio(blob, safeName, risky, resumeState, liveSegments, marks) {
   state.busy = true;
   const onDevice = state.settings.transport === 'instant';
@@ -1234,6 +1241,31 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments, ma
       render();
       return;
     }
+    const code = e && e.code;
+    const instant = state.settings.transport === 'instant' || !state.settings.transport;
+    if (instant && ['cdn', 'model', 'local_stt', 'decode'].includes(code)) {
+      // 모델을 못 받았을 때 — 녹음은 살아 있고, 바로 할 수 있는 대안을 준다.
+      engineFail(code === 'cdn' ? 'cdn' : 'model', e.message);
+      retryAudio = { blob, safeName, risky };
+      state.dialog = {
+        title: L(state.lang, '이 기기에서 받아쓰지 못했어요', 'Transcription failed on this device'),
+        body: L(state.lang,
+          '녹음은 아직 이 화면에 남아 있어요. 가벼운 모델(42MB)을 받으면 이어서 받아쓸 수 있고, ‘텍스트’ 탭에 축어록을 붙여넣어 일지까지 정리할 수도 있습니다.',
+          'The recording is still on this screen. Download the lighter model (42MB) to transcribe it, or paste the transcript in the Text tab to get the full note.'),
+        confirm: L(state.lang, '가벼운 모델로 다시', 'Retry with the lighter model'),
+        cancel: t(state.lang, 'common.close'),
+        onOk: () => {
+          state.dialog = null;
+          if (!state.settings) state.settings = {};
+          state.settings.localSttSize = 'tiny';
+          saveSettings(state.settings);
+          render();
+          processAudio(blob, safeName, risky);
+        },
+      };
+      render();
+      return;
+    }
     toast(errMessage(e), 'warn');
   }
 }
@@ -1255,8 +1287,8 @@ function errMessage(e) {
     if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
     if (e.code === 'unavailable') {
       return L(lang,
-        '무료 AI를 불러오지 못했습니다. 네트워크를 확인하거나, 연결 설정에서 내 키(BYOK)로 실행하세요.',
-        'Could not load the free AI. Check your network, or switch to your own key in Connection settings.');
+        '지금은 무료 AI에 연결하지 못해요. 다시 시도하면 이 기기에서 바로 초안을 만듭니다.',
+        'The free AI is unreachable right now. Trying again drafts the note on this device.');
     }
     if (e.code === 'input_too_large') {
       return L(lang, '파일이 무료 AI 한도(25MB)를 넘습니다. 파일을 나누거나 내 키로 실행하세요.', 'The file is over the free AI limit (25 MB). Split it, or use your own key.');
@@ -1265,23 +1297,23 @@ function errMessage(e) {
     if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
     if (e.code === 'cdn') {
       return L(lang,
-        '전사 모델을 내려받지 못했습니다(네트워크 차단). 파일은 이 기기에 그대로 있습니다. ‘텍스트’ 탭에 축어록을 붙여넣어 이어가거나, 연결 후 다시 시도하세요.',
-        'The speech model could not be downloaded (network blocked). The file stays on your device. Paste the transcript in the Text tab to continue, or retry when online.');
+        '전사 모델을 내려받지 못했습니다(연결이 막힘). 녹음은 이 탭에 그대로 있으니, 가벼운 모델로 다시 시도하거나 ‘텍스트’ 탭에 축어록을 붙여넣어 이어가세요.',
+        'The speech model could not be downloaded (connection blocked). The recording stays in this tab — retry with the lighter model or paste the transcript in the Text tab.');
     }
     if (e.code === 'model' || e.code === 'local_stt') {
       return L(lang,
-        `이 기기에서 전사하지 못했습니다: ${e.message} — ‘텍스트’ 탭에 축어록을 붙여넣어 이어갈 수 있습니다.`,
-        `On-device transcription failed: ${e.message} — you can paste the transcript in the Text tab.`);
+        `이 기기에서 받아쓰지 못했습니다: ${e.message} — 가벼운 모델로 다시 시도하거나 ‘텍스트’ 탭에 축어록을 붙여넣어 이어가세요.`,
+        `On-device transcription failed: ${e.message} — retry with the lighter model or paste the transcript in the Text tab.`);
     }
     if (e.code === 'stt_failed') {
       return L(lang,
-        `무료 AI 전사에 실패했습니다: ${e.message} — 잠시 뒤 다시 시도하거나, 연결 설정에서 내 키(BYOK)로 실행하세요.`,
-        `Free AI transcription failed: ${e.message} — try again in a moment, or switch to your own key in Connection settings.`);
+        `전사에 실패했습니다: ${e.message} — 잠시 뒤 다시 시도하거나, ‘텍스트’ 탭에 축어록을 붙여넣어 주세요.`,
+        `Transcription failed: ${e.message} — try again in a moment, or paste the transcript in the Text tab.`);
     }
     if (e.code === 'chat_failed') {
       return L(lang,
-        `무료 AI 정리에 실패했습니다: ${e.message} — 다시 시도하거나 내 키(BYOK)로 실행하세요.`,
-        `Free AI drafting failed: ${e.message} — try again, or switch to your own key.`);
+        `정리에 실패했습니다: ${e.message} — 다시 시도하면 이 기기에서 초안을 만듭니다.`,
+        `Drafting failed: ${e.message} — trying again drafts it on this device.`);
     }
     return L(lang, `요청에 실패했습니다: ${e.message}`, `Request failed: ${e.message}`);
   }
@@ -1840,13 +1872,18 @@ async function runAnalysis() {
     render({ scroll: 'top' });
     if (engine === 'local') {
       const wait = Math.max(0, Math.ceil((state.cooldownUntil - Date.now()) / 1000));
-      toast(wait > 0
+      const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
+      toast(mini
         ? L(lang,
-          `무료 AI 한도(45초에 1회)에 걸려 이번 초안은 이 기기에서 만들었습니다. ${wait}초 뒤 ‘다시 분석’을 누르면 AI 초안으로 바꿀 수 있어요.`,
-          `The free AI is limited to one reply every 45 seconds, so this draft was made on this device. In ${wait}s you can tap Re-analyze for the AI draft.`)
-        : L(lang,
-          '무료 AI가 응답하지 않아 이 기기에서 초안을 만들었습니다. 내용을 확인하고 고쳐 주세요.',
-          'The free AI did not answer, so the draft was made on this device. Review and edit it.'), 'ok');
+          '이 화면에서는 기기 내 기본 분석으로 정리했어요. 폰 브라우저에서 열면 무료 AI 초안으로도 만들 수 있어요.',
+          'This screen used the built-in on-device analysis. In your phone browser the free AI can draft it instead.')
+        : wait > 0
+          ? L(lang,
+            `무료 AI 한도(45초에 1회)에 걸려 이번 초안은 이 기기에서 만들었습니다. ${wait}초 뒤 ‘다시 분석’을 누르면 AI 초안으로 바꿀 수 있어요.`,
+            `The free AI is limited to one reply every 45 seconds, so this draft was made on this device. In ${wait}s you can tap Re-analyze for the AI draft.`)
+          : L(lang,
+            '무료 AI가 응답하지 않아 이 기기에서 초안을 만들었습니다. 내용을 확인하고 고쳐 주세요.',
+            'The free AI did not answer, so the draft was made on this device. Review and edit it.'), 'ok');
     } else {
       toast(modeToast(lang, mode), 'ok');
     }
@@ -2318,6 +2355,12 @@ document.addEventListener('click', (e) => {
       }
       state.engine = { ...st };
       render({ scroll: 'keep' });
+      // 방금 받아쓰기에 실패한 녹음이 있으면, 엔진을 받은 뒤 이어서 받아쓰기로 돌아감니다.
+      if (retryAudio && ['yes', 'retry', 'tiny'].includes(p1)) {
+        const r = retryAudio;
+        retryAudio = null;
+        setTimeout(() => processAudio(r.blob, r.safeName, r.risky), 120);
+      }
       break;
     }
     case 'share':
@@ -2423,12 +2466,22 @@ document.addEventListener('click', (e) => {
     case 'lang':
       setLang(p1);
       break;
-    case 'tab':
+    case 'tab': {
+      const prev = state.tab;
       state.tab = p1;
       if (p1 === 'coach' && state.mode === 'counseling') ensureCoach();
-      render();
+      // 초안이 아직 없으면 ‘다음: 상담일지’처럼 넘어가는 순간에 바로 만들어 줍니다.
+      // (키가 없어도 무료 AI 또는 이 기기 분석으로 반드시 결과가 나옵니다.)
+      const s = state.session;
+      const drafted = !!(s && ((s.analysis && s.analysis.done) || (s.note && s.note.headline)));
+      if (prev === 'verbatim' && p1 !== 'verbatim' && p1 !== 'coach' && s && !drafted && !state.busy) {
+        runAnalysis();
+      } else {
+        render();
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
       break;
+    }
     case 'fmt':
       if (state.mode !== 'counseling') break;
       state.noteFormat = p1;

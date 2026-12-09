@@ -15,6 +15,7 @@ import { legalFooter } from './beta.js';
 import { installHintHidden } from '../lib/beta.js';
 import { clientStrip, clientBar } from './clients.js';
 import { engineCard, engineInline } from './engine.js';
+import { BRAND } from '../lib/brand.js';
 
 
 /* 화면 클래스용 화자 키 — k/c/u 만 그대로, 그 밖의 등장인물은 x */
@@ -56,6 +57,10 @@ export function onboarding(state) {
         <button class="act primary" data-action="${mini ? 'start:text' : 'start:mic'}">
           ${icon(mini ? 'doc' : 'mic', 'lg')}<span>${esc(primaryLabel)}</span>
         </button>
+        <p class="keyless-line">${esc(t(lang, mini ? 'keyless.mini' : 'keyless.line'))}</p>
+        ${mini ? `<a class="act link-act" href="${esc(BRAND.url)}" target="_blank" rel="noopener">
+          ${icon('mic', 'sm')}<span>${esc(L(lang, '녹음은 브라우저에서 — 열기', 'Record in the browser — open it'))}</span>
+        </a>` : ''}
         <div class="act-row">
           <button class="act" data-action="start:file">
             ${icon('upload', 'sm')}<span>${esc(L(lang, '파일 올리기', 'Upload a file'))}</span>
@@ -109,6 +114,9 @@ export function workbench(state) {
   const tab = state.inputTab || 'file';
   const samples = (state.samples || []).filter((s) => s.lang === lang && (s.mode || 'counseling') === state.mode).slice(0, 2);
   const noKey = !state.hasKey;
+  // 녹음이 안 되는 화면(앱 안 미니앱·마이크 없는 브라우저)은 누르면 안 되는 버튼 대신 이유와 대안을 보여 줍니다.
+  const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
+  const micOk = !mini && !!(typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
 
   const body =
     tab === 'file'
@@ -121,7 +129,22 @@ export function workbench(state) {
         <p class="hint">${esc(L(lang, '파일은 서버로 올라가지 않고 이 기기에서 전사됩니다.', 'Files are transcribed on this device, not uploaded.'))}</p>
         ${engineInline(state)}`
       : tab === 'mic'
-        ? (state.rec && state.rec.active
+        ? (!micOk && !(state.rec && state.rec.active)
+          ? `<div class="mic-blocked">
+            <span class="mb-ic">${icon('mic', 'lg')}</span>
+            <div class="mb-t">
+              <b>${esc(t(lang, 'wb.mic.blockedTitle'))}</b>
+              <p>${esc(t(lang, mini ? 'wb.mic.blockedMini' : 'wb.mic.blockedBrowser'))}</p>
+              <p class="mb-then">${esc(t(lang, 'wb.mic.blockedThen'))}</p>
+            </div>
+            ${mini ? `<a class="btn ink" href="${esc(BRAND.url)}" target="_blank" rel="noopener">
+              ${icon('mic', 'sm')} ${esc(t(lang, 'keyless.miniAction'))}</a>` : ''}
+            <div class="mb-actions">
+              <button class="btn" data-action="itab:text">${icon('doc', 'sm')} ${esc(L(lang, '텍스트 붙여넣기', 'Paste text'))}</button>
+              <button class="btn" data-action="itab:file">${icon('upload', 'sm')} ${esc(L(lang, '파일 올리기', 'Upload a file'))}</button>
+            </div>
+          </div>`
+          : (state.rec && state.rec.active
           ? `<div class="mic-live ${state.rec.paused ? 'paused' : ''}">
             <div class="rec-head">
               <span class="rec-live ${state.rec.paused ? 'paused' : ''}" role="status" aria-live="polite">
@@ -180,7 +203,7 @@ export function workbench(state) {
               : t(lang, 'wb.mic.hint'))}</p>
             ${engineInline(state)}
             <p class="mic-warn" id="mic-warn" hidden></p>
-          </div>`)
+          </div>`))
         : tab === 'text'
           ? `<div class="paste">
               <label class="paste-label" for="paste-text">${esc(L(lang, '이미 있는 축어록이나 메모를 붙여넣으세요', 'Paste a transcript or notes you already have'))}</label>
@@ -221,7 +244,7 @@ export function workbench(state) {
         ${noKey ? `<button class="mini" data-action="modal:settings">${icon('key', 'xs')} ${esc(t(lang, 'nav.settings'))}</button>` : `<span class="chip on sm"><span class="dot"></span>${esc(state.settings?.transport === 'instant' || !state.settings?.transport ? t(lang, 'mode.instant') : t(lang, 'mode.live'))}</span>`}
       </div>
       <div class="card-body">${body}</div>
-      <div class="consent-row">
+            <div class="consent-row">
         <label class="consent">
           <input type="checkbox" data-action="consent" ${state.consent ? 'checked' : ''}>
           <span class="box">${icon('check', 'xs')}</span>
@@ -458,6 +481,8 @@ export function sessionView(state) {
   const roleStats = m.roleOrder
     .map((sp) => `${m.roles[sp].label[lang]} ${({ k: st.kRatio, c: st.cRatio, x: st.xRatio })[sp]}%`)
     .join(' · ');
+  // 화자가 하나도 나뉘지 않은 녹음(받아쓰기만 한 경우)은 0%·0% 대신 그렇다고 적습니다.
+  const noSpeakers = st.total > 0 && !st.k && !st.c;
 
   const showToolbar = !(mode === 'counseling' && state.tab === 'coach');
   const panel = state.tab === 'verbatim'
@@ -481,7 +506,7 @@ export function sessionView(state) {
           <span>${esc(s.durationLabel || '')}</span>
           <span>${esc(s.setting || '')}</span>
           <span>${esc(roleLabel(mode, lang, 'k'))}${s.counselor && s.counselor.replace(/[[\]]/g, '') !== roleLabel(mode, lang, 'k').replace(/[[\]]/g, '') ? ` ${esc(s.counselor)}` : ''}</span>
-          <span>${st.total} ${esc(t(lang, 'sess.turns'))} · ${esc(roleStats)}</span>
+          <span>${st.total} ${esc(t(lang, 'sess.turns'))} · ${esc(noSpeakers ? L(lang, '화자 미분리', 'speakers unlabeled') : roleStats)}</span>
           ${analysisSource(state, s)}
         </div>
       </div>

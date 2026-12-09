@@ -312,6 +312,17 @@ export async function engineDownload(lang = 'ko', size = state.size) {
   return state;
 }
 
+/** 전사 중 모델·CDN 문제로 실패했을 때 — 화면의 엔진 줄이 '다시 시도/가벼운 모델'을 보여 주도록 기록합니다. */
+export function engineFail(code, message) {
+  const known = ['network', 'timeout', 'missing', 'denied', 'busy', 'quota', 'cache', 'cdn', 'model', 'abort'].includes(code);
+  state.status = 'error';
+  state.errorCode = known ? code : 'model';
+  state.error = String(message || code || '').slice(0, 120);
+  state.speed = 0;
+  state.eta = 0;
+  emit();
+}
+
 /** 사람이 읽는 한 줄 상태. */
 export function engineLabel(lang = 'ko', st = state) {
   if (st.status === 'ready') return lang === 'en' ? 'Ready' : '준비됨';

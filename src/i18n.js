@@ -31,6 +31,18 @@ export const STR = {
     ko: '회원가입·로그인·API 키 없이 바로 시작합니다. 음성은 이 기기에서 전사하고, 분석에는 개인정보를 가린 글만 무료 AI로 보냅니다(막히면 이 기기에서 초안).',
     en: 'Start with no sign-up, no login and no API key. Audio is transcribed on this device; only redacted text goes to the free AI for analysis (drafted on-device if it is unreachable).',
   },
+  'keyless.line': {
+    ko: '녹음하면 바로 받아쓰고, API 키 없이 일지·개념화·기법 제안까지 정리됩니다.',
+    en: 'Record and it is transcribed on the spot — the note, formulation and technique suggestions need no API key.',
+  },
+  'keyless.mini': {
+    ko: '이 화면에서는 마이크가 막혀 있어요. 폰 브라우저에서 열면 바로 녹음되고, 여기서는 파일·텍스트로도 일지까지 정리됩니다.',
+    en: 'This in-app screen cannot use the microphone. Open it in your phone browser to record — files and text still give you the full note here.',
+  },
+  'keyless.miniAction': {
+    ko: '브라우저에서 열기',
+    en: 'Open in browser',
+  },
   'mode.local': { ko: '이 기기에서만', en: 'On this device' },
   'mode.demoHint': {
     ko: 'API 키를 넣지 않아도 샘플로 전체 흐름을 확인할 수 있습니다.',
@@ -69,12 +81,25 @@ export const STR = {
   'wb.mic.stop': { ko: '녹음 끝내기', en: 'Stop' },
   'wb.mic.recording': { ko: '녹음 중', en: 'Recording' },
   'wb.mic.denied': {
-    ko: '이 화면에서는 마이크를 쓸 수 없어요. 파일을 올리거나, 이미 있는 축어록을 ‘텍스트’ 탭에 붙여넣어 주세요.',
-    en: 'The microphone is not available here. Upload a file, or paste an existing transcript in the Text tab.',
+    ko: '마이크가 막혀 있어요. 브라우저 주소창의 자물쇠에서 마이크를 허용하면 바로 녹음됩니다. 지금은 파일을 올리거나 ‘텍스트’ 탭에 축어록을 붙여넣어도 일지까지 정리됩니다.',
+    en: 'The microphone is blocked. Allow it from the lock icon in the address bar to record. Meanwhile, a file or a pasted transcript still gives you the full note.',
   },
   'wb.mic.unsupported': {
-    ko: '이 브라우저에는 녹음 기능(MediaRecorder)이 없습니다. 파일을 올리거나 ‘텍스트’ 탭에 축어록을 붙여넣어 주세요.',
-    en: 'This browser has no MediaRecorder support. Upload a file, or paste a transcript in the Text tab.',
+    ko: '이 화면에는 녹음 기능이 없어요. 파일을 올리거나 ‘텍스트’ 탭에 축어록을 붙여넣으면 일지까지 정리됩니다.',
+    en: 'This screen cannot record. Upload a file or paste a transcript and the note is drafted all the same.',
+  },
+  'wb.mic.blockedTitle': { ko: '여기서는 마이크를 쓸 수 없어요', en: 'The microphone is not available here' },
+  'wb.mic.blockedMini': {
+    ko: '앱 안 화면은 마이크가 막혀 있습니다. 폰의 브라우저에서 소곤을 열면 바로 녹음되고 받아쓰기까지 됩니다.',
+    en: 'In-app screens block the microphone. Open Sogon in your phone browser and recording works right away, with live dictation.',
+  },
+  'wb.mic.blockedBrowser': {
+    ko: '브라우저가 마이크를 막고 있습니다. 주소창의 자물쇠 › 마이크 › 허용으로 바꾸면 바로 녹음됩니다.',
+    en: 'The browser is blocking the microphone. Allow it under the lock icon › Microphone, and recording starts right away.',
+  },
+  'wb.mic.blockedThen': {
+    ko: '녹음 없이도 됩니다 — 아래 두 가지는 API 키 없이 그대로 동작해요.',
+    en: 'You do not need the microphone — both options below work with no API key.',
   },
   'wb.mic.ready': { ko: '녹음이 끝났습니다. 전사합니다.', en: 'Recording finished. Transcribing.' },
   'wb.sample.title': { ko: '샘플 회기 불러오기', en: 'Load a sample session' },
@@ -401,14 +426,14 @@ export const STR = {
   'err.needConsent': { ko: '내담자 동의 확인에 체크해야 처리할 수 있습니다.', en: 'Confirm client consent before processing.' },
   'err.fileBig': { ko: '파일이 500MB를 넘습니다. 나눠 주세요.', en: 'The file is over 500 MB. Please split it.' },
   'err.noKey': {
-    ko: 'API 키가 없습니다. 연결 설정에서 키를 넣거나, 샘플로 흐름을 확인하세요.',
-    en: 'No API key. Add one in Connection settings, or run a sample.',
+    ko: 'API 키는 필요 없습니다. ‘텍스트’ 탭에 축어록을 붙여넣거나 파일을 올리면 이 기기에서 바로 정리됩니다.',
+    en: 'No API key is needed. Paste a transcript in the Text tab or add a file and it is drafted right here.',
   },
   'err.stt': { ko: '전사에 실패했습니다: {msg}', en: 'Transcription failed: {msg}' },
   'err.llm': { ko: '분석에 실패했습니다: {msg}', en: 'Analysis failed: {msg}' },
   'err.sandbox': {
-    ko: '이 화면에서는 외부 API가 차단되어 있습니다. dist/index.html을 브라우저에서 열면 바로 동작합니다.',
-    en: 'The network is blocked in this screen. Open dist/index.html in a browser to use the API.',
+    ko: '바깥 연결이 막혀 있어요. 이 기기 안에서 처리되는 ‘텍스트·파일’ 경로는 그대로 동작합니다.',
+    en: 'Outbound access is blocked here. The text and file paths that run on this device still work.',
   },
   'err.unknown': { ko: '문제가 생겼습니다. 다시 시도하세요.', en: 'Something went wrong. Please try again.' },
 

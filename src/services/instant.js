@@ -79,7 +79,7 @@ export async function chatInstant({ messages, temperature = 0.3, json = true, si
       if (res.status === 402 || res.status === 429) {
         // 무료 한도 — 짧은 대기가 가능하면 기다렸다가, 아니면 다른 무료 모델로 바꿔 시도합니다.
         try { lastText = await res.text(); } catch { lastText = ''; }
-        const hint = Number(res.headers.get('retry-after')) || Number((lastText.match(/retry after\s+(\d+)\s*s/i) || [])[1]) || 0;
+        const hint = Number(res.headers.get('retry-after')) || Number((lastText.match(/retry after\s+(\d+)\s*s?/i) || [])[1]) || 0;
         lastRetry = hint || 45;
         const nextModel = models[attempt + 1];
         if (attempt < 2 && hint && hint <= 20) {

@@ -83,7 +83,9 @@ export function buildContext(session, lang = 'ko') {
   const turns = (session && session.turns) || [];
   const cTurns = turns.filter((t) => t.sp === 'c');
   const kTurns = turns.filter((t) => t.sp === 'k');
-  const cText = cTurns.map((t) => t.text).join(' ');
+  // 화자 분리가 안 된 녹음(받아쓰기만 한 회기)은 전체 발화를 함께 읽습니다 — '내담자 0개' 같은 빈 문장을 만들지 않게.
+  const heard = cTurns.length ? cTurns : turns;
+  const cText = heard.map((t) => t.text).join(' ');
   const kText = kTurns.map((t) => t.text).join(' ');
   const allText = turns.map((t) => t.text).join(' ');
 
@@ -99,7 +101,7 @@ export function buildContext(session, lang = 'ko') {
     .sort((a, b) => b.count - a.count);
 
   const questions = kTurns.filter((t) => /[?？]/.test(t.text) || /(까요|나요|을까|실까|세요\?)/.test(t.text)).length;
-  const clientChars = cTurns.reduce((n, t) => n + (t.text || '').length, 0);
+  const clientChars = heard.reduce((n, t) => n + (t.text || '').length, 0);
   const kChars = kTurns.reduce((n, t) => n + (t.text || '').length, 0);
 
   const quote = (pick) => {
@@ -109,9 +111,9 @@ export function buildContext(session, lang = 'ko') {
     return text.length > 42 ? text.slice(0, 42) + '…' : text;
   };
 
-  const longestClient = [...cTurns].sort((a, b) => (b.text || '').length - (a.text || '').length)[0];
+  const longestClient = [...heard].sort((a, b) => (b.text || '').length - (a.text || '').length)[0];
   const tears = /눈물|울먹|울었|(cry|tear)/i.test(cText);
-  const avoidance = countWords(cText, AVOIDANCE[L]) + cTurns.filter((t) => (t.text || '').length < 18).length;
+  const avoidance = countWords(cText, AVOIDANCE[L]) + heard.filter((t) => (t.text || '').length < 18).length;
   const cognition = countWords(cText, COGNITION[L]);
   const interpersonal = countWords(allText, L === 'ko' ? INTERPERSONAL.ko : INTERPERSONAL.en);
 
@@ -124,7 +126,8 @@ export function buildContext(session, lang = 'ko') {
     clientRatio: turns.length ? cTurns.length / turns.length : 0,
     clientChars,
     kChars,
-    avgClientLen: cTurns.length ? Math.round(clientChars / cTurns.length) : 0,
+    unlabeled: cTurns.length === 0,
+    avgClientLen: heard.length ? Math.round(clientChars / heard.length) : 0,
     questions,
     questionRatio: kTurns.length ? questions / kTurns.length : 0,
     techCounts,
@@ -143,7 +146,7 @@ export function buildContext(session, lang = 'ko') {
     hasHomework: Object.keys(techCounts).some((k) => /과제|task|homework/i.test(k)),
     sessionNo: Number(session?.sessionNo) || 1,
     quoteLongest: longestClient ? quote(longestClient) : '',
-    quoteTear: tears ? quote(cTurns.find((t) => /눈물|울|(cry|tear)/i.test(t.text)) || {}) : '',
+    quoteTear: tears ? quote(heard.find((t) => /눈물|울|(cry|tear)/i.test(t.text)) || {}) : '',
     risk: String(session?.note?.risk || ''),
     summary: String(session?.summary || session?.note?.focus || ''),
   };
@@ -158,10 +161,14 @@ const SKILLS = [
     name: { ko: '반영적 경청 심화', en: 'Deepening reflective listening' },
     tag: { ko: '반영', en: 'Reflection' },
     fit: ['default', 'early', 'emotion'],
-    score: (x) => 3 + (x.reflectionShare < 0.2 ? 3 : 0) + (x.tears ? 2 : 0) + (x.clientRatio > 0.45 ? 1 : 0),
+    score: (x) => 3 + (x.reflectionShare < 0.2 ? 3 : 0) + (x.tears ? 2 : 0) + (x.clientRatio > 0.45 ? 1 : 0) + (x.unlabeled ? 2 : 0),
     why: (x) => (x.lang === 'ko'
-      ? `전체 ${x.total}개 발화 중 내담자 발화가 ${x.cTurns.length}개이고, 가장 긴 발화는 “${x.quoteLongest}”입니다. 아직 정서가 언어가 되기 전이라면, 해석보다 반영이 먼저입니다.${x.reflectionShare < 0.2 ? ' 이 회기에서 반영 태그는 거의 없었습니다.' : ''}`
-      : `${x.cTurns.length} of ${x.total} turns were the client’s; the longest was “${x.quoteLongest}”. Before interpreting, reflect the feeling that is not yet in words.`),
+      ? (x.unlabeled
+        ? `화자가 나뉘지 않은 녹음이라 발화 ${x.total}개를 함께 읽었습니다. 가장 긴 발화는 “${x.quoteLongest}”입니다. 받아쓰기만 한 녹음은 정서가 말이 되기 전 장면이 많아, 해석보다 반영이 먼저입니다.`
+        : `전체 ${x.total}개 발화 중 내담자 발화가 ${x.cTurns.length}개이고, 가장 긴 발화는 “${x.quoteLongest}”입니다. 아직 정서가 언어가 되기 전이라면, 해석보다 반영이 먼저입니다.${x.reflectionShare < 0.2 ? ' 이 회기에서 반영 태그는 거의 없었습니다.' : ''}`)
+      : (x.unlabeled
+        ? `Speakers were not separated, so all ${x.total} turns were read together. The longest was “${x.quoteLongest}”. Before interpreting, reflect the feeling that is not yet in words.`
+        : `${x.cTurns.length} of ${x.total} turns were the client’s; the longest was “${x.quoteLongest}”. Before interpreting, reflect the feeling that is not yet in words.`)),
     examples: (L) => (L === 'ko'
       ? [
           { sp: 'c', text: '그냥… 아무것도 못 하겠어요.' },
@@ -200,9 +207,11 @@ const SKILLS = [
     name: { ko: '침묵 허용', en: 'Holding silence' },
     tag: { ko: '과정', en: 'Process' },
     fit: ['default', 'emotion', 'defensive', 'early'],
-    score: (x) => 1 + (x.questions > 6 ? 3 : 0) + (x.avoidance >= 2 ? 2 : 0) + (x.tears ? 2 : 0),
+    score: (x) => (x.unlabeled ? 0 : 1 + (x.questions > 6 ? 3 : 0) + (x.avoidance >= 2 ? 2 : 0) + (x.tears ? 2 : 0)),
     why: (x) => (x.lang === 'ko'
-      ? `상담자 발화 ${x.kTurns.length}개 중 질문이 ${x.questions}개입니다(${Math.round(x.questionRatio * 100)}%). 질문이 이어지면 내담자가 자기 속도를 잃습니다. 5~8초를 세고 기다리는 것만으로도 다음 문장이 달라집니다.`
+      ? (x.unlabeled
+        ? `화자가 나뉘지 않아 질문 비율은 셀 수 없습니다. 축어록에서 화자를 지정하면 이 카드가 더 정확해집니다.`
+        : `상담자 발화 ${x.kTurns.length}개 중 질문이 ${x.questions}개입니다(${Math.round(x.questionRatio * 100)}%). 질문이 이어지면 내담자가 자기 속도를 잃습니다. 5~8초를 세고 기다리는 것만으로도 다음 문장이 달라집니다.`)
       : `${x.questions} of your ${x.kTurns.length} turns were questions (${Math.round(x.questionRatio * 100)}%). A stream of questions takes the client out of their own pace; waiting 5–8 seconds changes the next sentence.`),
     examples: (L) => (L === 'ko'
       ? [
@@ -404,9 +413,11 @@ const SKILLS = [
     name: { ko: '질문 비율 조정 · 구조화', en: 'Rebalancing questions and structure' },
     tag: { ko: '구조', en: 'Structure' },
     fit: ['early', 'default', 'defensive'],
-    score: (x) => (x.questionRatio > 0.4 ? 4 : 0) + (x.sessionNo <= 2 ? 2 : 0),
+    score: (x) => (x.unlabeled ? 0 : (x.questionRatio > 0.4 ? 4 : 0) + (x.sessionNo <= 2 ? 2 : 0)),
     why: (x) => (x.lang === 'ko'
-      ? `상담자 발화 중 질문이 ${Math.round(x.questionRatio * 100)}%입니다. 초기에는 구조가 필요하지만, 질문이 많으면 면담이 “취조”처럼 느껴질 수 있습니다. 질문 하나를 반영 하나로 바꾸는 것부터 시작해 보세요.`
+      ? (x.unlabeled
+        ? `화자가 나뉘지 않아 질문 비율은 셀 수 없습니다. 축어록에서 화자를 지정하면 이 카드가 더 정확해집니다.`
+        : `상담자 발화 중 질문이 ${Math.round(x.questionRatio * 100)}%입니다. 초기에는 구조가 필요하지만, 질문이 많으면 면담이 “취조”처럼 느껴질 수 있습니다. 질문 하나를 반영 하나로 바꾸는 것부터 시작해 보세요.`)
       : `${Math.round(x.questionRatio * 100)}% of your turns were questions. Early sessions need structure, but too many questions can feel like an interview. Start by trading one question for one reflection.`),
     examples: (L) => (L === 'ko'
       ? [
