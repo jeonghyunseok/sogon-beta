@@ -23,6 +23,7 @@ export const MODES = {
     id: 'counseling',
     icon: 'message',
     label: cfg('상담', 'Clinical'),
+    shortLabel: cfg('상담', 'Clinical'),
     name: cfg('임상 상담', 'Clinical counseling'),
     tagline: cfg(
       '축어록 · SOAP/DAP/BIRP 일지 · 사례개념화 · 기법 제안',
@@ -71,6 +72,7 @@ export const MODES = {
     id: 'research',
     icon: 'microscope',
     label: cfg('연구·인터뷰', 'Research'),
+    shortLabel: cfg('연구', 'Research'),
     name: cfg('연구 · 인터뷰', 'Research interview'),
     tagline: cfg(
       'IRB 비식별화 · 개방 코딩 · 테마/인용구 매트릭스 · 탐침 질문',
@@ -120,6 +122,7 @@ export const MODES = {
     id: 'legal',
     icon: 'scale',
     label: cfg('법률·노무', 'Legal'),
+    shortLabel: cfg('법률', 'Legal'),
     name: cfg('법률 · 노무 상담', 'Legal & labor consultation'),
     tagline: cfg(
       '사건 요지 · 핵심 쟁점 · 사실 타임라인 · 증거 체크리스트 · 확인 질문',
@@ -169,6 +172,7 @@ export const MODES = {
     id: 'hr',
     icon: 'briefcase',
     label: cfg('HR·면담', 'HR'),
+    shortLabel: cfg('HR', 'HR'),
     name: cfg('HR · 고충/퇴직 면담', 'HR grievance & exit interview'),
     tagline: cfg(
       '객관적 사실 타임라인 · 진술 요약/조서 초안 · 후속 조치 제안',
@@ -217,6 +221,7 @@ export const MODES = {
     id: 'edu',
     icon: 'book',
     label: cfg('입시·학원', 'Admissions'),
+    shortLabel: cfg('입시', 'Admissions'),
     name: cfg('입시 · 학원 상담', 'Admissions & tutoring consultation'),
     tagline: cfg(
       '학생 강약점 진단 · 학부모 안내문 · 맞춤 커리큘럼 제안',

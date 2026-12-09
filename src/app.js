@@ -2205,6 +2205,13 @@ function maskedFor(text, masked) {
   return renderMaskedHTML(res.segments, masked);
 }
 
+const PENCIL_SVG = '<svg class="ic xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></svg>';
+const CHECK_SVG = '<svg class="ic xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>';
+
+/**
+ * 수정 시작 — 본문 탭이 아니라 연필 버튼을 눌렀을 때만 부릅니다.
+ * 스크롤하다 본문이 눌려 키보드가 올라오는 일을 막습니다.
+ */
 function beginEdit(el) {
   if (!state.session) return;
   if (el.getAttribute('contenteditable') === 'true') return;
@@ -2213,6 +2220,7 @@ function beginEdit(el) {
   el.dataset.raw = raw;
   el.innerHTML = maskedFor(raw, false);
   el.setAttribute('contenteditable', 'true');
+  el.setAttribute('enterkeyhint', 'done');
   el.classList.add('editing');
   el.focus();
   const range = document.createRange();
@@ -2220,16 +2228,43 @@ function beginEdit(el) {
   range.collapse(false);
   const sel = window.getSelection();
   if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+  const wrap = el.closest('.ed-wrap');
+  if (wrap) wrap.classList.add('editing');
+  syncEditButtons();
 }
 
-function endEdit(el) {
+/** 행 전체(시간·이름·설명)를 한 번에 수정 — 삭제 옆 연필에서 시작합니다. */
+function beginRowEdit(btn) {
+  if (!state.session) return;
+  const path = btn.dataset.editrow;
+  const row = btn.closest('[data-row]');
+  const fields = row ? [...row.querySelectorAll('.ed[data-edit]')] : [];
+  if (!fields.length) return;
+  fields.forEach((f) => beginEdit(f));
+  const target = fields.find((f) => f.dataset.edit === path) || fields[fields.length - 1];
+  target.focus();
+  const range = document.createRange();
+  range.selectNodeContents(target);
+  range.collapse(false);
+  const sel = window.getSelection();
+  if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+  const rd = row.querySelector('.row-ed-btn');
+  if (rd) { rd.classList.add('on'); rd.innerHTML = CHECK_SVG; rd.title = t(state.lang, 'edit.done'); }
+}
+
+function endEdit(el, opts = {}) {
   if (el.getAttribute('contenteditable') !== 'true') return;
   const path = el.dataset.edit;
-  const raw = el.textContent.replace(/\u00a0/g, ' ').replace(/\s+$/g, '');
+  const raw = opts.cancel
+    ? (el.dataset.raw || '')
+    : el.textContent.replace(/\u00a0/g, ' ').replace(/\s+$/g, '');
   setByPath(state.session, path, raw);
   el.removeAttribute('contenteditable');
+  el.removeAttribute('enterkeyhint');
   el.classList.remove('editing');
   el.innerHTML = maskedFor(raw, state.masked);
+  const wrap = el.closest('.ed-wrap');
+  if (wrap) wrap.classList.remove('editing');
   updateStatsDom();
   saveDraftLater();
 
@@ -2237,6 +2272,24 @@ function endEdit(el) {
   const before = state.crisis ? `${state.crisis.level}:${state.crisis.hits.length}` : '';
   refreshSafety();
   if (`${state.crisis.level}:${state.crisis.hits.length}` !== before) render({ scroll: 'keep' });
+  syncEditButtons();
+}
+
+/** 열려 있는 편집에 맞춰 연필/체크 아이콘을 맞춥니다. */
+function syncEditButtons() {
+  document.querySelectorAll('.ed-wrap .ed-btn').forEach((b) => {
+    const on = b.closest('.ed-wrap')?.classList.contains('editing');
+    b.classList.toggle('on', !!on);
+    b.innerHTML = on ? CHECK_SVG : PENCIL_SVG;
+    b.title = on ? t(state.lang, 'edit.done') : t(state.lang, 'edit.edit');
+  });
+}
+
+function endRowEdit(row, opts = {}) {
+  if (!row) return;
+  row.querySelectorAll('.ed[data-edit][contenteditable="true"]').forEach((el) => endEdit(el, opts));
+  const rd = row.querySelector('.row-ed-btn');
+  if (rd) { rd.classList.remove('on'); rd.innerHTML = PENCIL_SVG; rd.title = t(state.lang, 'edit.edit'); }
 }
 
 let draftTimer = null;
@@ -2721,12 +2774,42 @@ document.addEventListener('keydown', (e) => {
   if (t.id === 'inq-body' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); contactAction('mail'); }
 });
 
-/* 인라인 편집 시작 */
-document.addEventListener('pointerdown', (e) => {
-  const el = e.target.closest('.ed[data-edit]');
-  if (!el) return;
-  if (el.getAttribute('contenteditable') === 'true') return;
-  beginEdit(el);
+/* 인라인 편집 시작 — 연필 버튼을 눌렀을 때만 (본문 탭으로는 열리지 않음) */
+document.addEventListener('click', (e) => {
+  const start = e.target.closest('[data-editstart]');
+  if (start) {
+    e.preventDefault();
+    e.stopPropagation();
+    const wrap = start.closest('.ed-wrap');
+    const el = wrap && wrap.querySelector('.ed[data-edit]');
+    if (!el) return;
+    if (start.classList.contains('on')) endEdit(el);
+    else beginEdit(el);
+    return;
+  }
+  const rowBtn = e.target.closest('[data-editrow]');
+  if (rowBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const row = rowBtn.closest('[data-row]');
+    if (rowBtn.classList.contains('on')) endRowEdit(row);
+    else beginRowEdit(rowBtn);
+  }
+});
+
+/* 편집 중 Enter → 저장하고 읽기 전용으로 · Esc → 되돌리고 닫기 */
+document.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (!el || !el.classList || !el.classList.contains('ed')) return;
+  if (el.getAttribute('contenteditable') !== 'true') return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    const row = el.closest('[data-row]');
+    if (row) endRowEdit(row, { cancel: true });
+    else endEdit(el, { cancel: true });
+    return;
+  }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); endEdit(el); }
 });
 
 /* 편집 중 입력 → 상태 반영 */
@@ -2752,9 +2835,13 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('focusout', (e) => {
   const el = e.target;
-  if (el.classList && el.classList.contains('ed') && el.getAttribute('contenteditable') === 'true') {
-    endEdit(el);
-  }
+  if (!el.classList || !el.classList.contains('ed')) return;
+  if (el.getAttribute('contenteditable') !== 'true') return;
+  const row = el.closest('[data-row]');
+  // 같은 행 안에서 다른 칸으로 옮겨 간 것뿐이면 편집을 유지합니다(행 전체를 한 번에 저장).
+  if (row && e.relatedTarget && row.contains(e.relatedTarget)) return;
+  if (row) { endRowEdit(row); return; }
+  endEdit(el);
 });
 
 /* 드래그 앤 드롭 */

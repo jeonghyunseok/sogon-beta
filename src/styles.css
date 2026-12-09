@@ -6398,3 +6398,292 @@ html[data-theme="dark"] .sw .thumb { background: #FFFFFF; box-shadow: 0 1px 3px 
 
 /* v0.9.10 — 문의 모달의 이메일 링크 터치 영역 */
 .linklike { min-height: 24px; padding: 2px 0; display: inline-flex; align-items: center; }
+
+/* ============================================================
+   v0.9.15 — 여백 · 줄 간격 · 버튼 정렬 전수 수정
+   (구분선에 붙은 글자, 폭이 제각각인 푸터 버튼, 줄바꿈으로
+    계단처럼 어긋난 보조 버튼을 한곳에서 바로잡습니다.)
+   ============================================================ */
+
+/* ── 모달 푸터: 버튼 폭·높이를 같은 기준으로 ─────────────── */
+.m-foot { align-items: center; }
+.m-foot .btn { min-width: 0; white-space: nowrap; }
+@media (max-width: 560px) {
+  /* 보조 버튼이 둘 이상이면 반씩, 주 버튼은 한 줄 전체 */
+  .m-foot:has(> .btn:nth-of-type(3)) { flex-wrap: wrap; }
+  .m-foot:has(> .btn:nth-of-type(3)) .grow { display: none; }
+  .m-foot:has(> .btn:nth-of-type(3)) .btn { flex: 1 1 0; }
+  .m-foot:has(> .btn:nth-of-type(3)) .btn.ink { flex-basis: 100%; }
+  .m-foot .foot-ver { order: -1; width: 100%; margin-bottom: 2px; }
+}
+/* 푸터가 없는 모달은 본문 아래를 넉넉히 */
+.m-body:last-child { padding-bottom: 24px; }
+
+/* ── 설치 단계: 번호가 사라지지 않게 ─────────────────────── */
+.install-steps { list-style: decimal; padding-left: 1.35rem; margin: 8px 0 16px; }
+.install-steps li { margin-bottom: 6px; padding-left: 2px; }
+.install-steps li::marker { color: var(--faint); font-weight: 650; }
+
+/* ── 칩 버튼: 테두리·높이·글자를 한 모양으로 ─────────────── */
+.chips { gap: 8px; }
+.chip-btn {
+  min-height: 38px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: var(--r-pill); background: var(--sheet); color: var(--ink-2);
+  font-size: 0.875rem; font-weight: 600; white-space: nowrap;
+}
+.chip-btn:hover { border-color: var(--line-2); background: var(--gray-50); }
+.chip-btn.on { background: var(--brand-600); border-color: var(--brand-600); color: #fff; }
+.chip-btn.on:hover { background: var(--brand-700); border-color: var(--brand-700); }
+html[data-theme="dark"] .chip-btn { background: var(--sheet-2); border-color: var(--line); }
+html[data-theme="dark"] .chip-btn.on { background: var(--brand-600); border-color: var(--brand-600); color: #fff; }
+
+/* ── 문의 폼: 세 칸 폭이 들쭉날쭉하지 않게 ───────────────── */
+.contact-grid { grid-template-columns: 1.15fr 0.85fr 1.1fr; gap: 10px; }
+@media (max-width: 700px) { .contact-grid { grid-template-columns: 1fr; gap: 0; } }
+
+/* ── 감정 강도: 좁은 화면에서 삭제 버튼이 혼자 줄을 차지하지 않게 ── */
+@media (max-width: 900px) {
+  .er { grid-template-columns: minmax(0, 1fr) 40px 26px; gap: 6px 8px; }
+  .er-l { grid-column: 1; grid-row: 1; }
+  .er-n { grid-column: 2; grid-row: 1; }
+  .er .del { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; }
+  .er-bar { grid-column: 1 / -1; grid-row: 2; }
+  .er-note { grid-column: 1 / -1; grid-row: 3; }
+}
+
+/* ── 규칙 목록(비식별화 사전) 행 사이 여백 ───────────────── */
+.rule { padding: 9px 10px; }
+.pii-row { padding: 9px 10px; }
+
+/* ── 첫 화면 하단 링크: 간격을 고르게 ────────────────────── */
+.start-foot { gap: 8px 18px; align-items: flex-start; }
+.start-foot .foot-grp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.start-foot .link { height: 24px; padding: 0; font-size: 13px; color: var(--gray-500); }
+.start-foot .link:hover { color: var(--ink); }
+@media (max-width: 560px) { .start-foot { gap: 6px 14px; } .start-foot .foot-grp { gap: 6px 14px; } }
+
+/* ── 전사 엔진 카드: 두 버튼 높이·간격 통일 ──────────────── */
+.ec-actions { gap: 8px; }
+@media (max-width: 700px) {
+  .engine-card .ec-actions { width: 108px; gap: 8px; }
+  .engine-card .ec-actions .btn.sm { width: 100%; }
+  .engine-card .ec-actions .mini {
+    width: 100%; min-height: 34px; padding: 0 8px;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--sheet);
+  }
+}
+
+/* ── 입력 카드: 탭·파일·텍스트 폭 정리 ───────────────────── */
+@media (max-width: 560px) {
+  .card-head .seg-tab { flex: 1 1 auto; display: flex; }
+  .card-head .seg-tab button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+  .drop { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 12px; }
+  .drop .btn { grid-column: 1 / -1; width: 100%; min-height: 40px; }
+  .drop-txt b { font-size: 0.95rem; line-height: 1.45; }
+  .drop-txt i { margin-top: 3px; }
+  .paste-row { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .paste-row .hint { flex: none; }
+  .paste-row .btn { width: 100%; }
+}
+
+/* ── 회기 탭: 좁은 화면에서 네 칸을 고르게 ───────────────── */
+@media (max-width: 560px) {
+  .tabs { display: flex; gap: 0; }
+  .tabs .tab { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; padding: 10px 4px 9px; }
+}
+
+/* ── 회기 하단 버튼: 보조 셋을 같은 폭으로 ───────────────── */
+@media (max-width: 560px) {
+  .sheet-foot { flex-direction: column; align-items: stretch; gap: 10px; }
+  .sheet-foot .foot-note { order: 0; }
+  .foot-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .foot-btns .mini { width: 100%; justify-content: center; padding: 0 6px; }
+  .foot-btns .cta-next { grid-column: 1 / -1; order: -1; width: 100%; justify-content: center; }
+  .foot-btns > *:only-child { grid-column: 1 / -1; }
+}
+
+/* ── 녹음 헤더: REC·시간·안내가 한 줄에 ──────────────────── */
+.rec-head { flex-wrap: nowrap; gap: 10px; }
+.rec-head .rec-hint { margin-left: auto; white-space: nowrap; }
+@media (max-width: 430px) { .rec-head .timer { font-size: 1.65rem; } .rec-head .rec-hint { font-size: 0.72rem; } }
+
+/* ── 베타 안내: 바로 하기 버튼은 한 줄에 하나씩 ───────────── */
+@media (max-width: 560px) { .beta-actions .btn { flex: 1 1 100%; } }
+
+/* v0.9.15 (2) — 줄바꿈·버튼 모양·작은 정렬 */
+
+/* 한글은 단어 중간에서 끊기지 않게 (넘치면 그때만 강제로) */
+.it-txt, .iv-note, .er-note, .cc-why, .ex-text, .doc-meta, .doc-hint,
+.dsec .p, .nxs .nx-t, .qs .q-t, .checklist .ck-txt, .radio-txt, .letter p {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 첫 화면: 모드 칩만 남은 줄은 띠처럼 보이지 않게 */
+.start-meta { border-top: 0; border-bottom: 0; padding: 6px 0 0; margin-top: 4px; }
+
+/* 엔진 카드 주 버튼은 확실한 인디고로 */
+.engine-card .ec-actions .btn.ink,
+.engine-card .ec-actions .btn.sm.ink {
+  background: var(--brand-600); border-color: var(--brand-600); color: #fff;
+}
+.engine-card .ec-actions .btn.ink .ic { color: #fff; }
+
+/* 상담자 개입: 좁은 화면에서는 시간·이름이 한 줄, 설명은 전체 폭 */
+@media (max-width: 560px) {
+  .iv { display: grid; grid-template-columns: auto minmax(0, 1fr) 26px; gap: 2px 8px; align-items: center; }
+  .iv-t { grid-column: 1; grid-row: 1; width: auto; }
+  .iv-name { grid-column: 2; grid-row: 1; }
+  .iv .del { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; }
+  .iv-note { grid-column: 1 / -1; grid-row: 2; padding-left: 0; }
+}
+
+/* 문의 유형 칩과 폼 사이 */
+.chips + .grid-form, .chips + .field, .chips + .contact-grid { margin-top: 16px; }
+
+/* 보안 바: 상태와 버튼이 같은 높이의 칩으로 */
+.secbar .sb { min-height: 26px; padding: 0 9px; border-radius: var(--r-pill); background: var(--gray-100); color: var(--gray-600); font-weight: 600; }
+.secbar .mini { min-height: 26px; height: 26px; padding: 0 10px; border: 1px solid var(--line); background: var(--sheet); color: var(--gray-600); border-radius: var(--r-pill); }
+.secbar .mini:hover { border-color: var(--line-2); color: var(--ink); }
+html[data-theme="dark"] .secbar .sb { background: var(--sheet-2); }
+
+/* 비식별화 사전 행: 화살표·분류·삭제가 세로로 맞게 */
+.pii-row { display: grid; grid-template-columns: 6.4rem 1.1rem minmax(0, 1fr) 3.4rem 1.6rem; gap: 8px; align-items: center; padding: 10px; }
+.pii-row .pii-term { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pii-row .pii-kind { margin-left: 0; text-align: right; }
+.pii-row .ibtn { width: 22px; height: 22px; justify-self: end; }
+
+/* v0.9.15 (3) — 남은 정렬·여백 */
+
+/* 섹션 머리말과 목록 사이 숨통 */
+.m-body > .sub { margin: 20px 0 12px; }
+.m-body > .sub:first-child { margin-top: 0; }
+
+/* 체크리스트 행이 구분선에 붙지 않게 */
+.checklist .ck { padding: 12px 0; }
+
+/* 아주 좁은 화면: 입력 탭 글자가 두 줄로 꺾이지 않게 */
+@media (max-width: 380px) {
+  .card-head .seg-tab button { font-size: 12px; padding: 0 2px; letter-spacing: -0.02em; }
+}
+
+/* 전사 엔진 모달: 닫기는 오른쪽 끝으로 */
+.es-actions .mini[data-action="modal:close"] { margin-left: auto; }
+
+/* ============================================================
+   v0.9.15 — 읽기 전용 본문 + 연필(수정)·휴지통 정렬
+   본문을 눌러도 인풋이 열리지 않습니다. 연필을 누른 그 자리에서만
+   편집이 시작되고 Enter·포커스 아웃·완료로 끝납니다.
+   ============================================================ */
+
+.ed-wrap { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.ed-wrap > .ed { flex: 1 1 auto; min-width: 0; }
+.it > .ed-wrap, .q > .ed-wrap, .nx > .ed-wrap, .ck > .ed-wrap { flex: 1 1 auto; min-width: 0; }
+.ed-wrap .ed-btn { margin-top: 2px; }
+
+/* 본문은 더 이상 '눌러서 고치는 곳'처럼 보이지 않게 */
+.ed:hover { background: none; cursor: default; }
+.ed.editing { background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--brand-300); cursor: text; }
+.ed.editing:hover { background: var(--sheet); }
+
+.ed-btn, .row-ed-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: none;
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity 0.12s, color 0.12s, background 0.12s, border-color 0.12s;
+}
+.ed-wrap:hover .ed-btn, .ed-btn:focus-visible, .ed-btn.on { opacity: 1; }
+.iv:hover .row-ed-btn, .er:hover .row-ed-btn, .cu:hover .row-ed-btn,
+.row-ed-btn:focus-visible, .row-ed-btn.on { opacity: 1; }
+.ed-btn:hover { color: var(--ink); background: var(--gray-100); border-color: var(--line); }
+.ed-btn.on { color: var(--brand-700); background: var(--brand-50); border-color: var(--brand-200); }
+@media (hover: none) {
+  .ed-btn, .row-ed-btn { opacity: 0.38; }
+  .ed-btn.on, .row-ed-btn.on { opacity: 1; }
+}
+
+/* 삭제(×) 옆에 나란히 — 같은 크기·같은 줄 */
+.it .del, .q .del, .nx .del, .ck .del, .iv .del, .er .del, .cu .del { margin-top: 2px; }
+.iv .row-ed-btn, .er .row-ed-btn, .cu .row-ed-btn { align-self: center; }
+.iv .del, .er .del, .cu .del { align-self: center; }
+
+/* 수정 중에는 행이 흔들리지 않게 */
+.ed[contenteditable="true"] { min-height: 1.4em; }
+
+@media (max-width: 560px) {
+  .ed-btn, .row-ed-btn { width: 26px; height: 26px; }
+  .ed-wrap { gap: 2px; }
+}
+
+/* 행 수정 연필이 감정·개입 행의 그리드 칸을 밀어내지 않게 (열 하나 추가) */
+.er { grid-template-columns: 6.2rem 6rem 2rem minmax(0, 1fr) 24px 24px; }
+.er .row-ed-btn { grid-column: 5; grid-row: 1; justify-self: center; }
+.er .del { grid-column: 6; grid-row: 1; justify-self: center; }
+
+@media (max-width: 900px) {
+  .er { grid-template-columns: minmax(0, 1fr) 40px 26px 26px; }
+  .er-l { grid-column: 1; grid-row: 1; }
+  .er-n { grid-column: 2; grid-row: 1; }
+  .er .row-ed-btn { grid-column: 3; grid-row: 1; }
+  .er .del { grid-column: 4; grid-row: 1; }
+  .er-bar { grid-column: 1 / -1; grid-row: 2; }
+  .er-note { grid-column: 1 / -1; grid-row: 3; }
+}
+
+@media (max-width: 560px) {
+  .iv { grid-template-columns: auto minmax(0, 1fr) 26px 26px; }
+  .iv .row-ed-btn { grid-column: 3; grid-row: 1; }
+  .iv .del { grid-column: 4; grid-row: 1; }
+}
+
+/* 제목·문단은 글 끝에 연필이 따라붙게 (허공에 뜨지 않도록) */
+.ed-wrap:has(> .doc-h2), .ed-wrap:has(> .h1-ed), .ed-wrap:has(> .p),
+.ed-wrap:has(> .lead), .ed-wrap:has(> .letter-body), .ed-wrap:has(> .theme-title) { display: block; }
+.ed-wrap > .doc-h2, .ed-wrap > .h1-ed, .ed-wrap > .p,
+.ed-wrap > .lead, .ed-wrap > .letter-body, .ed-wrap > .theme-title { display: inline; }
+.ed-wrap > .doc-h2 ~ .ed-btn, .ed-wrap > .h1-ed ~ .ed-btn, .ed-wrap > .p ~ .ed-btn,
+.ed-wrap > .lead ~ .ed-btn, .ed-wrap > .letter-body ~ .ed-btn, .ed-wrap > .theme-title ~ .ed-btn {
+  display: inline-grid; vertical-align: middle; margin-left: 6px; margin-top: 0;
+}
+
+/* 좁은 화면의 표 — 칸을 억지로 나누지 말고 한 줄씩 쌓기 */
+@media (max-width: 620px) {
+  .qtable { display: block; }
+  .qtable thead { display: none; }
+  .qtable tbody { display: block; }
+  .qtable tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .qtable tr:last-child { border-bottom: none; }
+  .qtable td { display: block; width: auto !important; border: 0; padding: 0; white-space: normal; }
+  .qtable .q-text { margin-bottom: 6px; }
+  .qtable .q-time, .qtable .q-turn { display: inline; font-size: 11.5px; margin-right: 10px; color: var(--muted); }
+
+  .qtable.timeline tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
+  .qtable.timeline .t-time { grid-column: 1; grid-row: 1; }
+  .qtable.timeline td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .qtable.timeline .t-src { grid-column: 2; grid-row: 1; justify-self: end; display: inline-flex; align-items: center; gap: 6px; }
+  .qtable.timeline .t-src .code { font-size: 11px; }
+}
+
+/* 상단 모드 칩 — 좁은 화면에서는 짧은 이름(연구·법률·HR·입시)으로 */
+.mc-short { display: none; }
+@media (min-width: 381px) and (max-width: 430px) {
+  .top .mode-chip .mc-t { display: inline; max-width: none; }
+  .mc-long { display: none; }
+  .mc-short { display: inline; }
+}
+
+/* 칩 버튼이 글자처럼 보이지 않게 아주 옅은 바탕 */
+.chip-btn { background: var(--gray-50); border-color: var(--gray-200); }
+.chip-btn:hover { background: var(--gray-100); }
+html[data-theme="dark"] .chip-btn { background: var(--sheet-2); border-color: var(--line); }
+
+/* 메뉴 모달: 마지막 행의 선과 법적 고지의 선이 겹쳐 두 줄로 보이지 않게 */
+.m-row + .legal-foot { border-top: 0; margin-top: 4px; padding-top: 10px; }

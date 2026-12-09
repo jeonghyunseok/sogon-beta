@@ -26,7 +26,7 @@ export const STR = {
 
   'mode.demo': { ko: '샘플 모드', en: 'Sample mode' },
   'mode.live': { ko: 'API 연결됨', en: 'API connected' },
-  'mode.instant': { ko: '로그인 없이 · 0원', en: 'No login · ₩0' },
+  'mode.instant': { ko: '무료 AI', en: 'Free AI' },
   'mode.instantHint': {
     ko: '회원가입·로그인·API 키 없이 바로 시작합니다. 음성은 이 기기에서 전사하고, 분석에는 개인정보를 가린 글만 무료 AI로 보냅니다(막히면 이 기기에서 초안).',
     en: 'Start with no sign-up, no login and no API key. Audio is transcribed on this device; only redacted text goes to the free AI for analysis (drafted on-device if it is unreachable).',
@@ -65,15 +65,15 @@ export const STR = {
 
   'wb.title': { ko: '새 회기', en: 'New session' },
   'wb.subtitle': {
-    ko: '파일을 올리거나, 바로 녹음하거나, 이미 있는 축어록을 붙여넣으세요. 변환된 기록은 이 탭 안에만 남습니다.',
-    en: 'Upload a file, record right here, or paste a transcript you already have. The record stays inside this tab.',
+    ko: '파일을 올리거나, 바로 녹음하거나, 이미 있는 축어록을 붙여넣으세요.',
+    en: 'Upload a file, record right here, or paste a transcript you already have.',
   },
   'wb.input': { ko: '녹음 가져오기', en: 'Add a recording' },
   'wb.tab.file': { ko: '파일', en: 'File' },
   'wb.tab.mic': { ko: '마이크 녹음', en: 'Record' },
   'wb.tab.sample': { ko: '샘플', en: 'Sample' },
   'wb.drop.title': { ko: '녹음 파일을 여기에 놓으세요', en: 'Drop the session audio here' },
-  'wb.drop.hint': { ko: 'mp3 · m4a · wav · webm · 이 기기에서 전사', en: 'mp3 · m4a · wav · webm · transcribed on this device' },
+  'wb.drop.hint': { ko: 'mp3 · m4a · wav · webm', en: 'mp3 · m4a · wav · webm' },
   'wb.choose': { ko: '파일 선택', en: 'Choose file' },
   'wb.mic.title': { ko: '마이크로 바로 녹음', en: 'Record with the microphone' },
   'wb.mic.hint': { ko: '녹음은 메모리에만 있고, 전사가 끝나면 즉시 버립니다.', en: 'Audio stays in memory and is discarded the moment transcription ends.' },
@@ -121,7 +121,7 @@ export const STR = {
   'wb.empty.f1': { ko: '축어록 — 화자 · 시간 · 개입기법', en: 'Verbatim — speaker, timestamp, technique' },
   'wb.empty.f2': { ko: '상담일지 — SOAP · 정서 · 위험 신호 점검', en: 'Progress note — SOAP · affect · risk check' },
   'wb.empty.f3': { ko: '사례개념화 — 가설과 수퍼비전 질문', en: 'Conceptualization — hypotheses and supervision questions' },
-  'wb.empty.hint': { ko: '로그인 없이 바로 시작할 수 있어요. 샘플로 전체 흐름을 먼저 볼 수도 있습니다.', en: 'You can start with no login at all — or open a sample to see the whole flow first.' },
+  'wb.empty.hint': { ko: '샘플로 전체 흐름을 먼저 볼 수도 있습니다.', en: 'Or open a sample to see the whole flow first.' },
 
   'sess.no': { ko: '회기', en: 'Session' },
   'sess.date': { ko: '일시', en: 'Date' },
@@ -199,12 +199,14 @@ export const STR = {
     ko: '상담자와 내담자 발화를 전부 반대로 바꿉니다. 계속할까요?',
     en: 'Swap the clinician and client labels on every turn?',
   },
-  'toolbar.editHint': { ko: '문장을 누르면 바로 고칠 수 있습니다.', en: 'Tap any line to edit it in place.' },
+  'toolbar.editHint': { ko: '연필을 누르면 그 자리에서 고칠 수 있습니다.', en: 'Tap the pencil to edit a line in place.' },
   'toolbar.swapOne': { ko: '화자 바꾸기', en: 'Swap speaker' },
   'toolbar.stats': { ko: '상담자 {k}% · 내담자 {c}%', en: 'Clinician {k}% · Client {c}%' },
 
   'edit.add': { ko: '항목 추가', en: 'Add item' },
   'edit.delete': { ko: '이 항목 지우기', en: 'Remove item' },
+  'edit.edit': { ko: '수정', en: 'Edit' },
+  'edit.done': { ko: '수정 완료', en: 'Done' },
   'edit.placeholder': { ko: '내용을 입력하세요', en: 'Type here' },
 
   'exp.title': { ko: '내보내기', en: 'Export' },
@@ -220,7 +222,7 @@ export const STR = {
     en: 'If no print dialog opens, use the document view and your browser\'s Share → Print.',
   },
 
-  'doc.aiNote': { ko: '자동으로 만든 초안이에요. 제출 전에 한 번 더 확인하세요.', en: 'An auto-generated draft. Give it one more read before you use it.' },
+  'doc.aiNote': { ko: 'AI 초안 · 제출 전 확인', en: 'AI draft · check before use' },
   'doc.redacted': { ko: '개인정보 비식별화 적용', en: 'Personal identifiers redacted' },
   'doc.page': { ko: '문서 보기', en: 'Document view' },
 

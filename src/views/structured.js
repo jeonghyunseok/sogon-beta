@@ -3,7 +3,7 @@ import { t, L, formatDate } from '../i18n.js';
 import { icon } from '../lib/icons.js';
 import { modeConfig, roleLabel } from '../lib/modes.js';
 import { esc } from './shell.js';
-import { ed, addBtn, delBtn, mSeg } from './fields.js';
+import { ed, addBtn, delBtn, mSeg, rowEditBtn } from './fields.js';
 
 const blank = (state, text) => esc(state.masker ? state.masker.maskText(text) : text);
 
@@ -72,10 +72,13 @@ function timeline(state, lang, mode, items) {
         <th class="t-src">${esc(L(lang, '출처', 'Source'))}</th>
       </tr></thead>
       <tbody>
-        ${(items || []).map((x) => `<tr>
-          <td class="t-time">${ed(state, `structured/timeline/${x.id}/time`, x.time || '', 'tl-time')}</td>
-          <td>${ed(state, `structured/timeline/${x.id}/text`, x.text || '', 'tl-text')}</td>
-          <td class="t-src">${x.source ? `<span class="code">${esc(sourceLabel(mode, lang, x.source))}</span>` : '—'}</td>
+        ${(items || []).map((x) => `<tr data-row="structured/timeline/${x.id}">
+          <td class="t-time">${ed(state, `structured/timeline/${x.id}/time`, x.time || '', 'tl-time', { pencil: false })}</td>
+          <td>${ed(state, `structured/timeline/${x.id}/text`, x.text || '', 'tl-text', { pencil: false })}</td>
+          <td class="t-src">
+            ${x.source ? `<span class="code">${esc(sourceLabel(mode, lang, x.source))}</span>` : ''}
+            ${rowEditBtn(state, `structured/timeline/${x.id}/text`)}
+          </td>
         </tr>`).join('') || `<tr><td colspan="3" class="muted">${esc(L(lang, '아직 정리된 사실이 없습니다.', 'No facts recorded yet.'))}</td></tr>`}
       </tbody>
     </table>
@@ -106,12 +109,13 @@ function letter(state, lang, value) {
 function cards(state, lang, items) {
   return `
     <div class="curric">
-      ${(items || []).map((x, i) => `<section class="cu">
+      ${(items || []).map((x, i) => `<section class="cu" data-row="structured/curriculum/${x.id}">
         <span class="cu-no">${String(i + 1).padStart(2, '0')}</span>
         <div class="cu-b">
-          ${ed(state, `structured/curriculum/${x.id}/title`, x.title || '', 'cu-t')}
-          ${ed(state, `structured/curriculum/${x.id}/text`, x.text || '', 'cu-text')}
+          ${ed(state, `structured/curriculum/${x.id}/title`, x.title || '', 'cu-t', { pencil: false })}
+          ${ed(state, `structured/curriculum/${x.id}/text`, x.text || '', 'cu-text', { pencil: false })}
         </div>
+        ${rowEditBtn(state, `structured/curriculum/${x.id}/text`)}
         ${delBtn(lang, `structured/curriculum/${x.id}`)}
       </section>`).join('')}
     </div>

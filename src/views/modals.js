@@ -90,7 +90,7 @@ function settingsModal(state, lang) {
     ? t(lang, 'settings.instantNote')
     : s.transport === 'byok' ? t(lang, 'settings.keyHint2') : t(lang, 'settings.proxyHint');
   const connLabel = instant
-    ? L(lang, '지금: 로그인 없이 즉시 모드 · 0원', 'Now: instant mode, no login · ₩0')
+    ? L(lang, '지금: 무료 AI · 즉시 모드', 'Now: free AI · instant mode')
     : s.transport === 'byok'
       ? L(lang, '지금: 내 키로 연결 (로그인 없음)', 'Now: your own key (no login)')
       : L(lang, '지금: 자체 서버로 연결', 'Now: your own server');

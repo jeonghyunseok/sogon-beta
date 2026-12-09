@@ -5,7 +5,7 @@ import { brandLockup } from '../lib/brand.js';
 import { SPEAKER } from '../model.js';
 import { modeConfig } from '../lib/modes.js';
 import { esc } from '../lib/html.js';
-import { betaPill, legalFooter } from './beta.js';
+import { legalFooter } from './beta.js';
 import { railClientList } from './clients.js';
 import { clientGroups, NO_CLIENT, clientLabel } from '../lib/clients.js';
 
@@ -22,12 +22,11 @@ export function topbar(state) {
       <button class="brand" data-action="new" title="${esc(t(lang, 'nav.new'))}" aria-label="${esc(t(lang, 'app.brand'))}">
         ${brandLockup({ lang, size: 30 })}
       </button>
-      ${betaPill(lang)}
     </div>
     <div class="top-r">
       <button class="ibtn cl-top" data-action="client:open" title="${esc(L(lang, '내담자별 회기', 'Sessions by client'))}" aria-label="${esc(L(lang, '내담자별 회기', 'Sessions by client'))}">${icon('users')}</button>
       <button class="mode-chip" data-action="modal:modes" title="${esc(L(lang, '기록 모드 바꾸기', 'Change record mode'))}">
-        ${icon(m.icon, 'sm')}<span class="mc-t">${esc(m.label[lang])}</span>${icon('chevron', 'xs')}
+        ${icon(m.icon, 'sm')}<span class="mc-t"><span class="mc-long">${esc(m.label[lang])}</span><span class="mc-short">${esc((m.shortLabel || m.label)[lang])}</span></span>${icon('chevron', 'xs')}
       </button>
       <span class="chip ${live ? 'on' : ''}" data-action="modal:settings" title="${esc(chipTitle)}">
         <span class="dot"></span>${esc(chipLabel)}
@@ -65,10 +64,6 @@ export function rail(state) {
     <button class="r-link" data-action="modal:pricing">${icon('doc', 'sm')} ${esc(t(lang, 'nav.pricing'))}</button>
     <button class="r-link" data-action="modal:contact">${icon('message', 'sm')} ${esc(L(lang, '도입 · 제휴 문의', 'Pilot & partnership'))}</button>
 
-    <div class="rail-foot">
-      ${icon('shield', 'xs')}
-      <span>${esc(lang === 'ko' ? '서버 저장 없음 · 이 탭에서만' : 'No server storage · this tab only')}</span>
-    </div>
     ${legalFooter(state)}
   </aside>`;
 }

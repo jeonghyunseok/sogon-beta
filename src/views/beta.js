@@ -207,6 +207,6 @@ export function legalFooter(state) {
     <span class="lf-links">
       ${BETA.docs.map((k) => `<button data-action="legal:${k}">${esc(DOCS[k][lang] || DOCS[k].ko)}</button>`).join('<i>·</i>')}
     </span>
-    <span class="lf-meta">${esc(BETA.version)} · ${esc(L(lang, '이용료 0원 베타', 'free beta'))}</span>
+    <span class="lf-meta">v${esc(BETA.version)}</span>
   </footer>`;
 }

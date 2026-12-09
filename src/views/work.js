@@ -8,7 +8,7 @@ import { esc } from './shell.js';
 import { coachPanel } from './coach.js';
 import { researchSummary, researchAnalysis, researchProbes, researchPrint } from './research.js';
 import { structuredPanel, structuredPrint } from './structured.js';
-import { ed, addBtn, delBtn, mSeg } from './fields.js';
+import { ed, addBtn, delBtn, mSeg, rowEditBtn } from './fields.js';
 import { artSheet } from '../lib/art.js';
 import { HOTLINES, SAFETY_CHECKLIST } from '../lib/crisis.js';
 import { legalFooter } from './beta.js';
@@ -48,7 +48,6 @@ export function onboarding(state) {
         <button class="mode-inline" data-action="modal:modes">
           <b>${esc(m.name[lang])}</b>${icon('chevron', 'xs')}
         </button>
-        <span class="meta-caption">${esc(L(lang, '기기 안 전사 · 로그인·결제 없이 0원', 'On-device · no login, ₩0'))}</span>
       </div>
 
       ${clientStrip(state)}
@@ -57,7 +56,6 @@ export function onboarding(state) {
         <button class="act primary" data-action="${mini ? 'start:text' : 'start:mic'}">
           ${icon(mini ? 'doc' : 'mic', 'lg')}<span>${esc(primaryLabel)}</span>
         </button>
-        <p class="keyless-line">${esc(t(lang, mini ? 'keyless.mini' : 'keyless.line'))}</p>
         ${mini ? `<a class="act link-act" href="${esc(BRAND.url)}" target="_blank" rel="noopener">
           ${icon('mic', 'sm')}<span>${esc(L(lang, '녹음은 브라우저에서 — 열기', 'Record in the browser — open it'))}</span>
         </a>` : ''}
@@ -95,11 +93,8 @@ export function onboarding(state) {
           <button class="link" data-action="start:advanced">${esc(L(lang, '직접 설정', 'Set up manually'))}</button>
           <button class="link" data-action="modal:consent">${esc(L(lang, '동의 안내문', 'Consent script'))}</button>
           <button class="link" data-action="modal:security">${esc(L(lang, '보안', 'Security'))}</button>
-          <button class="link" data-action="modal:beta">${esc(L(lang, '무료 베타', 'Free beta'))}</button>
         </div>
       </nav>
-
-      <p class="start-safe">${esc(L(lang, '기록은 이 브라우저에만 남습니다 · 서버 저장 없음', 'Saved in this browser only · no server storage'))}</p>
 
       ${legalFooter(state)}
     </div>
@@ -126,7 +121,6 @@ export function workbench(state) {
           <span class="btn">${esc(t(lang, 'wb.choose'))}</span>
           <input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg,.mp4" hidden>
         </div>
-        <p class="hint">${esc(L(lang, '파일은 서버로 올라가지 않고 이 기기에서 전사됩니다.', 'Files are transcribed on this device, not uploaded.'))}</p>
         ${engineInline(state)}`
       : tab === 'mic'
         ? (!micOk && !(state.rec && state.rec.active)
@@ -185,7 +179,6 @@ export function workbench(state) {
               </button>
               <button class="mini rec-cancel" data-action="rec:cancel">${esc(L(lang, '취소', 'Cancel'))}</button>
             </div>
-            ${state.sttSpeech === false ? '' : `<p class="fhint">${esc(L(lang, '실시간 받아쓰기는 브라우저·운영체제의 음성 인식을 쓰므로 음성이 기기 밖으로 전송될 수 있습니다. 기기 안에서만 처리하려면 파일로 올려 주세요.', 'Live dictation uses the browser or operating system speech service, so audio may leave the device. To keep it on this device, upload the file instead.'))}</p>`}
             <p class="mic-warn" id="mic-warn" hidden></p>
           </div>`
           : `<div class="mic-idle-wrap">
@@ -198,9 +191,6 @@ export function workbench(state) {
               <li>${icon('bookmark', 'xs')} ${esc(L(lang, '중요한 순간은 그 자리에서 표시', 'Mark key moments as you go'))}</li>
               <li>${icon('pause', 'xs')} ${esc(L(lang, '잠깐 멈추고 이어서 녹음', 'Pause and resume anytime'))}</li>
             </ul>
-            <p class="hint">${esc(state.sttSpeech === false
-              ? L(lang, '이 화면은 실시간 받아쓰기를 지원하지 않습니다. 녹음을 마치면 이 기기에서 전사합니다.', 'This screen has no live dictation. When you stop, the audio is transcribed on this device.')
-              : t(lang, 'wb.mic.hint'))}</p>
             ${engineInline(state)}
             <p class="mic-warn" id="mic-warn" hidden></p>
           </div>`))
@@ -209,7 +199,7 @@ export function workbench(state) {
               <label class="paste-label" for="paste-text">${esc(L(lang, '이미 있는 축어록이나 메모를 붙여넣으세요', 'Paste a transcript or notes you already have'))}</label>
               <textarea id="paste-text" rows="8" placeholder="${esc(L(lang, '한 줄에 한 발화씩. 화자와 시간을 앞에 적으면 그대로 살립니다.\n예) 00:12 상담자: 지난주는 어떠셨어요?\n    00:20 내담자: 계속 잠을 못 잤어요.', 'One turn per line. Speaker and time at the start are kept.\n00:12 Counselor: How was last week?\n00:20 Client: I still could not sleep.'))}"></textarea>
               <div class="paste-row">
-                <p class="hint">${esc(L(lang, '로그인도, 음성 전송도 없이 이 글만으로 일지·개념화를 만듭니다.', 'No login and no audio upload — the note is drafted from this text alone.'))}</p>
+                <p class="hint">${esc(L(lang, '화자와 시간이 있으면 그대로 살립니다.', 'Speaker and time are kept when present.'))}</p>
                 <button class="btn ink" data-action="paste:create">${esc(L(lang, '이 텍스트로 시작', 'Start from this text'))}</button>
               </div>
             </div>`
@@ -673,10 +663,11 @@ function notePanel(state) {
       if (sec.special === 'interventions') {
         const rows = (n.interventions || [])
           .map(
-            (i) => `<li class="iv">
-              ${ed(state, `note/interventions/${i.id}/t`, i.t || '', 'iv-t')}
-              ${ed(state, `note/interventions/${i.id}/name`, i.name || '', 'iv-name')}
-              ${ed(state, `note/interventions/${i.id}/note`, i.note || '', 'iv-note')}
+            (i) => `<li class="iv" data-row="note/interventions/${i.id}">
+              ${ed(state, `note/interventions/${i.id}/t`, i.t || '', 'iv-t', { pencil: false })}
+              ${ed(state, `note/interventions/${i.id}/name`, i.name || '', 'iv-name', { pencil: false })}
+              ${ed(state, `note/interventions/${i.id}/note`, i.note || '', 'iv-note', { pencil: false })}
+              ${rowEditBtn(state, `note/interventions/${i.id}/note`)}
               ${delBtn(lang, `note/interventions/${i.id}`)}
             </li>`
           )
@@ -700,11 +691,12 @@ function notePanel(state) {
 
   const emotions = (n.emotions || [])
     .map(
-      (e) => `<li class="er">
-        ${ed(state, `note/emotions/${e.id}/label`, e.label || '', 'er-l')}
+      (e) => `<li class="er" data-row="note/emotions/${e.id}">
+        ${ed(state, `note/emotions/${e.id}/label`, e.label || '', 'er-l', { pencil: false })}
         <span class="er-bar"><i style="width:${Math.max(0, Math.min(10, Number(e.intensity) || 0)) * 10}%"></i></span>
-        ${ed(state, `note/emotions/${e.id}/intensity`, String(e.intensity || ''), 'er-n')}
-        ${ed(state, `note/emotions/${e.id}/note`, e.note || '', 'er-note')}
+        ${ed(state, `note/emotions/${e.id}/intensity`, String(e.intensity || ''), 'er-n', { pencil: false })}
+        ${ed(state, `note/emotions/${e.id}/note`, e.note || '', 'er-note', { pencil: false })}
+        ${rowEditBtn(state, `note/emotions/${e.id}/note`)}
         ${delBtn(lang, `note/emotions/${e.id}`)}
       </li>`
     )
@@ -754,10 +746,11 @@ function notePanel(state) {
       <h3>${esc(t(lang, 'note.interventions'))}</h3>
       <ul class="ivs">${(n.interventions || [])
         .map(
-          (i) => `<li class="iv">
-            ${ed(state, `note/interventions/${i.id}/t`, i.t || '', 'iv-t')}
-            ${ed(state, `note/interventions/${i.id}/name`, i.name || '', 'iv-name')}
-            ${ed(state, `note/interventions/${i.id}/note`, i.note || '', 'iv-note')}
+          (i) => `<li class="iv" data-row="note/interventions/${i.id}">
+            ${ed(state, `note/interventions/${i.id}/t`, i.t || '', 'iv-t', { pencil: false })}
+            ${ed(state, `note/interventions/${i.id}/name`, i.name || '', 'iv-name', { pencil: false })}
+            ${ed(state, `note/interventions/${i.id}/note`, i.note || '', 'iv-note', { pencil: false })}
+            ${rowEditBtn(state, `note/interventions/${i.id}/note`)}
             ${delBtn(lang, `note/interventions/${i.id}`)}
           </li>`
         )
