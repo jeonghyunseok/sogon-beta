@@ -111,6 +111,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.17",
+      "seq": 17,
+      "webVersion": "0.9.15",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.17-0.9.15.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.17-0.9.15.zip",
+      "checksum": "fa559c48a116619e310a7a995bc84ee0b7b7725fb53e5560c3b163631ca6b9be",
+      "sha256": "fa559c48a116619e310a7a995bc84ee0b7b7725fb53e5560c3b163631ca6b9be",
+      "size": 671211,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-09T09:06:05Z",
+      "notes": "v0.9.15: 큰 팝업 상하 여백·수정/삭제 정렬·로고/세그먼트 중앙·문구 정리",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
