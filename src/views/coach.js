@@ -82,7 +82,7 @@ export function coachPanel(state) {
         <input id="coach-input" type="text" value="${esc(co.note || '')}" placeholder="${esc(L(lang, '상황 한 줄 (예: “모르겠다”만 반복)', 'Situation in a line (e.g. “I don’t know”)'))}" spellcheck="false">
         <button class="btn ink" data-action="coach:ask">${esc(L(lang, '제안받기', 'Suggest'))}</button>
       </div>
-      <p class="fhint">${esc(L(lang, '키가 연결되어 있으면 이 장면을 모델에 보내 더 구체적인 제안을 받습니다(마스킹된 발화만 전송).', 'With a connected key this focus goes to the model for a more specific suggestion (redacted turns only).'))}</p>
+      <p class="fhint">${esc(L(lang, '무료 AI가 응답하면 이 장면을 읽고 더 구체적으로 제안합니다. 막히면 위 기법 사전에서 고릅니다(마스킹된 발화만 전송).', 'When the free AI answers it reads this focus for a sharper suggestion; otherwise it picks from the technique library above (redacted turns only).'))}</p>
     </div>
   </article>`;
 }

@@ -1282,7 +1282,7 @@ function errMessage(e) {
     if (e.code === 'network') return t(lang, 'err.sandbox');
     if (e.code === 'auth') return L(lang, 'API 키가 거부되었습니다. 연결 설정에서 확인하세요.', 'The API key was rejected. Check your connection settings.');
     if (e.code === 'no_key') return L(lang, '선택한 전사 엔진의 키가 없습니다. 연결 설정에서 키를 넣거나 다른 엔진을 고르세요.', 'The selected transcription engine has no key. Add one in Connection settings or choose another engine.');
-    if (e.code === 'proxy_unavailable') return L(lang, '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없습니다. 무료 AI나 내 키(BYOK)로 실행하세요.', 'This is a static host; the server proxy cannot work here. Use the free AI or your own key.');
+    if (e.code === 'proxy_unavailable') return L(lang, '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없습니다. 기본 무료 AI나 이 기기 분석으로 그대로 동작합니다.', 'This is a static host; the server proxy cannot work here. The default free AI and on-device analysis work as usual.');
     if (e.code === 'decode') return e.message || L(lang, '이 녹음을 나누지 못했습니다.', 'This recording could not be split.');
     if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
     if (e.code === 'unavailable') {
@@ -1291,7 +1291,7 @@ function errMessage(e) {
         'The free AI is unreachable right now. Trying again drafts the note on this device.');
     }
     if (e.code === 'input_too_large') {
-      return L(lang, '파일이 무료 AI 한도(25MB)를 넘습니다. 파일을 나누거나 내 키로 실행하세요.', 'The file is over the free AI limit (25 MB). Split it, or use your own key.');
+      return L(lang, '파일이 무료 AI 한도(25MB)를 넘습니다. 파일을 나누거나 ‘텍스트’ 탭에 축어록을 붙여넣어 주세요.', 'The file is over the free AI limit (25 MB). Split it, or paste the transcript in the Text tab.');
     }
     if (e.code === 'empty') return L(lang, '전사된 발화가 없습니다. 다른 파일로 시도해 보세요.', 'No speech was transcribed. Try another file.');
     if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
