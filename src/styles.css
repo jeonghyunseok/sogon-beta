@@ -4638,7 +4638,7 @@ body {
 .engine-facts { margin: 18px 0 0; padding: 14px 0 0; border-top: 1px solid var(--border-hairline); }
 .engine-facts > div { display: flex; gap: 16px; padding: 7px 0; }
 .engine-facts dt { flex: none; width: 104px; font-size: 11.5px; font-weight: 600; color: var(--gray-400); }
-.engine-facts dd { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--gray-600); }
+.engine-facts dd { margin: 0; min-width: 0; font-size: 12.5px; line-height: 1.6; color: var(--gray-600); overflow-wrap: anywhere; }
 
 .set-engine {
   display: flex;

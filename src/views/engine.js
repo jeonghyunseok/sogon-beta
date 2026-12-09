@@ -200,7 +200,7 @@ export function engineBody(state) {
       </div>
       <dl class="engine-facts">
         ${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
-        <div><dt>${esc(L(lang, '파일', 'Files'))}</dt><dd>${esc(model.files.map((f) => f.f.split('/').pop()).join(' · '))}</dd></div>
+        <div><dt>${esc(L(lang, '받는 파일', 'Files'))}</dt><dd>${esc(L(lang, '설정·토크나이저 5개 + encoder·decoder 모델 2개', '5 settings/tokenizer files + encoder and decoder models'))}</dd></div>
       </dl>
       ${st.status === 'ready' ? `<button class="mini es-clear" data-action="engine:clear">${esc(L(lang, '내려받은 모델 지우기(저장 공간 회수)', 'Delete the downloaded model (frees space)'))}</button>` : ''}
     </div>`;
