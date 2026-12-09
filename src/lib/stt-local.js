@@ -11,6 +11,8 @@
  * 화면이 “텍스트 붙여넣기”로 안전하게 넘어갑니다.
  */
 
+import { downloadModel, modelIdFor as modelIdOf, ModelError } from './model-files.js';
+
 const CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5/+esm';
 const WASM_PATH = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5/dist/';
 
@@ -146,31 +148,53 @@ async function detectGpu() {
   try { return Boolean(await navigator.gpu.requestAdapter()); } catch { return false; }
 }
 
-function modelIdFor(lang, size) {
-  const s = size === 'base' ? 'base' : size === 'tiny' ? 'tiny' : (lang === 'en' ? 'tiny' : 'base');
-  return `onnx-community/whisper-${s}`;
+function sizeFor(lang, size) {
+  return size === 'base' || size === 'tiny' ? size : (lang === 'en' ? 'tiny' : 'base');
+}
+
+/** 같은 모델을 두 번 받지 않게 — 동시에 불려도 한 번만 내려받습니다. */
+const prefetching = new Map();
+function ensureModel(size, onProgress, signal) {
+  const key = sizeFor('ko', size);
+  if (!prefetching.has(key)) {
+    prefetching.set(key, downloadModel({ size: key, onProgress, signal }).catch((e) => {
+      prefetching.delete(key);
+      throw e;
+    }));
+  } else if (onProgress) {
+    // 이미 받는 중이면 진행률만 이어서 알려 줍니다(새로 시작하지 않음).
+    prefetching.get(key).then((r) => onProgress({ stage: 'download', loaded: r.loaded, total: r.total, pct: 100 })).catch(() => {});
+  }
+  return prefetching.get(key);
 }
 
 async function getPipeline(lang, size, onProgress, signal) {
   const { pipeline } = await loadTransformers();
-  const id = modelIdFor(lang, size);
+  const sizeKey = sizeFor(lang, size);
+  const id = modelIdOf(sizeKey);
   if (pipelines.has(id)) return pipelines.get(id);
 
   const progress = (p) => {
     if (!onProgress || !p) return;
-    if (p.status === 'progress' && p.total) {
-      onProgress({ stage: 'download', file: p.file || '', loaded: p.loaded || 0, total: p.total, pct: Math.min(100, Math.round((p.loaded / p.total) * 100)) });
-    } else if (p.status === 'ready') {
-      onProgress({ stage: 'ready' });
-    }
+    // transformers 자체 진행률은 캐시를 읽는 속도라 의미가 없습니다 — 우리 계수만 씁니다.
+    if (p.status === 'done') onProgress({ stage: 'warm' });
   };
 
   if (signal && signal.aborted) throw new SttError('aborted', 'abort');
 
-  const gpu = await detectGpu();
-  const attempts = gpu
-    ? [{ device: 'webgpu', dtype: 'fp32' }, { device: 'wasm', dtype: 'q8' }]
-    : [{ device: 'wasm', dtype: 'q8' }];
+  // 모델 파일은 우리가 직접 받아 캐시에 넣습니다(진행률을 정확히 세기 위해).
+  try {
+    await ensureModel(sizeKey, onProgress, signal);
+  } catch (e) {
+    if (e instanceof ModelError) throw new SttError(e.message, e.code);
+    throw e;
+  }
+  if (signal && signal.aborted) throw new SttError('aborted', 'abort');
+  if (onProgress) onProgress({ stage: 'warm' });
+
+  // 기기 GPU(WebGPU)는 fp32 모델(약 300MB)을 따로 받아야 해서, 미리 받아 둔
+  // q8 파일과 어긋납니다. 한 번 받은 파일로 언제나 돌아가도록 wasm q8 만 씁니다.
+  const attempts = [{ device: 'wasm', dtype: 'q8' }];
 
   let lastErr = null;
   for (const opts of attempts) {

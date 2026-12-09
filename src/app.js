@@ -17,7 +17,7 @@ import { deidentifyFilename, looksIdentifying } from './lib/hygiene.js';
 import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
-import { engineInit, engineState, engineDecide, engineDownload, engineSubscribe } from './lib/engine.js';
+import { engineInit, engineState, engineDecide, engineDownload, engineSubscribe, engineCancel, engineClear, engineVerify, engineMB, engineSpeed, humanEta, engineSyncSize } from './lib/engine.js';
 import { assignClient, clientGroups, NO_CLIENT, suggestName } from './lib/clients.js';
 import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
@@ -111,6 +111,7 @@ async function boot() {
   state.settings = loadSettings();
   engineInit();
   state.engine = { ...engineState() };
+  if (state.settings && state.settings.localSttSize) engineSyncSize(state.settings.localSttSize);
   state.staticHost = (globalThis.__SG_STATIC_HOST__ === true) || isStaticHostname(globalThis.location && globalThis.location.hostname);
   // 예전 버전이 이 브라우저에 남긴 연결 방식(무료 AI 로그인 등)은 무로그인 즉시 모드로 되돌립니다.
   // 사용자가 캐시·스토리지를 직접 지우지 않아도, 다음 화면부터 다시는 로그인 창이 뜨지 않습니다.
@@ -836,6 +837,23 @@ function startFromFile() {
   state.inputTab = 'file';
   state.consent = true;              // 동의 확인은 입력 카드에서 바로 해제할 수 있습니다
   render({ scroll: 'top' });
+  const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
+  if (mini) {
+    // 앱 안 화면은 외부 네트워크가 막혀 있어 전사 모델을 받을 수 없습니다.
+    // 파일을 고르게 하고 나서 실패시키지 않고, 할 수 있는 일을 먼저 알려 줍니다.
+    const lang = state.lang;
+    state.dialog = {
+      title: L(lang, '이 화면에서는 파일 전사를 할 수 없어요', 'File transcription is not available on this screen'),
+      body: L(lang,
+        `앱 안 화면은 외부 네트워크가 막혀 있어 음성 인식 모델(약 76MB)을 받을 수 없습니다. 브라우저에서 ${BRAND.url} 을 열면 파일을 올려 바로 축어록을 만들 수 있어요. 지금은 ‘텍스트’ 탭에 축어록을 붙여넣어도 일지까지 만들어집니다.`,
+        `This in-app screen blocks outside network access, so the speech model (about 76MB) cannot be downloaded. Open ${BRAND.url} in a browser to transcribe a file, or paste a transcript in the Text tab to draft the note now.`),
+      confirm: L(lang, '텍스트로 붙여넣기', 'Paste a transcript'),
+      cancel: L(lang, '닫기', 'Close'),
+      onOk: () => { state.dialog = null; state.inputTab = 'text'; render({ scroll: 'top' }); const el = document.getElementById('paste-text'); if (el) el.focus(); },
+    };
+    render();
+    return;
+  }
   const input = document.getElementById('file-input');
   if (input) input.click();
 }
@@ -1122,16 +1140,25 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments, ma
         }
         if (stage === 'local_progress' && info) {
           if (info.stage === 'download') {
-            const mb = info.total ? Math.round(info.total / 1048576) : 0;
+            const totalMB = info.total ? (info.total / 1048576).toFixed(0) : '';
+            const gotMB = typeof info.loaded === 'number' ? (info.loaded / 1048576).toFixed(1) : '';
+            const pct = info.pct ? Math.round(info.pct) : 0;
             state.busyLabel = L(state.lang,
-              `전사 모델 내려받는 중 ${info.pct || 0}%${mb ? ` (약 ${mb}MB · 처음 한 번만)` : ' (처음 한 번만)'}`,
-              `Downloading the speech model ${info.pct || 0}%${mb ? ` (about ${mb} MB, once)` : ' (once)'}`);
+              `전사 모델 내려받는 중 ${pct}%${gotMB && totalMB ? ` · ${gotMB}/${totalMB}MB` : ''}`,
+              `Downloading the speech model ${pct}%${gotMB && totalMB ? ` · ${gotMB}/${totalMB}MB` : ''}`);
+          } else if (info.stage === 'warm') {
+            state.busyLabel = L(state.lang, '전사 모델을 여는 중… (처음 한 번만)', 'Opening the speech model… (first time only)');
           } else if (info.stage === 'transcribe') {
             state.busyLabel = L(state.lang,
               `이 기기에서 전사하는 중${info.pct ? ` ${info.pct}%` : '…'}`,
               `Transcribing on this device${info.pct ? ` ${info.pct}%` : '…'}`);
           }
-          render({ scroll: 'keep' });
+          // 진행률 콜백은 바이트마다 옵니다 — 화면은 400ms 에 한 번만 다시 그립니다.
+          const now = Date.now();
+          if (!state.__busyPaintAt || now - state.__busyPaintAt > 400) {
+            state.__busyPaintAt = now;
+            render({ scroll: 'keep' });
+          }
         }
         if (stage === 'transcribed') state.busyLabel = L(state.lang, `${info}개 발화 · 개인정보를 확인하세요`, `${info} turns · check for identifiers`);
       },
@@ -2271,9 +2298,20 @@ document.addEventListener('click', (e) => {
   switch (verb) {
     case 'engine': {
       const st = engineState();
+      const size = (state.settings && state.settings.localSttSize) === 'tiny' ? 'tiny' : 'base';
       if (p1 === 'yes' || p1 === 'retry') {
         engineDecide('yes');
-        engineDownload(state.lang);
+        engineDownload(state.lang, st.errorCode === 'quota' || st.errorCode === 'model' ? 'tiny' : size);
+      } else if (p1 === 'tiny') {
+        engineDecide('yes');
+        if (state.settings) { state.settings.localSttSize = 'tiny'; saveSettings(state.settings); }
+        engineDownload(state.lang, 'tiny');
+        toast(L(state.lang, '가벼운 모델(42MB)로 받습니다.', 'Downloading the lighter 42MB model.'), 'ok');
+      } else if (p1 === 'cancel') {
+        engineCancel();
+      } else if (p1 === 'clear') {
+        engineClear();
+        toast(L(state.lang, '내려받은 모델을 지웠습니다. 필요하면 다시 받을 수 있어요.', 'The downloaded model was deleted. You can download it again any time.'), 'ok');
       } else if (p1 === 'later') {
         engineDecide('later');
         toast(L(state.lang, '나중에 설정에서 다시 받을 수 있어요.', 'You can download it later in settings.'), 'ok');
@@ -2736,7 +2774,7 @@ function setSetting(key, value) {
   readSettingsForm();
   const s = state.settings;
   if (key === 'transport') { s.transport = normalizeTransport(value); state.hasKey = hasCredentials(s); state.link = modeFor(s); render(); }
-  if (key === 'localStt') { s.localSttSize = value === 'tiny' ? 'tiny' : 'base'; render(); }
+  if (key === 'localStt') { s.localSttSize = value === 'tiny' ? 'tiny' : 'base'; engineSyncSize(s.localSttSize); render(); }
   if (key === 'engine') { s.sttEngine = value; state.hasKey = hasCredentials(s); state.link = modeFor(s); render(); }
   if (key === 'scope') {
     s.keyInMemory = value === 'memory';
@@ -2990,6 +3028,7 @@ if (!window.__SG_MINI__ && typeof navigator !== 'undefined' && 'serviceWorker' i
  */
 function paintEngineProgress(st) {
   const pct = Math.max(0, Math.min(100, st.pct || 0));
+  const mbText = engineMB(st);
   document.querySelectorAll('[data-engine]').forEach((node) => {
     if (node.dataset.state !== st.status) node.dataset.state = st.status;
     const pctEl = node.querySelector('[data-engine-pct]');
@@ -2998,17 +3037,41 @@ function paintEngineProgress(st) {
     if (barEl) barEl.style.transform = `scaleX(${Math.max(0.02, pct / 100).toFixed(4)})`;
     const prog = node.querySelector('[role="progressbar"]');
     if (prog) prog.setAttribute('aria-valuenow', String(Math.round(pct)));
+    const mbEl = node.querySelector('[data-engine-mb]');
+    if (mbEl && mbText) mbEl.textContent = mbText;
+    const subEl = node.querySelector('[data-engine-sub]');
+    if (subEl && st.status === 'downloading') {
+      const speed = engineSpeed(st);
+      const eta = humanEta(st.eta, state.lang);
+      const file = st.file ? String(st.file).split('/').pop().replace(/\.(onnx|json)$/i, '') : '';
+      const name = /decoder/i.test(file) ? 'decoder' : /encoder/i.test(file) ? 'encoder' : file;
+      const line = L(state.lang,
+        `파일 ${Math.max(1, Math.min(st.filesDone, st.filesTotal || 1))}/${st.filesTotal || 1}${name ? ` · ${name}` : ''}${speed ? ` · ${speed}` : ''}${eta ? ` · ${eta} 남음` : ''}`,
+        `File ${Math.max(1, Math.min(st.filesDone, st.filesTotal || 1))}/${st.filesTotal || 1}${name ? ` · ${name}` : ''}${speed ? ` · ${speed}` : ''}${eta ? ` · ${eta}` : ''}`);
+      subEl.textContent = line;
+    }
   });
 }
 
 let engineStatusSeen = null;
+let enginePaintAt = 0;
 engineSubscribe((st) => {
   state.engine = { ...st };
   if (engineStatusSeen !== st.status) {
+    const was = engineStatusSeen;
     engineStatusSeen = st.status;
+    enginePaintAt = Date.now();
     if (!state.locked) render({ scroll: 'keep' });
+    // 내려받기가 끝나면 카드가 사라지므로, 끝났다는 것을 한 줄로 알려 줍니다.
+    if (st.status === 'ready' && (was === 'downloading' || was === 'warming')) {
+      toast(L(state.lang, '전사 엔진 준비됐어요. 이제 파일을 올리면 바로 축어록이 나옵니다.', 'The speech engine is ready. Upload a file and the transcript appears right away.'), 'ok');
+    }
     return;
   }
+  // 바이트마다 오는 진행률 — 화면 갱신은 150ms 에 한 번만(버튼이 덜덕이지 않게).
+  const now = Date.now();
+  if (now - enginePaintAt < 150) return;
+  enginePaintAt = now;
   paintEngineProgress(st);
 });
 

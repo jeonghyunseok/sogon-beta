@@ -4158,6 +4158,19 @@ body {
   color: var(--gray-500);
   letter-spacing: 0;
 }
+.ec-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--gray-500);
+  font-variant-numeric: tabular-nums;
+}
+.ec-meta [data-engine-mb] { font-weight: 650; color: var(--gray-600); }
+.ec-meta [data-engine-sub] { color: var(--gray-400); word-break: keep-all; }
+.ec-tip { margin: 6px 0 0; font-size: 11px; color: var(--gray-400); }
 
 /* 전사 엔진 — 한 줄 (파일·녹음 화면) */
 .engine-inline {
@@ -4174,6 +4187,12 @@ body {
 .engine-inline.ready { color: var(--ok-500); }
 .engine-inline.ready .ic { color: var(--ok-500); }
 .engine-inline .mini { margin-left: auto; }
+.engine-inline.is-busy { flex-wrap: wrap; }
+.engine-inline.is-busy .ec-progress { max-width: none; flex: 1 1 90px; }
+.engine-inline .ei-mb { font-variant-numeric: tabular-nums; color: var(--gray-500); flex: none; }
+.engine-inline.is-error { flex-wrap: wrap; row-gap: 4px; }
+.engine-inline.is-error .ei-sub { flex-basis: 100%; color: var(--bad-500); line-height: 1.45; }
+.es-clear { margin-top: 14px; color: var(--gray-400); }
 
 /* 내담자 줄 */
 .cl-strip {
