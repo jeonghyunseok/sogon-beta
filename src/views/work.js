@@ -51,15 +51,14 @@ export function onboarding(state) {
         </button>
         ${mini ? `<a class="act link-act" href="${esc(BRAND.url)}" target="_blank" rel="noopener">
           ${icon('mic', 'sm')}<span>${esc(L(lang, '브라우저에서 녹음하기', 'Record in the browser'))}</span>
-        </a>` : ''}
-        <div class="act-row">
+        </a>` : `<div class="act-row">
           <button class="act" data-action="start:file">
             ${icon('upload', 'sm')}<span>${esc(L(lang, '파일 올리기', 'Upload a file'))}</span>
           </button>
           <button class="act" data-action="start:text">
             ${icon('doc', 'sm')}<span>${esc(L(lang, '텍스트 붙여넣기', 'Paste text'))}</span>
           </button>
-        </div>
+        </div>`}
         ${first ? `<button class="act-quiet" data-action="start:sample">
           ${icon('play', 'xs')} ${esc(L(lang, '샘플 회기 보기', 'See a sample session'))}
         </button>` : ''}
