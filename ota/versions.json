@@ -143,6 +143,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.19",
+      "seq": 19,
+      "webVersion": "0.9.17",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.19-0.9.17.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.19-0.9.17.zip",
+      "checksum": "27cb606f3e7b1ac142be40cd74f6f38e1a386d17d9113b4c063c3cd51793ad05",
+      "sha256": "27cb606f3e7b1ac142be40cd74f6f38e1a386d17d9113b4c063c3cd51793ad05",
+      "size": 670477,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-10T00:28:58Z",
+      "notes": "v0.9.17: 첫 화면 디자인(카드·버튼 깊이, 배경 빛, 다크 모드) + 단순화 유지",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
