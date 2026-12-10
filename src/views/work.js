@@ -12,6 +12,7 @@ import { ed, addBtn, delBtn, mSeg, rowEditBtn } from './fields.js';
 import { HOTLINES, SAFETY_CHECKLIST } from '../lib/crisis.js';
 import { legalFooter } from './beta.js';
 import { clientStrip, clientBar } from './clients.js';
+import { homeSide, workSide, sessionSide } from './desktop.js';
 import { engineInline } from './engine.js';
 import { BRAND } from '../lib/brand.js';
 import { heroBanner } from '../lib/banner.js';
@@ -48,7 +49,7 @@ export function onboarding(state) {
     });
 
   return `
-  <section class="start">
+  <section class="start start-wide">
     <div class="start-inner">
       <h1 class="sr-only">${esc(L(lang, '소곤 — 상담 회기 녹음과 축어록', 'Sogon — session recording and verbatim notes'))}</h1>
       ${banner}
@@ -81,9 +82,11 @@ export function onboarding(state) {
           <em class="r-no">${esc(modeConfig(s.mode).unit[lang])} ${s.sessionNo}</em>
         </button>`).join('')}
       </div>` : ''}
-
-      ${legalFooter(state)}
     </div>
+
+    ${homeSide(state)}
+
+    <div class="home-foot">${legalFooter(state)}</div>
   </section>`;
 }
 
@@ -224,7 +227,7 @@ export function workbench(state) {
           </div>`;
 
   return `
-  <section class="work">
+  <section class="work work-wb ${state.rec && state.rec.active ? 'is-rec' : ''}">
     <div class="work-head">
       <button class="mini back" data-action="start:back">${icon('left', 'xs')} ${esc(L(lang, '처음으로', 'Back'))}</button>
       <h1>${esc(m.name[lang])}</h1>
@@ -251,6 +254,8 @@ export function workbench(state) {
       </div>
       ${state.busy ? `<div class="busy"><span class="spin"></span><span>${esc(state.busyLabel || '')}</span></div>` : ''}
     </div>
+
+    ${workSide(state)}
   </section>`;
 }
 
@@ -476,7 +481,8 @@ export function sessionView(state) {
         : structuredPanel(state, state.tab);
 
   return `
-  <section class="work">
+  <section class="work work-sess">
+    <div class="sess-main">
     ${crisisBanner(state)}
     <div class="sess-head">
       <div class="sh-l">
@@ -548,6 +554,9 @@ export function sessionView(state) {
         ${nextStepCta(state, s, mode, m)}
       </div>
     </div>
+    </div>
+
+    ${sessionSide(state)}
   </section>`;
 }
 
