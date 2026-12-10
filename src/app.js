@@ -398,6 +398,8 @@ function startForClient(key) {
 }
 
 function render({ scroll = 'keep' } = {}) {
+  // 녹음은 '녹음 화면'에서만 켜져 있어야 합니다. 다른 화면으로 옮겼으면 여기서 즉시 끕니다.
+  enforceRecordingScope();
   // 모달 안에서만 바뀌는 동작(설정 토글·테마 등)은 오버레이 안쪽만 다시 그립니다.
   // 뒤 화면을 통째로 갈아엎지 않아 레이아웃이 흔들리지 않고, 배경 블러 레이어도 다시 만들지 않습니다.
   if (state.__renderScope === 'overlay' && root().querySelector(':scope > .overlay')) {
@@ -665,6 +667,12 @@ function slideTabs() {
 
 window.addEventListener('resize', () => slideTabs());
 window.addEventListener('beforeunload', () => releaseAudio());
+// 탭을 닫거나 앱이 백그라운드로 내려가면 마이크를 즉시 끕니다(녹음이 계속 돌지 않게).
+window.addEventListener('pagehide', () => haltRecording('background'));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') haltRecording('background');
+});
+window.addEventListener('pageshow', (e) => { if (e.persisted) render({ scroll: 'keep' }); });
 
 
 /* ── 토스트 / 다이얼로그 ──────────────────────────────────── */
@@ -688,9 +696,9 @@ function toast(message, kind = 'info') {
   }, 3600);
 }
 
-function confirmDialog({ title, body, confirm, cancel, danger, onOk }) {
+function confirmDialog({ title, body, confirm, cancel, danger, onOk, rec }) {
   const from = state.modal;
-  state.dialog = { title, body, confirm, cancel, danger, onOk, from };
+  state.dialog = { title, body, confirm, cancel, danger, onOk, from, rec: !!rec };
   state.modal = 'dialog';
   render();
 }
@@ -1552,6 +1560,12 @@ async function startRecording() {
     showMicWarn(t(lang, 'wb.mic.denied'));
     return;
   }
+  // 권한을 기다리는 사이 화면을 벗어났으면 마이크를 바로 돌려줍니다(켜진 든 남기지 않게).
+  if (!recordingScreenActive()) {
+    try { rec.stream.getTracks().forEach((tr) => tr.stop()); } catch { /* ignore */ }
+    rec.stream = null;
+    return;
+  }
   rec.chunks = [];
   rec.marks = [];
   rec.liveSegments = [];
@@ -1739,6 +1753,7 @@ function cancelRecording() {
     confirm: L(lang, '버리고 그만두기', 'Discard'),
     cancel: L(lang, '계속 녹음', 'Keep recording'),
     danger: true,
+    rec: true,
     onOk: discardRecording,
   });
 }
@@ -1773,6 +1788,127 @@ function stopMeter() {
   rec.raf = null;
   if (rec.ctx) { try { rec.ctx.close(); } catch { /* ignore */ } rec.ctx = null; }
   rec.analyser = null;
+}
+
+/* ── 녹음 화면을 벗어남 — 마이크를 즉시 끄고 녹음은 살려 둡니다 ──────────
+ * 녹음은 '녹음 화면'(녹음 탭·모달 없음)에서만 켜져 있어야 합니다.
+ * 홈·파일·텍스트·내담자·다른 회기·설정 모달로 옮기거나 탭·앱이 백그라운드로 내려가면
+ * 곷바로 멈추고 마이크 트랙·오디오 컨텍스트를 해제합니다. 그때까지의 음성은 이 탭의
+ * 메모리에만 남겨 두어(home·녹음 탭의 '마저 정리하기') 전사·저장이 날아가지 않습니다.
+ */
+let pendingRec = null;   // { blob, name, liveSegments, marks, seconds } — 메모리에만
+
+/** 지금 화면이 녹음 화면인가 — 녹음이 켜져 있어도 되는 유일한 자리 */
+function recordingScreenActive() {
+  return state.view === 'work' && state.start === 'input' && state.inputTab === 'mic'
+    && !state.modal
+    && !(state.dialog && !state.dialog.rec);
+}
+
+/** render() 마다 불립니다. 녹음 중에 화면을 벗어났으면 거기서 멈춥니다. */
+function enforceRecordingScope() {
+  if (!state.rec || !state.rec.active) return false;
+  if (recordingScreenActive()) return false;
+  return haltRecording('leave');
+}
+
+/**
+ * 녹음을 멈추고 마이크를 끕니다(전사·저장은 하지 않음).
+ * @param {'leave'|'background'} why 화면을 옮겼는지, 앱·탭이 백그라운드로 갔는지
+ */
+function haltRecording(why) {
+  if (!state.rec || !state.rec.active) return false;
+  const lang = state.lang;
+  const seconds = state.rec.seconds || 0;
+  const label = state.rec.label || fmtTime(seconds);
+  const liveSegments = rec.liveSegments.slice();
+  const marks = (rec.marks || []).slice();
+  const whyText = why === 'background'
+    ? L(lang, '탭을 벗어나 멈췄어요', 'stopped when the tab went to the background')
+    : L(lang, '다른 화면으로 옮겨 멈췄어요', 'stopped when you moved to another screen');
+
+  // 타이머·레벨 미터·받아쓰기를 먼저 끕니다(인디케이터가 더 돌지 않게).
+  clearInterval(rec.timer);
+  rec.timer = null;
+  clearTimeout(rec.speechWatch);
+  if (rec.speech) { try { rec.speech.stop(); } catch { /* ignore */ } rec.speech = null; }
+
+  const rc = rec.recorder;
+  if (rc && rc.state !== 'inactive') {
+    // 마지막 조각까지 받은 뒤 메모리에만 담습니다 — 이어서 정리할 수 있게.
+    rc.onstop = () => {
+      const type = rec.mime || 'audio/webm';
+      const chunks = rec.chunks.slice();
+      rec.chunks = [];
+      const blob = new Blob(chunks, { type });
+      const ext = type.includes('mp4') ? 'm4a' : 'webm';
+      stopMeter();
+      if (blob.size > 2000) {
+        pendingRec = { blob, name: `recording-${Date.now()}.${ext}`, liveSegments, marks, seconds };
+        state.pendingRec = { label, why: whyText, at: Date.now() };
+      } else {
+        pendingRec = null;
+        state.pendingRec = null;
+      }
+      render({ scroll: 'keep' });
+      toast(state.pendingRec
+        ? L(lang,
+          `녹음을 멈췄어요(${label}). 지금까지 한 말은 이 탭에만 남겨 두었습니다 — ‘마저 정리하기’를 누르면 축어록을 만듭니다.`,
+          `Recording stopped (${label}). What was captured stays in this tab only — press “Finish it” to make the verbatim.`)
+        : L(lang, '녹음이 너무 짧아 남기지 않았어요.', 'That recording was too short to keep.'),
+        state.pendingRec ? 'ok' : 'warn');
+    };
+    try { rc.stop(); } catch { /* ignore */ }
+  }
+
+  // 마이크 해제 — 트랙을 멈추고 오디오 컨텍스트를 닫습니다.
+  if (rec.stream) { try { rec.stream.getTracks().forEach((tr) => tr.stop()); } catch { /* ignore */ } }
+  rec.stream = null;
+  rec.liveSegments = [];
+  rec.liveInterim = '';
+  rec.marks = [];
+  stopMeter();
+  state.rec = { active: false, seconds: 0, label: '00:00', paused: false };
+  state.liveTranscript = '';
+  state.liveNotice = '';
+  return true;
+}
+
+/** '마저 정리하기' — 화면을 뚜난 뒤 남겨 둔 녹음을 이어서 전사합니다. */
+function resumePendingRecording() {
+  const p = pendingRec;
+  if (!p) {
+    state.pendingRec = null;
+    render({ scroll: 'keep' });
+    return;
+  }
+  pendingRec = null;
+  state.pendingRec = null;
+  state.consent = true;
+  render({ scroll: 'keep' });
+  handleAudio(p.blob, p.name, p.liveSegments, p.marks);
+}
+
+/** '버리기' — 남겨 둔 녹음을 메모리에서 지웁니다(저장·전송 없음). */
+function dropPendingRecording() {
+  const lang = state.lang;
+  if (!pendingRec && !state.pendingRec) return;
+  confirmDialog({
+    title: L(lang, '이 녹음을 버릴까요?', 'Discard this recording?'),
+    body: L(lang, '화면을 떠나며 멸춰 둔 녹음입니다. 버리면 전사하지 않고 메모리에서 지웝니다.',
+      'This is the recording that stopped when you left the screen. Discarding removes it from memory without transcribing.'),
+    confirm: L(lang, '버리기', 'Discard'),
+    cancel: t(lang, 'common.cancel'),
+    danger: true,
+    onOk: () => {
+      pendingRec = null;
+      state.pendingRec = null;
+      state.dialog = null;
+      state.modal = null;
+      render({ scroll: 'keep' });
+      toast(L(lang, '녹음을 버렸습니다. 저장된 내용은 없습니다.', 'Recording discarded — nothing was saved.'), 'ok');
+    },
+  });
 }
 
 let waveBuf = null;
@@ -2730,6 +2866,8 @@ document.addEventListener('click', (e) => {
       if (p1 === 'resume') resumeRecording();
       if (p1 === 'mark') addMark();
       if (p1 === 'cancel') cancelRecording();
+      if (p1 === 'resume-pending') resumePendingRecording();
+      if (p1 === 'drop-pending') dropPendingRecording();
       break;
     case 'mark':
       if (p1 === 'goto') jumpToMark(p2);

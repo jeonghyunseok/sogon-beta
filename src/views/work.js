@@ -32,25 +32,34 @@ export function onboarding(state) {
   const recent = (state.sessions || []).slice(0, 3);
   // 앱 안의 화면(미니앱)은 마이크가 막히고 외부 CDN(전사 모델)도 차단됩니다.
   const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
-  const primaryLabel = mini
-    ? L(lang, '텍스트로 시작', 'Start with text')
-    : L(lang, '녹음 시작', 'Start recording');
   const first = !(state.sessions || []).length;
+  // 배너가 곧 '녹음 시작' 버튼입니다. 미니앱(마이크 차단)에서만 브라우저로 보냅니다.
+  const banner = mini
+    ? heroBanner({
+      cta: L(lang, '브라우저로 녹음', 'Record in browser'),
+      hint: L(lang, '앱 안 화면은 마이크를 쓸 수 없어요\n텍스트로도 일지까지 됩니다', 'This screen blocks the mic\nText works for the note too'),
+      href: BRAND.url,
+    })
+    : heroBanner({
+      cta: L(lang, '녹음 시작', 'Start recording'),
+      hint: L(lang, '누르면 바로 녹음 화면으로\n음성은 이 기기 안에서만', 'Tap to open the recorder\nAudio stays on device'),
+      action: 'start:mic',
+    });
 
   return `
   <section class="start">
     <div class="start-inner">
-      ${heroBanner(`${m.start.h1[lang]} ${m.start.h1b[lang]}`)}
+      <h1 class="sr-only">${esc(L(lang, '소곤 — 상담 회기 녹음과 축어록', 'Sogon — session recording and verbatim notes'))}</h1>
+      ${banner}
+
+      ${pendingRecCard(state)}
 
       ${clientStrip(state)}
 
       <div class="start-actions">
-        <button class="act primary" data-action="${mini ? 'start:text' : 'start:mic'}">
-          ${icon(mini ? 'doc' : 'mic', 'lg')}<span>${esc(primaryLabel)}</span>
-        </button>
-        ${mini ? `<a class="act link-act" href="${esc(BRAND.url)}" target="_blank" rel="noopener">
-          ${icon('mic', 'sm')}<span>${esc(L(lang, '브라우저에서 녹음하기', 'Record in the browser'))}</span>
-        </a>` : `<div class="act-row">
+        ${mini ? `<button class="act" data-action="start:text">
+          ${icon('doc', 'sm')}<span>${esc(L(lang, '텍스트 붙여넣기', 'Paste text'))}</span>
+        </button>` : `<div class="act-row">
           <button class="act" data-action="start:file">
             ${icon('upload', 'sm')}<span>${esc(L(lang, '파일 올리기', 'Upload a file'))}</span>
           </button>
@@ -75,6 +84,29 @@ export function onboarding(state) {
       ${legalFooter(state)}
     </div>
   </section>`;
+}
+
+/* ── 멈춰 둔 녹음 — 화면을 떠나 마이크를 끈 회기 ──────────── */
+
+/**
+ * 녹음 도중 다른 화면으로 옮기면 마이크를 즉시 끄고, 그때까지의 음성을 메모리에만
+ * 남겨 둡니다(저장·전송 없음). 이 카드가 그 녹음을 마저 정리할 자리입니다.
+ */
+function pendingRecCard(state) {
+  const p = state.pendingRec;
+  if (!p) return '';
+  const lang = state.lang;
+  return `<div class="rec-pending" role="status">
+    <span class="rp-ic">${icon('mic', 'sm')}</span>
+    <div class="rp-t">
+      <b>${esc(L(lang, '정리하지 않은 녹음', 'A recording is waiting'))}</b>
+      <span>${esc(p.label || '00:00')} · ${esc(p.why || L(lang, '잠시 멈췄어요', 'Stopped'))}</span>
+    </div>
+    <div class="rp-acts">
+      <button class="btn ink" data-action="rec:resume-pending">${esc(L(lang, '마저 정리하기', 'Finish it'))}</button>
+      <button class="mini" data-action="rec:drop-pending">${esc(L(lang, '버리기', 'Discard'))}</button>
+    </div>
+  </div>`;
 }
 
 /* ── 새 회기 (입력) ─────────────────────────────────────── */
@@ -158,6 +190,7 @@ export function workbench(state) {
             <p class="mic-warn" id="mic-warn" hidden></p>
           </div>`
           : `<div class="mic-idle-wrap">
+            ${pendingRecCard(state)}
             <button class="rec-big" data-action="rec:start">
               <span class="rec-big-ic">${icon('mic', 'lg')}</span>
               <span class="rec-big-t"><b>${esc(t(lang, 'wb.mic.start'))}</b><i>${esc(L(lang, '누르면 바로 녹음이 시작되고, 말하는 대로 받아 적어요.', 'One tap starts recording and writes what you say.'))}</i></span>

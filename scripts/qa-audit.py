@@ -9,7 +9,7 @@ qa-audit.py — v0.9.11 전수 대비 · 플레이스홀더 · 넘침 감사
   1) 글자/버튼 대비 (WCAG 2.1 AA: 본문 4.5:1, 큰 글자 3:1, 아이콘 3:1)
   2) 플레이스홀더 잘림·씹힘·대비
   3) 가로 넘침 · 글자 잘림 · 버튼 줄바꿈
-을 계산된 스타일로 검사합니다. 결과는 shots-v0912/audit.json.
+을 계산된 스타일로 검사합니다. 결과는 shots-v0911/audit.json.
 """
 import asyncio
 import functools
@@ -29,7 +29,7 @@ from playwright.async_api import async_playwright  # noqa: E402
 
 ROOT = _HERE
 DIST = os.path.join(ROOT, "dist")
-OUT = os.path.join(ROOT, "shots-v0912")
+OUT = os.path.join(ROOT, "shots-v0911")
 PORT = 8821
 BASE = f"http://127.0.0.1:{PORT}/index.html"
 
@@ -124,6 +124,8 @@ AUDIT_JS = r"""
   const all = [...document.querySelectorAll('body *')];
   for (const el of all) {
     if (!visible(el)) continue;
+    // 화면에는 보이지 않고 스크린리더에만 읽히는 글자(.sr-only)는 잘림·대비 검사에서 빠집니다.
+    if (el.closest('.sr-only')) continue;
     // ---- 텍스트 대비 (자식 요소가 아니라 자기 텍스트를 가진 요소만)
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 0);
     const ownText = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();

@@ -154,6 +154,20 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* 화면에는 보이지 않고 스크린리더에만 읽히는 제목(배너가 버튼이라 h1 은 따로 둡니다) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 button { font-family: inherit; font-size: inherit; color: inherit; cursor: pointer; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 h1, h2, h3, h4, p, pre { margin: 0; }
@@ -3710,6 +3724,48 @@ details.adv .seg { margin: 0; }
    ============================================================ */
 
 .mic-idle-wrap { display: grid; gap: 12px; }
+
+/* 화면을 떠나며 멈춘 녹음 — 마저 정리할 자리 (홈·녹음 탭 공통) */
+.rec-pending {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 18px;
+  padding: 13px 14px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+.mic-idle-wrap .rec-pending { margin: 0; }
+.rec-pending .rp-ic {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(91, 75, 255, 0.10);
+  color: var(--brand-600);
+}
+.rec-pending .rp-t { display: grid; gap: 2px; min-width: 0; }
+.rec-pending .rp-t b { font-size: 14px; font-weight: 680; letter-spacing: -0.015em; color: var(--ink); }
+.rec-pending .rp-t span {
+  font-size: 12px;
+  color: var(--gray-500);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rec-pending .rp-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rec-pending .rp-acts .btn { min-height: 40px; padding: 0 14px; }
+.rec-pending .rp-acts .mini { color: var(--gray-500); }
 .rec-big {
   display: flex;
   align-items: center;
@@ -7270,12 +7326,12 @@ html[data-theme="dark"] .cl-tile.on {
 .cl-strip-row:has(.cl-tile.add:only-child) .cl-tile.add b { font-size: 15px; }
 
 /* ============================================================
-   v0.9.17 — 첫 화면 배너 '녹음 하나면 충분해요'
+   v0.9.18 — 첫 화면 배너 = '녹음 시작' 버튼
    ------------------------------------------------------------
-   제목만 있던 자리를 그림이 있는 배너로. 팔레트는 로고(크림·살구)에서
-   가져오고, 동작 버튼의 인디고는 그대로 둡니다(따뜻한 표면 + 차가운
-   동작 = 보색 대비). 배너는 .home-banner 한 덩이 — 안의 .hb-copy 만
-   바꾸면 공지·캠페인 배너로 그대로 쓸 수 있습니다.
+   v0.9.17 의 그림 배너를 그대로 누를 수 있는 버튼으로 바꿉니다.
+   팔레트는 로고(크림·살구)에서 가져오고, 동작 필의 인디고는 그대로 둡니다
+   (따뜻한 표면 + 차가운 동작 = 보색 대비). 배너는 .home-banner 한 덩이 —
+   안의 .hb-copy 만 바꾸면 공지·캠페인 배너로 그대로 쓸 수 있습니다.
    ============================================================ */
 
 .home-banner {
@@ -7283,9 +7339,18 @@ html[data-theme="dark"] .cl-tile.on {
   isolation: isolate;
   display: flex;
   align-items: center;
+  width: 100%;
   min-height: 166px;
-  margin: 0 0 26px;
+  margin: 0 0 22px;
   padding: 22px 22px;
+  appearance: none;
+  -webkit-appearance: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   border-radius: 24px;
   border: 1px solid rgba(146, 92, 52, 0.10);
   background-color: #FFF6EA;
@@ -7301,16 +7366,88 @@ html[data-theme="dark"] .cl-tile.on {
     0 26px 46px -36px rgba(140, 82, 45, 0.55);
   overflow: hidden;
   --hb-ink: #3A2416;
+  transition: transform 0.18s cubic-bezier(.2, .8, .3, 1), box-shadow 0.18s ease, border-color 0.18s ease;
 }
-.hb-copy { position: relative; z-index: 3; max-width: 58%; }
-.hb-copy h1 {
-  margin: 0;
-  font-size: clamp(1.36rem, 2.5vw, 1.74rem);
-  line-height: 1.26;
-  letter-spacing: -0.048em;
-  font-weight: 700;
-  color: var(--hb-ink);
+.hb-copy {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 11px;
+  max-width: 62%;
+}
+
+/* 배너 안의 '녹음 시작' 필 — 배너 전체가 버튼이라 이 필은 모양만 냅니다(span). */
+.hb-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 0 15px 0 14px;
+  border-radius: 16px;
+  background-color: #5546F5;
+  background-image: linear-gradient(180deg, #6C5EFF 0%, #5B4BFF 48%, #4A38E6 100%);
+  color: #fff;
+  font-size: 1.06rem;
+  line-height: 1;
+  font-weight: 720;
+  letter-spacing: -0.022em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.40),
+    inset 0 -1px 0 rgba(28, 14, 86, 0.28),
+    0 2px 3px rgba(70, 52, 210, 0.22),
+    0 14px 24px -14px rgba(70, 52, 210, 0.95);
+  transition: transform 0.16s cubic-bezier(.2, .8, .3, 1), box-shadow 0.16s ease, filter 0.16s ease;
+}
+.hb-cta-ic, .hb-cta-go { display: inline-flex; align-items: center; }
+.hb-cta-ic .ic { width: 22px; height: 22px; }
+.hb-cta-go { margin-left: 1px; opacity: 0.8; }
+.hb-cta-go .ic { width: 18px; height: 18px; }
+.hb-hint {
+  font-size: 12.5px;
+  line-height: 1.45;
+  font-weight: 550;
+  letter-spacing: -0.012em;
+  color: #6C4A36;
   text-wrap: balance;
+  white-space: pre-line;
+}
+
+/* 누르고 싶게 — 호버는 살짝 들리고, 누르면 내려앉습니다. */
+.home-banner:hover {
+  transform: translateY(-2px);
+  border-color: rgba(146, 92, 52, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 3px rgba(120, 72, 40, 0.06),
+    0 30px 52px -34px rgba(140, 82, 45, 0.62);
+}
+.home-banner:hover .hb-cta {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 -1px 0 rgba(28, 14, 86, 0.28),
+    0 3px 5px rgba(70, 52, 210, 0.24),
+    0 20px 30px -16px rgba(70, 52, 210, 1);
+}
+.home-banner:active {
+  transform: translateY(0) scale(0.995);
+  box-shadow:
+    inset 0 2px 8px rgba(140, 82, 45, 0.14),
+    0 1px 2px rgba(120, 72, 40, 0.05);
+}
+.home-banner:active .hb-cta {
+  transform: translateY(2px) scale(0.985);
+  filter: brightness(0.96);
+  box-shadow:
+    inset 0 2px 6px rgba(24, 12, 74, 0.42),
+    0 1px 2px rgba(70, 52, 210, 0.2);
+}
+.home-banner:focus-visible {
+  outline: 3px solid rgba(91, 75, 255, 0.55);
+  outline-offset: 3px;
 }
 .hb-grain {
   position: absolute;
@@ -7339,8 +7476,18 @@ html[data-theme="dark"] .cl-tile.on {
     margin-bottom: 22px;
     background-position: center, right bottom;
   }
-  .hb-copy { max-width: 60%; }
-  .hb-copy h1 { font-size: 1.33rem; }
+  .home-banner { min-height: 164px; }
+  .hb-copy { max-width: 64%; gap: 9px; }
+  .hb-cta { min-height: 50px; padding: 0 13px 0 12px; gap: 8px; font-size: 1rem; border-radius: 15px; }
+  .hb-cta-ic .ic { width: 20px; height: 20px; }
+  .hb-cta-go .ic { width: 17px; height: 17px; }
+  .hb-hint { font-size: 12px; }
+}
+
+@media (min-width: 720px) {
+  .hb-cta { min-height: 58px; padding: 0 18px 0 16px; gap: 10px; font-size: 1.14rem; }
+  .hb-cta-ic .ic { width: 24px; height: 24px; }
+  .hb-hint { font-size: 13px; }
 }
 
 /* 다크 — 배너는 '따뜻한 종이 카드'로 남깁니다(그림을 살리고, 글자는 진한 잉크) */
@@ -7352,10 +7499,104 @@ html[data-theme="dark"] .home-banner {
     0 1px 2px rgba(0, 0, 0, 0.35),
     0 30px 50px -38px #000;
 }
-html[data-theme="dark"] .hb-copy h1 { color: #3A2416; }
+html[data-theme="dark"] .hb-hint { color: #6C4A36; }
 html[data-theme="dark"] .hb-grain { mix-blend-mode: multiply; opacity: 0.08; }
 html[data-theme="dark"] .shell.bare {
   background:
     radial-gradient(120% 58% at 50% -14%, rgba(186, 102, 56, 0.20) 0%, rgba(120, 70, 40, 0.04) 46%, rgba(11, 15, 23, 0) 74%),
     linear-gradient(180deg, #0D0C0B 0%, #0B0F17 58%);
 }
+
+/* ============================================================
+   v0.9.18 — 첫 화면 타이포 스케일 (한 단계 시원하게)
+   ------------------------------------------------------------
+   주 버튼이 배너로 옮겨 가고 홈의 버튼 수가 줄어 여백이 넉넉해졌으니,
+   글자를 한 단계 키워 폰에서도 한눈에 읽히게 합니다. 좁은 폭에서는
+   글자를 줄이는 대신 두 버튼을 위아래로 놓아 두 줄 꺾임·잘림을 막습니다.
+   ============================================================ */
+
+/* 배너 — 필(동작) + 한 줄 안내 */
+.hb-cta {
+  min-height: 60px;
+  padding: 0 18px 0 16px;
+  gap: 10px;
+  font-size: 1.22rem;
+  border-radius: 17px;
+}
+.hb-cta-ic .ic { width: 24px; height: 24px; }
+.hb-cta-go .ic { width: 20px; height: 20px; }
+.hb-hint { font-size: 13.5px; line-height: 1.5; }
+
+/* 내담자 카드 — 이름·이니셜·배지 */
+.cl-tile { width: 156px; min-height: 120px; padding: 15px 15px 14px; border-radius: 19px; }
+.cl-tile .cl-av { width: 42px; height: 42px; border-radius: 13px; font-size: 17px; }
+.cl-tile b { font-size: 16.5px; }
+.cl-badge { min-width: 26px; padding: 3px 9px; font-size: 12px; }
+
+/* 보조 동작 — 파일 올리기 · 텍스트 붙여넣기 · 샘플 */
+.act-row .act { min-height: 56px; border-radius: 15px; gap: 9px; }
+.act-row .act span { font-size: 16px; }
+.act-row .act .ic { width: 18px; height: 18px; }
+.act-quiet { height: 42px; font-size: 14.5px; gap: 7px; }
+.act-quiet .ic { width: 15px; height: 15px; }
+
+/* 멈춰 둔 녹음 카드 */
+.rec-pending { padding: 15px 16px 14px; border-radius: 17px; }
+.rec-pending .rp-ic { width: 42px; height: 42px; }
+.rec-pending .rp-t b { font-size: 15.5px; }
+.rec-pending .rp-t span { font-size: 13px; }
+.rec-pending .rp-acts .btn { min-height: 44px; font-size: 15px; }
+.rec-pending .rp-acts .mini { font-size: 14px; }
+
+/* 최근 회기 줄 */
+.start-recent .r-item.r-one b { font-size: 16px; }
+.start-recent .r-meta, .start-recent .r-no { font-size: 12.5px; }
+
+/* 좁은 폰 — 글자를 줄이지 않고 배치를 바꿉니다 */
+@media (max-width: 700px) {
+  .act-row .act span { font-size: 15.5px; }
+  .cl-tile { width: 150px; min-height: 116px; }
+  .cl-tile b { font-size: 16px; }
+}
+
+@media (max-width: 460px) {
+  .hb-cta { min-height: 58px; font-size: 1.16rem; padding: 0 16px 0 14px; }
+  .hb-cta-ic .ic { width: 22px; height: 22px; }
+  .hb-cta-go .ic { width: 18px; height: 18px; }
+  .hb-hint { font-size: 13px; }
+  .act-row .act { min-height: 54px; padding: 0 12px; }
+  .act-row .act span { font-size: 15.5px; }
+  .act-quiet { font-size: 14px; }
+}
+
+@media (max-width: 380px) {
+  .act-row { grid-template-columns: 1fr; }
+  .act-row .act { min-height: 52px; }
+  .act-row .act span { font-size: 15.5px; }
+  .hb-cta { min-height: 56px; font-size: 1.1rem; }
+  .hb-hint { font-size: 12.5px; }
+  .cl-tile { width: 142px; min-height: 112px; }
+  .cl-tile b { font-size: 15.5px; }
+}
+
+/* 아주 좁은 폰 — 법적 푸터는 링크 두 줄 + 버전은 오른쪽 한 줄 */
+@media (max-width: 380px) {
+  .start .legal-foot { flex-wrap: wrap; row-gap: 0; }
+  .start .legal-foot .lf-links { flex: 1 1 100%; flex-wrap: wrap; }
+  .start .legal-foot .lf-meta { flex: 1 1 100%; text-align: right; }
+}
+
+/* 배너 글자는 한 줄로 — 좁은 폭에서 필 안에서 꺾이지 않게 */
+.hb-cta-t { white-space: nowrap; }
+/* 미니앱(마이크 차단) 배너는 브라우저로 보내는 링크 — 글자가 길어 조금 넓게 */
+.home-banner.hb-link .hb-copy { max-width: 66%; }
+
+/* 영어는 낱말이 길어 필이 넓어집니다 — 폭을 넘지 않게 살짝 조입니다 */
+html[lang="en"] .hb-cta {
+  font-size: 1rem;
+  padding: 0 13px 0 12px;
+  gap: 8px;
+}
+html[lang="en"] .hb-cta-ic .ic { width: 21px; height: 21px; }
+html[lang="en"] .hb-cta-go .ic { width: 17px; height: 17px; }
+html[lang="en"] .hb-hint { font-size: 12.5px; }
