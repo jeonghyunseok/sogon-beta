@@ -191,6 +191,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.22",
+      "seq": 22,
+      "webVersion": "0.9.18",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.22-0.9.18.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.22-0.9.18.zip",
+      "checksum": "445912fabcb12e93caf2bfdaaea59a2035fe256af78782050125011e6b4583a0",
+      "sha256": "445912fabcb12e93caf2bfdaaea59a2035fe256af78782050125011e6b4583a0",
+      "size": 701049,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-10T03:46:12Z",
+      "notes": "v0.9.18: 첫 화면 배너가 곧 녹음 시작 버튼 · 화면을 떠나면 녹음 즉시 정지(마이크 해제)",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
