@@ -14,6 +14,7 @@ import { legalFooter } from './beta.js';
 import { clientStrip, clientBar } from './clients.js';
 import { engineInline } from './engine.js';
 import { BRAND } from '../lib/brand.js';
+import { heroBanner } from '../lib/banner.js';
 
 
 /* 화면 클래스용 화자 키 — k/c/u 만 그대로, 그 밖의 등장인물은 x */
@@ -39,9 +40,7 @@ export function onboarding(state) {
   return `
   <section class="start">
     <div class="start-inner">
-      <header class="start-head">
-        <h1>${esc(m.start.h1[lang])} ${esc(m.start.h1b[lang])}</h1>
-      </header>
+      ${heroBanner(`${m.start.h1[lang]} ${m.start.h1b[lang]}`)}
 
       ${clientStrip(state)}
 
