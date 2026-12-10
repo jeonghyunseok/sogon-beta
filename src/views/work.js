@@ -37,12 +37,13 @@ export function onboarding(state) {
   const banner = mini
     ? heroBanner({
       cta: L(lang, '브라우저로 녹음', 'Record in browser'),
-      hint: L(lang, '앱 안 화면은 마이크를 쓸 수 없어요\n텍스트로도 일지까지 됩니다', 'This screen blocks the mic\nText works for the note too'),
+      hint: L(lang, '앱 화면은 마이크를 쓸 수 없어요', 'This screen blocks the mic'),
       href: BRAND.url,
     })
     : heroBanner({
       cta: L(lang, '녹음 시작', 'Start recording'),
-      hint: L(lang, '누르면 바로 녹음 화면으로\n음성은 이 기기 안에서만', 'Tap to open the recorder\nAudio stays on device'),
+      hint: L(lang, '이 기기 안에서만', 'Stays on this device'),
+      lock: true,
       action: 'start:mic',
     });
 

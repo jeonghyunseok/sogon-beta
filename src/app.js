@@ -1928,7 +1928,7 @@ function drawWave(canvas) {
   }
   if (waveBars.length !== bars) waveBars = new Array(bars).fill(0);
 
-  const color = getComputedStyle(document.body).getPropertyValue('--wave').trim() || '#5B4BFF';
+  const color = getComputedStyle(document.body).getPropertyValue('--wave').trim() || '#BC4830';
   const mid = h / 2;
 
   const paint = (now) => {
