@@ -175,6 +175,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.21",
+      "seq": 21,
+      "webVersion": "0.9.17",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.21-0.9.17.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.21-0.9.17.zip",
+      "checksum": "fae5be73c13762c8547af069040ee62cee7c4799e36ca8bd0f2423e065bfd130",
+      "sha256": "fae5be73c13762c8547af069040ee62cee7c4799e36ca8bd0f2423e065bfd130",
+      "size": 696285,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-10T00:52:31Z",
+      "notes": "v0.9.17: 첫 화면 배너 일러스트 + 디자인 다듬기",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
