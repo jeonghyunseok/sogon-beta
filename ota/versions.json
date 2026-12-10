@@ -223,6 +223,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.24",
+      "seq": 24,
+      "webVersion": "0.9.20",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.24-0.9.20.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.24-0.9.20.zip",
+      "checksum": "76e4dcf37d90b367d6afbb911732190b9fa32de5e4f0585facb3b9cbe9922e66",
+      "sha256": "76e4dcf37d90b367d6afbb911732190b9fa32de5e4f0585facb3b9cbe9922e66",
+      "size": 703194,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-10T05:36:16Z",
+      "notes": "v0.9.20: 가로 스크롤 차단 · 하단 알림 확대 · 받아쓰기 용어",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
