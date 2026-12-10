@@ -239,6 +239,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.25",
+      "seq": 25,
+      "webVersion": "0.9.21",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.25-0.9.21.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.25-0.9.21.zip",
+      "checksum": "e8e7612f65cf6444ad5f8090a08997c5ed2234cd0cf8fde345c041b09672f5bf",
+      "sha256": "e8e7612f65cf6444ad5f8090a08997c5ed2234cd0cf8fde345c041b09672f5bf",
+      "size": 708398,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-10T09:31:23Z",
+      "notes": "v0.9.21: PC 넓은 화면 2열 레이아웃(홈·녹음·회기) · 폰 화면 그대로",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
