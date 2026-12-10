@@ -216,13 +216,13 @@ function humanError(e) {
   const map = {
     network: ['network', '연결이 끊겼어요'],
     timeout: ['timeout', '내려받기가 멈췄어요'],
-    missing: ['missing', '모델 파일을 찾지 못했어요'],
+    missing: ['missing', '받아쓰기 파일을 찾지 못했어요'],
     denied: ['denied', '서버가 내려받기를 거부했어요'],
     busy: ['busy', '서버가 잠시 붐벼요'],
     quota: ['quota', '브라우저 저장 공간이 부족해요'],
     cache: ['cache', '브라우저에 저장하지 못했어요'],
-    cdn: ['cdn', '엔진 코드를 불러오지 못했어요'],
-    model: ['model', '이 기기에서 모델을 열지 못했어요'],
+    cdn: ['cdn', '받아쓰기 프로그램을 불러오지 못했어요'],
+    model: ['model', '이 기기에서 받아쓰기를 시작하지 못했어요'],
     abort: ['abort', '멈췄어요'],
   };
   return map[code] || ['network', '내려받지 못했어요'];

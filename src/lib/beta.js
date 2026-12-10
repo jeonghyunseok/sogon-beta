@@ -14,7 +14,7 @@
  */
 
 export const BETA = {
-  version: '0.9.19',
+  version: '0.9.20',
   label: 'Open Beta',
   since: '2026-12-08',
   freeRuns: 3,
@@ -81,7 +81,7 @@ export function snapshot(s = {}) {
 /** 한 줄 상태 문구 */
 export function statusLine(lang, snap) {
   const ko = lang === 'ko';
-  if (snap.kind === 'instant') return ko ? '로그인 없이 · 이 기기에서 전사 · 0원' : 'No login · on-device transcription · ₩0';
+  if (snap.kind === 'instant') return ko ? '로그인 없이 · 이 기기에서 받아쓰기 · 0원' : 'No login · on-device speech-to-text · ₩0';
   if (snap.kind === 'byok') return ko ? '내 OpenAI 키로 무제한 · 이용료 0원' : 'Unlimited with your own key · no fee';
   if (snap.kind === 'proxy') {
     return snap.left > 0

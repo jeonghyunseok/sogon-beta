@@ -1,9 +1,9 @@
 /**
- * 이 기기 전사 엔진 — 첫 화면 카드 · 설정 줄 · 상세 모달
+ * 이 기기 받아쓰기 — 첫 화면 카드 · 설정 줄 · 상세 모달
  * ------------------------------------------------------------------
  * 처음 연 사람에게 한 번만 묻습니다: “미리 받아 둘까요?”
- * 지금 내려받기 / 나중에 받기 둘 다 있고, 어느 쪽이든 앱은 그대로 쓸 수 있습니다.
- * 내려받는 동안에는 퍼센트·바·문구가 흔들리지 않도록 자리를 고정합니다.
+ * 지금 준비하기 / 나중에 둘 다 있고, 어느 쪽이든 앱은 그대로 쓸 수 있습니다.
+ * 받는 동안에는 퍼센트·바·문구가 흔들리지 않도록 자리를 고정합니다.
  */
 import { L } from '../i18n.js';
 import { icon } from '../lib/icons.js';
@@ -25,13 +25,13 @@ function bar(st) {
 const busy = (st) => st.status === 'downloading' || st.status === 'warming' || st.status === 'checking';
 
 const title = (lang, st) => {
-  if (st.status === 'ready') return L(lang, '음성 인식 엔진 준비됨', 'Speech engine ready');
-  if (st.status === 'warming') return L(lang, '엔진 마무리 중', 'Finishing the engine');
-  if (st.status === 'checking') return L(lang, '엔진 확인 중', 'Checking the engine');
-  if (st.status === 'downloading') return L(lang, '엔진 내려받는 중', 'Downloading the engine');
-  if (st.status === 'error') return L(lang, '엔진을 받지 못했어요(녹음과 정리는 그대로 됩니다)', 'The engine could not be downloaded (recording and drafting still work)');
-  if (st.decision === 'later') return L(lang, '아직 받지 않았어요', 'Not downloaded yet');
-  return L(lang, '파일 전사 모델이 필요해요', 'A model is needed for file uploads');
+  if (st.status === 'ready') return L(lang, '받아쓰기 준비됨', 'Speech-to-text ready');
+  if (st.status === 'warming') return L(lang, '받아쓰기 마무리 중', 'Finishing speech-to-text');
+  if (st.status === 'checking') return L(lang, '받아쓰기 확인 중', 'Checking speech-to-text');
+  if (st.status === 'downloading') return L(lang, '받아쓰기 파일 받는 중', 'Downloading the speech-to-text file');
+  if (st.status === 'error') return L(lang, '받아쓰기 파일을 받지 못했어요(녹음과 정리는 그대로 됩니다)', 'The speech-to-text file could not be downloaded (recording and drafting still work)');
+  if (st.decision === 'later') return L(lang, '아직 준비하지 않았어요', 'Not set up yet');
+  return L(lang, '파일 받아쓰기를 준비해야 해요', 'Speech-to-text is needed for file uploads');
 };
 
 const errorText = (lang, st) => {
@@ -39,40 +39,39 @@ const errorText = (lang, st) => {
     case 'network':
       return L(lang, '연결이 끊겼어요. 와이파이·데이터를 확인하고 다시 시도해 주세요.', 'The connection dropped. Check Wi-Fi or data and try again.');
     case 'timeout':
-      return L(lang, '내려받기가 멈췄어요(30초 넘게 응답 없음). 다시 시도하면 받던 곳부터 이어집니다.', 'The download stalled (30s without data). Trying again resumes where it stopped.');
+      return L(lang, '받기가 멈췄어요(30초 넘게 응답 없음). 다시 시도하면 받던 곳부터 이어집니다.', 'The download stalled (30s without data). Trying again resumes where it stopped.');
     case 'missing':
     case 'denied':
-      return L(lang, '모델 서버가 파일을 주지 않았어요. 잠시 뒤 다시 시도해 주세요.', 'The model server refused the file. Try again in a moment.');
+      return L(lang, '받아쓰기 파일 서버가 파일을 주지 않았어요. 잠시 뒤 다시 시도해 주세요.', 'The speech-to-text server refused the file. Try again in a moment.');
     case 'busy':
-      return L(lang, '모델 서버가 붐벼요. 1~2분 뒤 다시 시도해 주세요.', 'The model server is busy. Try again in a minute or two.');
+      return L(lang, '받아쓰기 파일 서버가 붐벼요. 1~2분 뒤 다시 시도해 주세요.', 'The speech-to-text server is busy. Try again in a minute or two.');
     case 'quota':
-      return L(lang, '브라우저 저장 공간이 부족해요. 사파리는 설정 › 저장 공간에서 정리하거나, 가벼운 모델(42MB)로 받아 보세요.', 'The browser is out of storage. Free some space, or use the lighter 42MB model.');
+      return L(lang, '브라우저 저장 공간이 부족해요. 사파리는 설정 › 저장 공간에서 정리하거나, 가벼운 파일(42MB)로 받아 보세요.', 'The browser is out of storage. Free some space, or use the lighter 42MB file.');
     case 'cache':
       return L(lang, '받은 파일을 브라우저에 저장하지 못했어요. 시크릿 창이 아닌지 확인해 주세요.', 'The downloaded file could not be stored. Check that this is not a private window.');
     case 'evicted':
-      return L(lang, '내려받아 둔 모델이 브라우저에서 지워졌어요. 다시 받아 주세요.', 'The saved model was cleared by the browser. Please download it again.');
+      return L(lang, '받아 둔 받아쓰기 파일이 브라우저에서 지워졌어요. 다시 받아 주세요.', 'The saved speech-to-text file was cleared by the browser. Please download it again.');
     case 'cdn':
-      return L(lang, '엔진 코드(CDN)를 불러오지 못했어요. 연결을 확인해 주세요.', 'Could not load the engine code from the CDN. Check the connection.');
+      return L(lang, '받아쓰기 프로그램(CDN)을 불러오지 못했어요. 연결을 확인해 주세요.', 'Could not load the speech-to-text program from the CDN. Check the connection.');
     case 'model':
-      return L(lang, '파일은 받았지만 이 기기에서 모델을 열지 못했어요. 가벼운 모델로 다시 시도해 보세요.', 'The files arrived but this device could not open the model. Try the lighter model.');
+      return L(lang, '파일은 받았지만 이 기기에서 받아쓰기를 시작하지 못했어요. 가벼운 파일로 다시 시도해 보세요.', 'The files arrived but this device could not start speech-to-text. Try the lighter file.');
     case 'abort':
       return L(lang, '멈췄어요. 받은 만큼은 저장되어 있어요.', 'Stopped. What was downloaded is kept.');
     default:
-      return L(lang, '연결을 확인하고 다시 시도해 주세요. 파일 전사 대신 텍스트로 바로 시작할 수도 있습니다.', 'Check the connection and try again. You can also start from text instead.');
+      return L(lang, '연결을 확인하고 다시 시도해 주세요. 파일 받아쓰기 대신 텍스트로 바로 시작할 수도 있습니다.', 'Check the connection and try again. You can also start from text instead of a file.');
   }
 };
 
 const desc = (lang, st) => {
-  if (st.status === 'ready') return L(lang, '녹음 파일을 올리면 기다림 없이 바로 축어록을 만듭니다.', 'Uploaded recordings are transcribed straight away.');
+  if (st.status === 'ready') return L(lang, '녹음 파일을 올리면 기다림 없이 바로 축어록을 만듭니다.', 'Uploaded recordings are turned into a transcript straight away.');
   if (st.status === 'downloading') {
     return L(lang, '받는 동안에도 회기는 그대로 시작할 수 있어요. 창을 닫으면 다음에 이어서 받습니다.', 'You can start a session while it downloads. If you close this, it resumes next time.');
   }
-  if (st.status === 'warming') return L(lang, '받은 모델을 이 기기에서 여는 중이에요. 거의 다 됐어요.', 'Opening the model on this device. Almost there.');
-  if (st.status === 'checking') return L(lang, '이 기기에 모델이 있는지 보는 중이에요.', 'Looking for the model on this device.');
+  if (st.status === 'warming') return L(lang, '받은 파일로 이 기기에서 받아쓰기를 준비하는 중이에요. 거의 다 됐어요.', 'Getting speech-to-text ready on this device. Almost there.');
+  if (st.status === 'checking') return L(lang, '이 기기에 받아쓰기 파일이 있는지 보는 중이에요.', 'Looking for the speech-to-text file on this device.');
   if (st.status === 'error') return errorText(lang, st);
   const size = st.size === 'tiny' ? '약 42MB' : '약 76MB';
-  return L(lang, `${size} · 한 번만 받습니다`, st.size === 'tiny' ? 'About 42MB, downloaded once' : 'About 76MB, downloaded once');
-};
+  return L(lang, `${size} · 한 번만 받습니다`, st.size === 'tiny' ? 'About 42MB, downloaded once' : 'About 76MB, downloaded once');};
 
 function subline(lang, st) {
   if (st.status === 'downloading' && st.file) {
@@ -105,7 +104,7 @@ function progressBlock(lang, st) {
  */
 export function engineCard(state) {
   const lang = state.lang;
-  // 앱 안 화면(미니앱)은 외부 CDN이 막혀 모델을 받을 수 없습니다 — 안내 카드를 띄우지 않습니다.
+  // 앱 안 화면(미니앱)은 외부 CDN이 막혀 받아쓰기 파일을 받을 수 없습니다 — 안내 카드를 띄우지 않습니다.
   if (typeof window !== 'undefined' && window.__SG_MINI__) return '';
   const st = state.engine || { status: 'idle', decision: '', pct: 0 };
   if (st.status === 'ready') return '';
@@ -117,10 +116,10 @@ export function engineCard(state) {
         ? `<span class="ec-note">${esc(L(lang, '잠시만요', 'One moment'))}</span>`
         : st.status === 'error'
           ? `<button class="btn sm" data-action="engine:retry">${esc(L(lang, '다시 시도', 'Try again'))}</button>
-             ${st.size === 'tiny' ? '' : `<button class="mini" data-action="engine:tiny">${esc(L(lang, '가벼운 모델', 'Lighter'))}</button>`}
+             ${st.size === 'tiny' ? '' : `<button class="mini" data-action="engine:tiny">${esc(L(lang, '가벼운 파일', 'Lighter file'))}</button>`}
              <button class="mini" data-action="engine:later">${esc(L(lang, '나중에', 'Later'))}</button>`
-          : `<button class="btn sm ink" data-action="engine:yes">${esc(L(lang, '내려받기', 'Download'))}</button>
-             <button class="mini" data-action="engine:later">${esc(L(lang, '나중에 받기', 'Later'))}</button>`;
+          : `<button class="btn sm ink" data-action="engine:yes">${esc(L(lang, '준비하기', 'Set up'))}</button>
+             <button class="mini" data-action="engine:later">${esc(L(lang, '나중에 준비', 'Later'))}</button>`;
 
   return `<div class="engine-card ${st.status === 'error' ? 'is-error' : ''}" data-engine data-state="${esc(st.status)}">
     <span class="ec-ic" aria-hidden="true">${icon(st.status === 'downloading' || st.status === 'warming' ? 'download' : st.status === 'error' ? 'alert' : 'wave', 'sm')}</span>
@@ -128,7 +127,7 @@ export function engineCard(state) {
       <b>${esc(title(lang, st))}</b>
       <p>${esc(desc(lang, st))}</p>
       ${busy(st) ? progressBlock(lang, st) : ''}
-      ${!busy(st) && st.status === 'error' && st.errorCode === 'quota' ? `<p class="ec-tip">${esc(L(lang, '가벼운 모델은 42MB예요.', 'The lighter model is 42MB.'))}</p>` : ''}
+      ${!busy(st) && st.status === 'error' && st.errorCode === 'quota' ? `<p class="ec-tip">${esc(L(lang, '가벼운 파일은 42MB예요.', 'The lighter file is 42MB.'))}</p>` : ''}
     </div>
     <div class="ec-actions">${actions}</div>
   </div>`;
@@ -140,27 +139,27 @@ export function engineInline(state) {
   if (typeof window !== 'undefined' && window.__SG_MINI__) return '';
   const st = state.engine || { status: 'idle', decision: '', pct: 0 };
   if (st.status === 'ready') {
-    return `<p class="engine-inline ready">${icon('check', 'xs')}<span>${esc(L(lang, '이 기기 전사 엔진 준비됨', 'On-device engine ready'))}</span></p>`;
+    return `<p class="engine-inline ready">${icon('check', 'xs')}<span>${esc(L(lang, '이 기기에서 받아쓰기 준비됨', 'Speech-to-text ready on this device'))}</span></p>`;
   }
   if (busy(st)) {
     return `<div class="engine-inline is-busy" data-engine data-state="${esc(st.status)}">
-      <span class="ei-t">${esc(st.status === 'warming' ? L(lang, '엔진 마무리 중', 'Finishing the engine') : st.status === 'checking' ? L(lang, '엔진 확인 중', 'Checking the engine') : L(lang, '엔진 내려받는 중', 'Downloading the engine'))}</span>
+      <span class="ei-t">${esc(st.status === 'warming' ? L(lang, '받아쓰기 마무리 중', 'Finishing speech-to-text') : st.status === 'checking' ? L(lang, '받아쓰기 확인 중', 'Checking speech-to-text') : L(lang, '받아쓰기 파일 받는 중', 'Downloading the speech-to-text file'))}</span>
       ${st.status === 'downloading' ? `<div class="ec-progress">${bar(st)}</div><span class="ei-mb" data-engine-mb>${esc(engineMB(st))}</span>` : ''}
       <button class="mini" data-action="engine:cancel">${esc(L(lang, '중지', 'Stop'))}</button>
     </div>`;
   }
   if (st.status === 'error') {
     return `<div class="engine-inline is-error" data-engine data-state="error">
-      <span class="ei-t">${esc(L(lang, '음성 인식 엔진을 받지 못했어요', 'The speech engine was not downloaded'))}</span>
+      <span class="ei-t">${esc(L(lang, '받아쓰기 파일을 받지 못했어요', 'The speech-to-text file was not downloaded'))}</span>
       <span class="ei-sub" data-engine-sub>${esc(errorText(lang, st))}</span>
       <button class="mini" data-action="engine:retry">${esc(L(lang, '다시 시도', 'Try again'))}</button>
-      ${st.size === 'tiny' ? '' : `<button class="mini" data-action="engine:tiny">${esc(L(lang, '가벼운 모델(42MB)', 'Lighter (42MB)'))}</button>`}
+      ${st.size === 'tiny' ? '' : `<button class="mini" data-action="engine:tiny">${esc(L(lang, '가벼운 파일(42MB)', 'Lighter file (42MB)'))}</button>`}
     </div>`;
   }
   return `<div class="engine-inline" data-engine data-state="${esc(st.status)}">
-    <span class="ei-t">${esc(L(lang, '음성 인식 엔진', 'Speech engine'))}</span>
+    <span class="ei-t">${esc(L(lang, '받아쓰기', 'Speech-to-text'))}</span>
     <span class="ei-sub">${esc(st.size === 'tiny' ? L(lang, '약 42MB · 한 번만', '42MB · once') : L(lang, '약 76MB · 한 번만', '76MB · once'))}</span>
-    <button class="mini" data-action="engine:yes">${esc(L(lang, '미리 받기', 'Download'))}</button>
+    <button class="mini" data-action="engine:yes">${esc(L(lang, '미리 준비', 'Set up'))}</button>
   </div>`;
 }
 
@@ -170,8 +169,8 @@ export function engineBody(state) {
   const st = state.engine || { status: 'idle', decision: '', pct: 0 };
   const model = modelFor(st.size === 'tiny' ? 'tiny' : 'base');
   const rows = [
-    [L(lang, '모델', 'Model'), st.size === 'tiny' ? 'Whisper tiny · 42MB' : 'Whisper base · 76MB'],
-    [L(lang, '음성은 어디로 가나요', 'Where audio goes'), L(lang, '내려받은 뒤에는 기기 밖으로 나가지 않습니다.', 'After the download, audio never leaves the device.')],
+    [L(lang, '받아쓰기 파일', 'Speech-to-text file'), st.size === 'tiny' ? 'Whisper tiny · 42MB' : 'Whisper base · 76MB'],
+    [L(lang, '음성은 어디로 가나요', 'Where audio goes'), L(lang, '받은 뒤에는 기기 밖으로 나가지 않습니다.', 'After the download, audio never leaves the device.')],
   ];
   return `
     <div class="m-body">
@@ -179,7 +178,7 @@ export function engineBody(state) {
         <div class="es-top">
           <span class="es-k">${esc(title(lang, st))}</span>
           <span class="es-chip ${st.status === 'ready' ? 'ok' : st.status === 'error' ? 'bad' : busy(st) ? 'on' : ''}">
-            ${esc(st.status === 'ready' ? L(lang, '준비됨', 'Ready') : busy(st) ? L(lang, '내려받는 중', 'Downloading') : st.status === 'error' ? L(lang, '받지 못함', 'Failed') : L(lang, '받지 않음', 'Not downloaded'))}
+            ${esc(st.status === 'ready' ? L(lang, '준비됨', 'Ready') : busy(st) ? L(lang, '받는 중', 'Downloading') : st.status === 'error' ? L(lang, '준비 못 함', 'Failed') : L(lang, '준비 안 함', 'Not set up'))}
           </span>
         </div>
         ${busy(st) || st.status === 'ready' ? `<div class="ec-progress lg">${bar(st)}</div>
@@ -190,37 +189,37 @@ export function engineBody(state) {
         <p class="es-p">${esc(desc(lang, st))}</p>
         <div class="es-actions">
           ${st.status === 'ready'
-            ? `<span class="es-done">${icon('check', 'sm')}${esc(L(lang, '이 기기에서 바로 전사할 수 있습니다', 'This device can transcribe right away'))}</span>`
+            ? `<span class="es-done">${icon('check', 'sm')}${esc(L(lang, '이 기기에서 바로 글로 바꿀 수 있습니다', 'This device can turn audio into text right away'))}</span>`
             : busy(st)
               ? `<button class="mini" data-action="engine:cancel">${esc(L(lang, '중지', 'Stop'))}</button>`
-              : `<button class="btn sm ink" data-action="engine:${st.status === 'error' ? 'retry' : 'yes'}">${esc(L(lang, '내려받기', 'Download'))}</button>
-                 <button class="mini" data-action="engine:tiny">${esc(L(lang, '가벼운 모델(42MB)', 'Lighter model (42MB)'))}</button>`}
+              : `<button class="btn sm ink" data-action="engine:${st.status === 'error' ? 'retry' : 'yes'}">${esc(L(lang, '준비하기', 'Set up'))}</button>
+                 <button class="mini" data-action="engine:tiny">${esc(L(lang, '가벼운 파일(42MB)', 'Lighter file (42MB)'))}</button>`}
           ${st.status === 'ready' ? '' : `<button class="mini" data-action="modal:close">${esc(L(lang, '닫기', 'Close'))}</button>`}
         </div>
       </div>
       <dl class="engine-facts">
         ${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
       </dl>
-      ${st.status === 'ready' ? `<button class="mini es-clear" data-action="engine:clear">${esc(L(lang, '내려받은 모델 지우기(저장 공간 회수)', 'Delete the downloaded model (frees space)'))}</button>` : ''}
+      ${st.status === 'ready' ? `<button class="mini es-clear" data-action="engine:clear">${esc(L(lang, '받아쓰기 파일 지우기(저장 공간 회수)', 'Delete the speech-to-text file (frees space)'))}</button>` : ''}
     </div>`;
 }
 
 export function engineHead(lang) {
   return `<div class="m-head">
     <div>
-      <h2>${esc(L(lang, '전사 엔진', 'Speech engine'))}</h2>
+      <h2>${esc(L(lang, '받아쓰기', 'Speech-to-text'))}</h2>
     </div>
     <button class="ibtn" data-action="modal:close" aria-label="${esc(L(lang, '닫기', 'Close'))}">${icon('x')}</button>
   </div>`;
 }
 
-/** 설정 안의 한 줄 — 모델 선택 아래에 붙습니다. */
+/** 설정 안의 한 줄 — 받아쓰기 방식 선택 아래에 붙습니다. */
 export function engineSettingRow(state) {
   const lang = state.lang;
   const st = state.engine || { status: 'idle', decision: '', pct: 0 };
   if (busy(st)) {
     return `<div class="set-engine" data-engine data-state="${esc(st.status)}">
-      <span class="se-l">${esc(st.status === 'warming' ? L(lang, '마무리 중', 'Finishing') : st.status === 'checking' ? L(lang, '확인 중', 'Checking') : L(lang, '내려받는 중', 'Downloading'))}</span>
+      <span class="se-l">${esc(st.status === 'warming' ? L(lang, '마무리 중', 'Finishing') : st.status === 'checking' ? L(lang, '확인 중', 'Checking') : L(lang, '받는 중', 'Downloading'))}</span>
       ${st.status === 'downloading' ? `<div class="ec-progress">${bar(st)}</div><span class="ei-mb" data-engine-mb>${esc(engineMB(st))}</span>` : ''}
       <button class="mini" data-action="engine:cancel">${esc(L(lang, '중지', 'Stop'))}</button>
     </div>`;
@@ -228,12 +227,12 @@ export function engineSettingRow(state) {
   const label = st.status === 'ready'
     ? L(lang, '준비됨', 'Ready')
     : st.status === 'error'
-      ? L(lang, '받지 못함', 'Failed')
-      : L(lang, '아직 받지 않음', 'Not downloaded');
+      ? L(lang, '준비 못 함', 'Failed')
+      : L(lang, '아직 준비 안 함', 'Not set up');
   return `<div class="set-engine" data-engine data-state="${esc(st.status)}">
     <span class="se-l">${esc(label)}</span>
     <span class="se-sub">${esc(st.status === 'ready' ? (st.size === 'tiny' ? 'Whisper tiny · 42MB' : 'Whisper base · 76MB') : L(lang, '약 76MB · 한 번만', '76MB · once'))}</span>
-    <button class="mini" data-action="engine:${st.status === 'error' ? 'retry' : 'yes'}">${esc(st.status === 'ready' ? L(lang, '다시 확인', 'Check') : L(lang, '미리 받기', 'Download'))}</button>
+    <button class="mini" data-action="engine:${st.status === 'error' ? 'retry' : 'yes'}">${esc(st.status === 'ready' ? L(lang, '다시 확인', 'Check') : L(lang, '미리 준비', 'Set up'))}</button>
     <button class="mini" data-action="modal:engine">${esc(L(lang, '자세히', 'Details'))}</button>
   </div>`;
 }

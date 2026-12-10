@@ -325,8 +325,8 @@ export async function transcribe({ blob, filename, settings, lang, signal, onSta
     if (prepared.fallback && blob.size > limits.maxBytes) {
       throw new ApiError(
         decoderAvailable()
-          ? '이 녹음을 나누지 못했습니다(파일 형식 확인). Deepgram 축어록 엔진이나 내 키(OpenAI)로 다시 시도해 주세요.'
-          : '이 화면에서는 녹음을 나누는 오디오 기능이 없습니다. 브라우저에서 열거나 다른 엔진을 선택해 주세요.',
+          ? '이 녹음을 나누지 못했습니다(파일 형식 확인). Deepgram 축어록 방식이나 내 키(OpenAI)로 다시 시도해 주세요.'
+          : '이 화면에서는 녹음을 나누는 오디오 기능이 없습니다. 브라우저에서 열거나 다른 받아쓰기 방식을 선택해 주세요.',
         'decode'
       );
     }
@@ -370,7 +370,7 @@ export async function transcribe({ blob, filename, settings, lang, signal, onSta
   const parts = chunks.map((c, i) => ({ segments: (results[i] && results[i].segments) || [], offsetSec: c.offsetSec }));
   const segments = mergeChunkResults(parts);
   if (!segments.length) {
-    throw new ApiError(lang === 'ko' ? '전사된 발화가 없습니다.' : 'No speech was transcribed.', 'empty');
+    throw new ApiError(lang === 'ko' ? '알아들은 말이 없습니다.' : 'No speech was found in the audio.', 'empty');
   }
   const engineDuration = Math.max(0, ...results.map((r) => (r && r.durationSec) || 0));
   const totalSec = durationSec || Math.max(engineDuration, segments[segments.length - 1].end || 0);

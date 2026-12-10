@@ -179,11 +179,11 @@ function settingsModal(state, lang) {
 
       ${instant ? `
       <div class="field">
-        <label for="set-local-stt">${esc(L(lang, '이 기기 전사 엔진', 'On-device speech engine'))}</label>
+        <label for="set-local-stt">${esc(L(lang, '이 기기 받아쓰기', 'On-device speech-to-text'))}</label>
         <select id="set-local-stt" data-action="set:localStt">
-          ${[['base', L(lang, 'Whisper base — 정확도 우선 (처음 한 번 내려받음)', 'Whisper base — accuracy first (one download)')], ['tiny', L(lang, 'Whisper tiny — 빠름 (작은 모델)', 'Whisper tiny — faster (small model)')]].map(([id, label]) => `<option value="${id}" ${(s.localSttSize || 'base') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+          ${[['base', L(lang, 'Whisper base — 정확도 우선 (처음 한 번 받음)', 'Whisper base — accuracy first (one download)')], ['tiny', L(lang, 'Whisper tiny — 빠름 (작은 파일)', 'Whisper tiny — faster (smaller file)')]].map(([id, label]) => `<option value="${id}" ${(s.localSttSize || 'base') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
         </select>
-        <p class="fhint">${esc(L(lang, '파일 업로드는 이 모델로 전사합니다.', 'Uploaded files use this model.'))}</p>
+        <p class="fhint">${esc(L(lang, '올린 파일은 이 받아쓰기 파일로 글로 바꿉니다.', 'Uploaded files are turned into text with this file.'))}</p>
         ${engineSettingRow(state)}
       </div>` : ''}
 
@@ -680,7 +680,7 @@ function menuModal(state, lang) {
     <div class="m-body menu-body">
       ${row('client:open', L(lang, '내담자 관리', 'Clients'), 'users')}
       ${row('start:sample', L(lang, '샘플 회기', 'Sample session'), 'play')}
-      ${row('modal:engine', L(lang, '전사 엔진', 'Speech engine'), 'download')}
+      ${row('modal:engine', L(lang, '받아쓰기 준비', 'Speech-to-text'), 'download')}
       ${row('modal:pii', t(lang, 'nav.pii'), 'shield')}
       ${row('modal:consent', L(lang, '동의 안내문', 'Consent script'), 'copy')}
 

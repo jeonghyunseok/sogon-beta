@@ -287,8 +287,8 @@ export async function transcribeWhisper({ blob, lang = 'ko', size, onProgress, s
   if (duration < 0.3) throw new SttError(lang === 'ko' ? '녹음이 너무 짧습니다.' : 'The recording is too short.', 'empty');
   if (duration > 7200) {
     throw new SttError(lang === 'ko'
-      ? '2시간이 넘는 파일은 이 기기에서 나눠 전사할 수 없습니다. 50분 단위로 나눠 올려 주세요.'
-      : 'Files over two hours cannot be transcribed on-device here. Split them into parts under 50 minutes.', 'long');
+      ? '2시간이 넘는 파일은 이 기기에서 나눠서 글로 바꿀 수 없습니다. 50분 단위로 나눠 올려 주세요.'
+      : 'Files over two hours cannot be turned into text on this device. Split them into parts under 50 minutes.', 'long');
   }
 
   const pipe = await getPipeline(lang, size, onProgress, signal);
@@ -324,7 +324,7 @@ export async function transcribeWhisper({ blob, lang = 'ko', size, onProgress, s
 
   if (signal && signal.aborted) throw new SttError('aborted', 'abort');
   const segments = toSegments(output, lang);
-  if (!segments.length) throw new SttError(lang === 'ko' ? '전사된 발화가 없습니다.' : 'No speech was transcribed.', 'empty');
+  if (!segments.length) throw new SttError(lang === 'ko' ? '알아들은 말이 없습니다.' : 'No speech was found in the audio.', 'empty');
 
   if (onProgress) onProgress({ stage: 'done', pct: 100 });
   return { segments, durationSec: duration, engine: 'local-whisper', unlabeled: true };

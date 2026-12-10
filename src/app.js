@@ -433,10 +433,12 @@ function render({ scroll = 'keep' } = {}) {
       <main class="main">${main}</main>
     </div>
     ${state.session ? views.printRoot(state) : ''}
-    ${state.busy ? `<div class="busy-strip"><span class="spin"></span><span>${shell.esc(state.busyLabel || '')}</span></div>` : ''}
+    <div class="floaters">
+      ${state.busy ? `<div class="busy-strip"><span class="spin"></span><span>${shell.esc(state.busyLabel || '')}</span></div>` : ''}
+      <div id="toast-root">${shell.toast(state)}</div>
+    </div>
     ${modals.modal(state)}
     ${modals.lockScreen(state)}
-    <div id="toast-root">${shell.toast(state)}</div>
   `;
   if (scroll === 'top') window.scrollTo(0, 0);
   else if (scroll === 'keep') window.scrollTo(0, y);
@@ -877,14 +879,14 @@ function startFromFile() {
   const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
   if (mini) {
     render({ scroll: 'top' });
-    // 앱 안 화면은 외부 네트워크가 막혀 있어 전사 모델을 받을 수 없습니다.
+    // 앱 안 화면은 외부 네트워크가 막혀 있어 받아쓰기 파일을 받을 수 없습니다.
     // 파일을 고르게 하고 나서 실패시키지 않고, 할 수 있는 일을 먼저 알려 줍니다.
     const lang = state.lang;
     state.dialog = {
-      title: L(lang, '이 화면에서는 파일 전사를 할 수 없어요', 'File transcription is not available on this screen'),
+      title: L(lang, '이 화면에서는 파일을 글로 바꿀 수 없어요', 'A file cannot be turned into text on this screen'),
       body: L(lang,
-        `앱 안 화면은 외부 네트워크가 막혀 있어 음성 인식 모델(약 76MB)을 받을 수 없습니다. 브라우저에서 ${BRAND.url} 을 열면 파일을 올려 바로 축어록을 만들 수 있어요. 지금은 ‘텍스트’ 탭에 축어록을 붙여넣어도 일지까지 만들어집니다.`,
-        `This in-app screen blocks outside network access, so the speech model (about 76MB) cannot be downloaded. Open ${BRAND.url} in a browser to transcribe a file, or paste a transcript in the Text tab to draft the note now.`),
+        `앱 안 화면은 외부 네트워크가 막혀 있어 받아쓰기 파일(약 76MB)을 받을 수 없습니다. 브라우저에서 ${BRAND.url} 을 열면 파일을 올려 바로 축어록을 만들 수 있어요. 지금은 ‘텍스트’ 탭에 축어록을 붙여넣어도 일지까지 만들어집니다.`,
+        `This in-app screen blocks outside network access, so the speech-to-text file (about 76MB) cannot be downloaded. Open ${BRAND.url} in a browser to turn a file into text, or paste a transcript in the Text tab to draft the note now.`),
       confirm: L(lang, '텍스트로 붙여넣기', 'Paste a transcript'),
       cancel: L(lang, '닫기', 'Close'),
       onOk: () => { state.dialog = null; state.inputTab = 'text'; render({ scroll: 'top' }); const el = document.getElementById('paste-text'); if (el) el.focus(); },
@@ -892,7 +894,7 @@ function startFromFile() {
     render();
     return;
   }
-  // 파일 전사에는 이 기기 모델이 필요합니다. 아직 없으면 지금 이 자리에서 받게 하고,
+  // 파일 받아쓰기에는 이 기기 파일이 필요합니다. 아직 없으면 지금 이 자리에서 받게 하고,
   // 다 받으면 바로 파일 화면으로 이어 줍니다(첫 화면에는 이 카드를 두지 않습니다).
   const st = engineState();
   if (st.status !== 'ready') {
@@ -1067,14 +1069,14 @@ async function handleAudio(blob, filename, liveSegments, marks) {
     return;
   }
 
-  // 정적 호스팅에서 프록시가 남아 있으면 POST 대신 로컬(즉시) 전사로 바꿉니다(405 방지).
+  // 정적 호스팅에서 프록시가 남아 있으면 POST 대신 로컬(즉시) 받아쓰기로 바꿉니다(405 방지).
   if (proxyBlocked(state.settings)) {
     state.settings.transport = 'instant';
     persist();
     state.link = modeFor(state.settings);
     toast(L(state.lang,
-      '이 주소는 서버가 없어 이 기기에서 바로 전사합니다.',
-      'This host has no server, so transcription runs on this device.'), 'warn');
+      '이 주소는 서버가 없어 이 기기에서 바로 글로 바꿉니다.',
+      'This host has no server, so the audio is turned into text on this device.'), 'warn');
   }
 
   // 로그인 창이 뜰 수 있는 경로는 남기지 않습니다 — 이 기기·내 키·자체 서버만.
@@ -1170,8 +1172,8 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments, ma
   state.busy = true;
   const onDevice = state.settings.transport === 'instant';
   state.busyLabel = onDevice
-    ? L(state.lang, '이 기기에서 전사하는 중…', 'Transcribing on this device…')
-    : L(state.lang, '음성을 전사하는 중…', 'Transcribing the audio…');
+    ? L(state.lang, '이 기기에서 글로 바꾸는 중…', 'Turning the audio into text on this device…')
+    : L(state.lang, '음성을 글로 바꾸는 중…', 'Turning the audio into text…');
   render({ scroll: 'keep' });
 
   try {
@@ -1184,11 +1186,11 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments, ma
       liveSegments,
       onStage: (stage, info) => {
         if (stage === 'chunk' && info) {
-          state.busyLabel = L(state.lang, `${info.index + 1}/${info.total} 구간 전사 중…`, `Transcribing part ${info.index + 1}/${info.total}…`);
+          state.busyLabel = L(state.lang, `${info.index + 1}/${info.total} 구간 글로 바꾸는 중…`, `Turning part ${info.index + 1}/${info.total} into text…`);
           render({ scroll: 'keep' });
         }
         if (stage === 'chunk_plan' && info && info.total > 1) {
-          state.busyLabel = L(state.lang, `${info.total}개 구간으로 나눠 전사합니다…`, `Splitting into ${info.total} parts…`);
+          state.busyLabel = L(state.lang, `${info.total}개 구간으로 나눠서 글로 바꿉니다…`, `Splitting into ${info.total} parts and turning them into text…`);
           render({ scroll: 'keep' });
         }
         if (stage === 'local_stt') {
@@ -1201,14 +1203,14 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments, ma
             const gotMB = typeof info.loaded === 'number' ? (info.loaded / 1048576).toFixed(1) : '';
             const pct = info.pct ? Math.round(info.pct) : 0;
             state.busyLabel = L(state.lang,
-              `전사 모델 내려받는 중 ${pct}%${gotMB && totalMB ? ` · ${gotMB}/${totalMB}MB` : ''}`,
-              `Downloading the speech model ${pct}%${gotMB && totalMB ? ` · ${gotMB}/${totalMB}MB` : ''}`);
+              `받아쓰기 파일 준비 중 ${pct}%${gotMB && totalMB ? ` · ${gotMB}/${totalMB}MB` : ''}`,
+              `Preparing speech-to-text ${pct}%${gotMB && totalMB ? ` · ${gotMB}/${totalMB}MB` : ''}`);
           } else if (info.stage === 'warm') {
-            state.busyLabel = L(state.lang, '전사 모델을 여는 중… (처음 한 번만)', 'Opening the speech model… (first time only)');
+            state.busyLabel = L(state.lang, '받아쓰기 기능을 켜는 중… (처음 한 번만)', 'Starting speech-to-text… (first time only)');
           } else if (info.stage === 'transcribe') {
             state.busyLabel = L(state.lang,
-              `이 기기에서 전사하는 중${info.pct ? ` ${info.pct}%` : '…'}`,
-              `Transcribing on this device${info.pct ? ` ${info.pct}%` : '…'}`);
+              `이 기기에서 글로 바꾸는 중${info.pct ? ` ${info.pct}%` : '…'}`,
+              `Turning the audio into text on this device${info.pct ? ` ${info.pct}%` : '…'}`);
           }
           // 진행률 콜백은 바이트마다 옵니다 — 화면은 400ms 에 한 번만 다시 그립니다.
           const now = Date.now();
@@ -1276,11 +1278,11 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments, ma
     if (e && e.code === 'partial' && e.partial) {
       const { done, total, state: resume } = e.partial;
       state.dialog = {
-        title: L(state.lang, '일부 구간을 전사하지 못했습니다', 'Some parts were not transcribed'),
+        title: L(state.lang, '일부 구간을 글로 바꾸지 못했어요', 'Some parts could not be turned into text'),
         body: L(state.lang,
           `${done}/${total} 구간까지 완료했습니다. 실패한 구간부터 이어서 다시 시도할 수 있어요.`,
           `${done}/${total} parts are done. You can resume from the part that failed.`),
-        confirm: L(state.lang, '이어서 전사', 'Resume'),
+        confirm: L(state.lang, '이어서 받아쓰기', 'Resume'),
         cancel: t(state.lang, 'common.cancel'),
         onOk: () => {
           state.dialog = null;
@@ -1298,11 +1300,11 @@ async function processAudio(blob, safeName, risky, resumeState, liveSegments, ma
       engineFail(code === 'cdn' ? 'cdn' : 'model', e.message);
       retryAudio = { blob, safeName, risky };
       state.dialog = {
-        title: L(state.lang, '이 기기에서 받아쓰지 못했어요', 'Transcription failed on this device'),
+        title: L(state.lang, '이 기기에서 글로 바꾸지 못했어요', 'The audio could not be turned into text on this device'),
         body: L(state.lang,
-          '녹음은 아직 이 화면에 남아 있어요. 가벼운 모델(42MB)을 받으면 이어서 받아쓸 수 있고, ‘텍스트’ 탭에 축어록을 붙여넣어 일지까지 정리할 수도 있습니다.',
-          'The recording is still on this screen. Download the lighter model (42MB) to transcribe it, or paste the transcript in the Text tab to get the full note.'),
-        confirm: L(state.lang, '가벼운 모델로 다시', 'Retry with the lighter model'),
+          '녹음은 아직 이 화면에 남아 있어요. 가벼운 파일(42MB)을 받으면 이어서 받아쓸 수 있고, ‘텍스트’ 탭에 축어록을 붙여넣어 일지까지 정리할 수도 있습니다.',
+          'The recording is still on this screen. Download the lighter file (42MB) to turn it into text, or paste the transcript in the Text tab to get the full note.'),
+        confirm: L(state.lang, '가벼운 파일로 다시', 'Retry with the lighter file'),
         cancel: t(state.lang, 'common.close'),
         onOk: () => {
           state.dialog = null;
@@ -1331,7 +1333,7 @@ function errMessage(e) {
   if (e instanceof ApiError || e.code) {
     if (e.code === 'network') return t(lang, 'err.sandbox');
     if (e.code === 'auth') return L(lang, 'API 키가 거부되었습니다. 연결 설정에서 확인하세요.', 'The API key was rejected. Check your connection settings.');
-    if (e.code === 'no_key') return L(lang, '선택한 전사 엔진의 키가 없습니다. 연결 설정에서 키를 넣거나 다른 엔진을 고르세요.', 'The selected transcription engine has no key. Add one in Connection settings or choose another engine.');
+    if (e.code === 'no_key') return L(lang, '선택한 받아쓰기 방식의 키가 없습니다. 연결 설정에서 키를 넣거나 다른 방식을 고르세요.', 'The selected speech-to-text option has no key. Add one in Connection settings or choose another.');
     if (e.code === 'proxy_unavailable') return L(lang, '이 주소는 정적 호스팅이라 서버 프록시를 쓸 수 없습니다. 기본 무료 AI나 이 기기 분석으로 그대로 동작합니다.', 'This is a static host; the server proxy cannot work here. The default free AI and on-device analysis work as usual.');
     if (e.code === 'decode') return e.message || L(lang, '이 녹음을 나누지 못했습니다.', 'This recording could not be split.');
     if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
@@ -1343,22 +1345,22 @@ function errMessage(e) {
     if (e.code === 'input_too_large') {
       return L(lang, '파일이 무료 AI 한도(25MB)를 넘습니다. 파일을 나누거나 ‘텍스트’ 탭에 축어록을 붙여넣어 주세요.', 'The file is over the free AI limit (25 MB). Split it, or paste the transcript in the Text tab.');
     }
-    if (e.code === 'empty') return L(lang, '전사된 발화가 없습니다. 다른 파일로 시도해 보세요.', 'No speech was transcribed. Try another file.');
+    if (e.code === 'empty') return L(lang, '알아들은 말이 없습니다. 다른 파일로 시도해 보세요.', 'No speech was found in the file. Try another file.');
     if (e.code === 'abort') return L(lang, '취소했습니다.', 'Cancelled.');
     if (e.code === 'cdn') {
       return L(lang,
-        '전사 모델을 내려받지 못했습니다(연결이 막힘). 녹음은 이 탭에 그대로 있으니, 가벼운 모델로 다시 시도하거나 ‘텍스트’ 탭에 축어록을 붙여넣어 이어가세요.',
-        'The speech model could not be downloaded (connection blocked). The recording stays in this tab — retry with the lighter model or paste the transcript in the Text tab.');
+        '받아쓰기 파일을 받지 못했어요(연결이 막힘). 녹음은 이 탭에 그대로 있으니, 가벼운 파일로 다시 시도하거나 ‘텍스트’ 탭에 축어록을 붙여넣어 이어가세요.',
+        'The speech-to-text file could not be downloaded (connection blocked). The recording stays in this tab — retry with the lighter file or paste the transcript in the Text tab.');
     }
     if (e.code === 'model' || e.code === 'local_stt') {
       return L(lang,
-        `이 기기에서 받아쓰지 못했습니다: ${e.message} — 가벼운 모델로 다시 시도하거나 ‘텍스트’ 탭에 축어록을 붙여넣어 이어가세요.`,
-        `On-device transcription failed: ${e.message} — retry with the lighter model or paste the transcript in the Text tab.`);
+        `이 기기에서 글로 바꾸지 못했어요: ${e.message} — 가벼운 파일로 다시 시도하거나 ‘텍스트’ 탭에 축어록을 붙여넣어 이어가세요.`,
+        `On-device speech-to-text failed: ${e.message} — retry with the lighter file or paste the transcript in the Text tab.`);
     }
     if (e.code === 'stt_failed') {
       return L(lang,
-        `전사에 실패했습니다: ${e.message} — 잠시 뒤 다시 시도하거나, ‘텍스트’ 탭에 축어록을 붙여넣어 주세요.`,
-        `Transcription failed: ${e.message} — try again in a moment, or paste the transcript in the Text tab.`);
+        `글로 바꾸다 실패했어요: ${e.message} — 잠시 뒤 다시 시도하거나, ‘텍스트’ 탭에 축어록을 붙여넣어 주세요.`,
+        `Turning the audio into text failed: ${e.message} — try again in a moment, or paste the transcript in the Text tab.`);
     }
     if (e.code === 'chat_failed') {
       return L(lang,
@@ -1488,7 +1490,7 @@ function startLiveSpeech() {
   if (!speechAvailable()) {
     state.sttSpeech = false;
     state.liveNotice = L(lang,
-      '이 브라우저는 실시간 받아쓰기를 지원하지 않아요. 녹음은 그대로 되고, 마치면 이 기기에서 전사합니다.',
+      '이 브라우저는 실시간 받아쓰기를 지원하지 않아요. 녹음은 그대로 되고, 마치면 이 기기에서 글로 바꿉니다.',
       'This browser has no live dictation. Recording still works; the audio is transcribed on this device when you stop.');
     paintLiveNotice();
     return;
@@ -1512,8 +1514,8 @@ function startLiveSpeech() {
       onError: (code) => {
         rec.speechDead = true;
         state.liveNotice = L(lang,
-          '실시간 받아쓰기가 멈췄어요. 녹음은 계속되고, 마치면 이 기기에서 전사합니다.',
-          'Live dictation stopped. Recording continues; the audio will be transcribed on this device when you stop.');
+          '실시간 받아쓰기가 멈췄어요. 녹음은 계속되고, 마치면 이 기기에서 글로 바꿉니다.',
+          'Live dictation stopped. Recording continues; the audio will be turned into text on this device when you stop.');
         paintLiveNotice();
       },
     });
@@ -1526,16 +1528,16 @@ function startLiveSpeech() {
       if (!state.rec.active || state.rec.paused || rec.liveSegments.length) return;
       rec.speechDead = true;
       state.liveNotice = L(lang,
-        '실시간 받아쓰기가 응답하지 않아요. 녹음은 계속되고, 마치면 이 기기에서 전사합니다.',
-        'Live dictation is not responding. Recording continues; the audio will be transcribed on this device when you stop.');
+        '실시간 받아쓰기가 응답하지 않아요. 녹음은 계속되고, 마치면 이 기기에서 글로 바꿉니다.',
+        'Live dictation is not responding. Recording continues; the audio will be turned into text on this device when you stop.');
       paintLiveNotice();
     }, 8000);
   }
   if (!rec.speech) {
     state.sttSpeech = false;
     state.liveNotice = L(lang,
-      '실시간 받아쓰기를 시작하지 못했어요. 녹음은 계속되고, 마치면 이 기기에서 전사합니다.',
-      'Live dictation could not start. Recording continues and will be transcribed on this device.');
+      '실시간 받아쓰기를 시작하지 못했어요. 녹음은 계속되고, 마치면 이 기기에서 글로 바꿉니다.',
+      'Live dictation could not start. Recording continues and will be turned into text on this device.');
     paintLiveNotice();
   }
 }
@@ -1748,8 +1750,8 @@ function cancelRecording() {
   if (!state.rec || !state.rec.active) return;
   confirmDialog({
     title: L(lang, '녹음을 취소할까요?', 'Discard this recording?'),
-    body: L(lang, '지금까지 녹음한 내용을 버리고 처음으로 돌아갑니다. 저장되거나 전사되지 않아요.',
-      'The audio recorded so far is discarded and nothing is saved or transcribed.'),
+    body: L(lang, '지금까지 녹음한 내용을 버리고 처음으로 돌아갑니다. 저장되거나 글로 바뀌지 않아요.',
+      'The audio recorded so far is discarded and nothing is saved or turned into text.'),
     confirm: L(lang, '버리고 그만두기', 'Discard'),
     cancel: L(lang, '계속 녹음', 'Keep recording'),
     danger: true,
@@ -1895,8 +1897,8 @@ function dropPendingRecording() {
   if (!pendingRec && !state.pendingRec) return;
   confirmDialog({
     title: L(lang, '이 녹음을 버릴까요?', 'Discard this recording?'),
-    body: L(lang, '화면을 떠나며 멸춰 둔 녹음입니다. 버리면 전사하지 않고 메모리에서 지웝니다.',
-      'This is the recording that stopped when you left the screen. Discarding removes it from memory without transcribing.'),
+    body: L(lang, '화면을 떠나며 멸춰 둔 녹음입니다. 버리면 글로 바꾸지 않고 메모리에서 지웝니다.',
+      'This is the recording that stopped when you left the screen. Discarding removes it from memory without turning it into text.'),
     confirm: L(lang, '버리기', 'Discard'),
     cancel: t(lang, 'common.cancel'),
     danger: true,
@@ -2574,12 +2576,12 @@ document.addEventListener('click', (e) => {
         engineDecide('yes');
         if (state.settings) { state.settings.localSttSize = 'tiny'; saveSettings(state.settings); }
         engineDownload(state.lang, 'tiny');
-        toast(L(state.lang, '가벼운 모델(42MB)로 받습니다.', 'Downloading the lighter 42MB model.'), 'ok');
+        toast(L(state.lang, '가벼운 파일(42MB)로 받습니다.', 'Downloading the lighter 42MB file.'), 'ok');
       } else if (p1 === 'cancel') {
         engineCancel();
       } else if (p1 === 'clear') {
         engineClear();
-        toast(L(state.lang, '내려받은 모델을 지웠습니다. 필요하면 다시 받을 수 있어요.', 'The downloaded model was deleted. You can download it again any time.'), 'ok');
+        toast(L(state.lang, '받아 둔 파일을 지웠습니다. 필요하면 다시 받을 수 있어요.', 'The saved speech-to-text file was deleted. You can download it again any time.'), 'ok');
       } else if (p1 === 'later') {
         engineDecide('later');
         toast(L(state.lang, '나중에 설정에서 다시 받을 수 있어요.', 'You can download it later in settings.'), 'ok');
@@ -3407,9 +3409,9 @@ engineSubscribe((st) => {
     }
     if (!state.locked) render({ scroll: continueToFile ? 'top' : 'keep' });
     if (continueToFile) {
-      toast(L(state.lang, '전사 엔진을 받았어요. 파일을 골라 주세요.', 'The speech engine is ready — choose a file.'), 'ok');
+      toast(L(state.lang, '받아쓰기 준비를 마쳤어요. 파일을 골라 주세요.', 'Speech-to-text is ready — choose a file.'), 'ok');
     } else if (st.status === 'ready' && (was === 'downloading' || was === 'warming')) {
-      toast(L(state.lang, '전사 엔진 준비됐어요. 이제 파일을 올리면 바로 축어록이 나옵니다.', 'The speech engine is ready. Upload a file and the transcript appears right away.'), 'ok');
+      toast(L(state.lang, '받아쓰기 준비됐어요. 이제 파일을 올리면 바로 축어록이 나옵니다.', 'Speech-to-text is ready. Upload a file and the transcript appears right away.'), 'ok');
     }
     return;
   }

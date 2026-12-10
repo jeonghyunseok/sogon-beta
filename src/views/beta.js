@@ -107,7 +107,7 @@ export function betaModal(state) {
 
       <div class="note-box soft">
         <b>${icon('info', 'xs')} ${esc(L(lang, '베타라서 먼저 알려 드려요', 'What to know first'))}</b>
-        <p>${esc(L(lang, '음성은 이 브라우저에서 전사하고, 분석에는 가린 글만 보냅니다. 무료 AI가 막히면 이 기기에서 초안을 만듭니다.', 'Audio is transcribed in this browser; only redacted text goes out. If the free AI is unreachable, the draft is made on this device.'))}</p>
+        <p>${esc(L(lang, '음성은 이 브라우저에서 글로 바꾸고, 분석에는 가린 글만 보냅니다. 무료 AI가 막히면 이 기기에서 초안을 만듭니다.', 'Audio is turned into text in this browser; only redacted text goes out. If the free AI is unreachable, the draft is made on this device.'))}</p>
       </div>
     </div>
     <div class="m-foot">
