@@ -102,7 +102,6 @@ function letter(state, lang, value) {
     <div class="letter">
       ${ed(state, 'structured/letter', value || '', 'p letter-body')}
       <button class="btn ink" data-action="copy:letter">${icon('copy', 'sm')} ${esc(L(lang, '학부모에게 보낼 문구 복사', 'Copy the parent note'))}</button>
-      <p class="fhint">${esc(L(lang, '이름·학교·지역은 가린 채로 복사됩니다. 보내기 전에 한 번 더 확인하세요.', 'Copies with names, schools and districts redacted. Give it one more read before sending.'))}</p>
     </div>`;
 }
 

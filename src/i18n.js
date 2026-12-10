@@ -28,8 +28,8 @@ export const STR = {
   'mode.live': { ko: 'API 연결됨', en: 'API connected' },
   'mode.instant': { ko: '무료 AI', en: 'Free AI' },
   'mode.instantHint': {
-    ko: '회원가입·로그인·API 키 없이 바로 시작합니다. 음성은 이 기기에서 전사하고, 분석에는 개인정보를 가린 글만 무료 AI로 보냅니다(막히면 이 기기에서 초안).',
-    en: 'Start with no sign-up, no login and no API key. Audio is transcribed on this device; only redacted text goes to the free AI for analysis (drafted on-device if it is unreachable).',
+    ko: '로그인·키 없이 이 기기에서 전사하고, 가린 글만 무료 AI로 정리합니다.',
+    en: 'Transcribes on this device with no login or key; only redacted text is drafted by the free AI.',
   },
   'keyless.line': {
     ko: '녹음하면 바로 받아쓰고, API 키 없이 일지·개념화·기법 제안까지 정리됩니다.',
@@ -236,8 +236,8 @@ export const STR = {
   'settings.transport': { ko: 'AI 연결 방식', en: 'AI engine' },
   'settings.instant': { ko: '즉시 모드', en: 'Instant' },
   'settings.instantNote': {
-    ko: '기본값입니다. 회원가입·로그인·키 입력이 0번이고, 음성은 이 브라우저 안에서만 전사합니다. 분석은 개인정보를 가린 글만 무료 AI(Pollinations)로 보내며, 응답이 없으면 이 기기의 규칙 기반 엔진이 초안을 만듭니다.',
-    en: 'The default. No sign-up, login or key; audio is transcribed inside this browser. Only redacted text goes to the free AI (Pollinations) for analysis, and an on-device rule engine drafts it if that fails.',
+    ko: '로그인·키 없이 이 기기에서 전사하고, 가린 글만 무료 AI로 정리합니다.',
+    en: 'Transcribes on this device with no login or key; only redacted text goes to the free AI.',
   },
   'settings.advanced': { ko: '고급 연결 (내 키 · 자체 서버)', en: 'Advanced connection (my key · own server)' },
   'settings.advancedHint': {
@@ -260,8 +260,8 @@ export const STR = {
   'settings.engineCloudflare': { ko: '빠른정리 — Cloudflare Whisper (화자 미분리)', en: 'Fast note — Cloudflare Whisper (no diarization)' },
   'settings.engineOpenai': { ko: 'OpenAI — 기존 호환 (2027-02-26 종료 예정)', en: 'OpenAI — legacy (sunset 2027-02-26)' },
   'settings.engineHint': {
-    ko: '축어록은 화자를 나누고, 빠른정리는 일지·개념화용으로 화자 없이 빠르게 전사합니다. 키는 이 브라우저 금고에만 저장됩니다.',
-    en: 'The verbatim engine separates speakers; the fast engine transcribes without diarization for notes. Keys stay in this browser’s vault.',
+    ko: '축어록은 화자를 나누고, 빠른정리는 화자 없이 전사합니다.',
+    en: 'The verbatim engine separates speakers; the fast engine does not.',
   },
   'settings.deepgramKey': { ko: 'Deepgram API 키', en: 'Deepgram API key' },
   'settings.cfAccount': { ko: 'Cloudflare 계정 ID', en: 'Cloudflare account ID' },
@@ -279,19 +279,19 @@ export const STR = {
   'settings.testOk': { ko: '연결되었습니다. 이제 파일을 올리면 실제로 변환됩니다.', en: 'Connected. Uploads will now transcribe for real.' },
   'settings.testFail': { ko: '연결하지 못했습니다: {msg}', en: 'Could not connect: {msg}' },
   'settings.sandbox': {
-    ko: '이 화면(앱 안의 미니앱)은 외부 네트워크와 마이크가 막혀 있어 음성 인식·무료 AI를 쓸 수 없습니다. 이미 있는 축어록을 ‘텍스트’ 탭에 붙여넣으면 로그인 없이 일지·개념화까지 만들 수 있고, 같은 파일을 컴퓨터 브라우저에서 열거나 배포 주소로 접속하면 녹음·파일 전사까지 됩니다.',
-    en: 'This screen (a mini-app inside the app) has no network or microphone access, so speech recognition and the free AI are unavailable. Paste an existing transcript in the Text tab to draft the note with no login; open the same file in a desktop browser or use the deployed address for recording and file transcription.',
+    ko: '앱 안 화면은 외부 연결이 막혀 있어 음성 인식·무료 AI를 쓸 수 없습니다. 텍스트 탭은 그대로 동작합니다.',
+    en: 'This in-app screen blocks outside access, so speech recognition and the free AI are unavailable. The Text tab still works.',
   },
   'settings.dataNote': {
-    ko: '음성과 축어록은 서버에 저장하지 않습니다. 음성은 이 기기에서 전사하고, 텍스트 분석에는 항상 마스킹된 발화만 전송합니다(분석이 막히면 전송 없이 이 기기에서 초안).',
-    en: 'Audio and transcripts are never stored on a server. Audio is transcribed on this device, and text analysis always receives redacted turns only (if analysis is unreachable, the draft is made on-device with no upload).',
+    ko: '음성과 축어록은 서버에 저장하지 않습니다. 분석에는 가린 발화만 보냅니다.',
+    en: 'Audio and transcripts are never stored on a server. Analysis receives redacted turns only.',
   },
   'settings.saved': { ko: '설정을 저장했습니다.', en: 'Settings saved.' },
 
   'pii.title': { ko: '비식별화 사전', en: 'Redaction list' },
   'pii.sub': {
-    ko: '기본 규칙(전화·이메일·주민번호·카드·계좌) 위에, 이 회기에서 가려야 할 이름과 단어를 직접 추가하세요.',
-    en: 'On top of the built-in rules (phone, email, SSN, card, account), add any name or word that must be hidden.',
+    ko: '가릴 이름과 단어를 직접 추가하세요.',
+    en: 'Add any name or word that must be hidden.',
   },
   'pii.term': { ko: '가릴 단어', en: 'Word or name' },
   'pii.termPh': { ko: '예: 김서연, 한성물산, 판교', en: 'e.g. Sarah Kim, Northside Clinic' },
@@ -312,8 +312,8 @@ export const STR = {
 
   'audit.title': { ko: '전송 전 점검', en: 'Pre-flight audit' },
   'audit.sub': {
-    ko: '일지·사례개념화를 만들기 전에 마지막으로 확인해요. 여기서 못 가린 이름은 ‘비식별화 사전’에 넣으면 다음부터 자동으로 가려집니다.',
-    en: 'One last look before the note is drafted. Add any name that slipped through to your redaction list and it is hidden from then on.',
+    ko: '보내기 전에 마지막으로 확인하세요.',
+    en: 'One last look before sending.',
   },
   'audit.detected': { ko: '가린 항목', en: 'Redacted' },
   'audit.zero': { ko: '마스킹 완료 · 노출 0건', en: 'Redaction complete · 0 exposed' },
@@ -321,20 +321,20 @@ export const STR = {
   'audit.reveal': { ko: '가린 값 보기', en: 'Show redacted values' },
   'audit.hide': { ko: '가린 값 숨기기', en: 'Hide values' },
   'audit.audioNote': {
-    ko: '음성은 전사 단계에서 OpenAI로 전송되었습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
-    en: 'The audio was sent for transcription. Only the turns redacted as above are sent for text analysis.',
+    ko: '음성은 전사 단계에서 외부로 전송했습니다. 분석에는 가린 발화만 나갑니다.',
+    en: 'Audio was sent for transcription. Only the turns redacted above are sent for analysis.',
   },
   'audit.audioNoteLocal': {
-    ko: '음성은 이 기기 안에서만 전사되었고 기기 밖으로 나가지 않았습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
-    en: 'The audio was transcribed on this device and never left it. Only the turns redacted as above are sent for text analysis.',
+    ko: '음성은 이 기기 안에서만 전사했습니다. 분석에는 가린 발화만 나갑니다.',
+    en: 'Audio was transcribed on this device. Only the turns redacted above are sent for analysis.',
   },
   'audit.audioHold': {
-    ko: '전사에 쓴 원본 녹음은 이 탭의 메모리에만 있습니다. ‘원본 폐기’를 누르거나 새 회기를 시작하면 즉시 지워지고, 서버·디스크에는 남지 않습니다.',
-    en: 'The original recording used for transcription lives only in this tab’s memory. It is erased the moment you discard it or start a new session, and is never written to a server or disk.',
+    ko: '원본 녹음은 이 탭의 메모리에만 있습니다.',
+    en: 'The original recording lives only in this tab’s memory.',
   },
   'audit.audioNotePaste': {
-    ko: '녹음 없이 붙여넣은 글만으로 시작했습니다. 텍스트 분석에는 위 기준으로 마스킹된 발화만 나갑니다.',
-    en: 'This session started from pasted text, with no recording. Only the turns redacted as above are sent for text analysis.',
+    ko: '녹음 없이 붙여넣은 글로 시작했습니다.',
+    en: 'This session started from pasted text, with no recording.',
   },
   'audit.send': { ko: '이대로 일지 만들기', en: 'Draft the note' },
   'audit.skip': { ko: '축어록만 두기', en: 'Keep the transcript only' },
@@ -396,8 +396,8 @@ export const STR = {
 
   'plan.title': { ko: '요금제', en: 'Plans' },
   'plan.sub': {
-    ko: '회기 기록은 한 건씩 값을 매깁니다. 학기에 몰아 쓰면 10회권, 꾸준히 쓰면 월 구독.',
-    en: 'Pay per session, or subscribe if you document every week. Redaction and every note format are included in both.',
+    ko: '회기마다 값을 매기거나, 꾸준히 쓰면 월 구독.',
+    en: 'Pay per session, or subscribe if you document every week.',
   },
   'plan.free': { ko: '체험', en: 'Trial' },
   'plan.freeUnit': { ko: '2회기', en: '2 sessions' },
@@ -413,14 +413,14 @@ export const STR = {
   'plan.choose': { ko: '선택', en: 'Choose' },
   'plan.current': { ko: '현재', en: 'Current' },
   'plan.perSession': { ko: '회당', en: 'per session' },
-  'plan.note': { ko: '결제는 아직 연결되어 있지 않습니다. 이 화면은 가격 구조 확인용입니다.', en: 'Checkout is not connected yet; this screen shows the pricing structure.' },
+  'plan.note': { ko: '결제는 아직 연결되지 않았습니다.', en: 'Checkout is not connected yet.' },
 
   'toast.saved': { ko: '저장했습니다.', en: 'Saved.' },
   'toast.exported': { ko: '파일을 내려받았습니다.', en: 'File downloaded.' },
   'toast.maskedOn': { ko: '개인정보를 다시 가렸습니다.', en: 'Identifiers hidden again.' },
   'toast.maskedOff': { ko: '원문이 보입니다. 공유에 주의하세요.', en: 'Raw text shown. Take care when sharing.' },
   'toast.swapped': { ko: '화자를 바꿨습니다.', en: 'Speaker swapped.' },
-  'toast.copied': { ko: '복사했습니다 · Word·한글·메일에 그대로 붙여넣으면 됩니다.', en: 'Copied · paste it straight into Word, Hangul or an email.' },
+  'toast.copied': { ko: '복사했습니다.', en: 'Copied.' },
   'toast.deleted': { ko: '항목을 지웠습니다.', en: 'Item removed.' },
   'toast.sample': { ko: '샘플 회기를 열었어요. 실제 변환이 아니에요.', en: 'Sample opened — not a live transcription.' },
   'toast.consent': { ko: '동의 안내문을 복사했습니다.', en: 'Consent script copied.' },

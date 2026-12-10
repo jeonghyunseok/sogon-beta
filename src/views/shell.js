@@ -12,31 +12,23 @@ import { clientGroups, NO_CLIENT, clientLabel } from '../lib/clients.js';
 export function topbar(state) {
   const lang = state.lang;
   const m = modeConfig(state.mode);
-  const live = state.link === 'live';
-  const instant = live && (state.settings?.transport === 'instant' || !state.settings?.transport);
-  const chipLabel = instant ? t(lang, 'mode.instant') : live ? t(lang, 'mode.live') : t(lang, 'mode.demo');
-  const chipTitle = instant ? t(lang, 'mode.instantHint') : live ? t(lang, 'mode.live') : t(lang, 'mode.demoHint');
   return `
   <header class="top">
     <div class="top-l">
       <button class="brand" data-action="new" title="${esc(t(lang, 'nav.new'))}" aria-label="${esc(t(lang, 'app.brand'))}">
-        ${brandLockup({ lang, size: 30 })}
+        ${brandLockup({ lang, size: 30, sub: false })}
       </button>
     </div>
     <div class="top-r">
-      <button class="ibtn cl-top" data-action="client:open" title="${esc(L(lang, '내담자별 회기', 'Sessions by client'))}" aria-label="${esc(L(lang, '내담자별 회기', 'Sessions by client'))}">${icon('users')}</button>
-      <button class="mode-chip" data-action="modal:modes" title="${esc(L(lang, '기록 모드 바꾸기', 'Change record mode'))}">
+      <button class="ibtn cl-top" data-action="client:open" title="${esc(L(lang, '내담자 관리', 'Clients'))}" aria-label="${esc(L(lang, '내담자 관리', 'Clients'))}">${icon('users')}</button>
+      <button class="mode-chip" data-action="modal:modes" title="${esc(L(lang, '기록 모드', 'Record mode'))}">
         ${icon(m.icon, 'sm')}<span class="mc-t"><span class="mc-long">${esc(m.label[lang])}</span><span class="mc-short">${esc((m.shortLabel || m.label)[lang])}</span></span>${icon('chevron', 'xs')}
       </button>
-      <span class="chip ${live ? 'on' : ''}" data-action="modal:settings" title="${esc(chipTitle)}">
-        <span class="dot"></span>${esc(chipLabel)}
-      </span>
       <div class="lang" role="group" aria-label="Language">
         <button data-action="lang:ko" class="${lang === 'ko' ? 'on' : ''}" aria-pressed="${lang === 'ko'}">KR</button>
         <button data-action="lang:en" class="${lang === 'en' ? 'on' : ''}" aria-pressed="${lang === 'en'}">EN</button>
       </div>
-      <button class="ibtn" data-action="modal:settings" title="${esc(t(lang, 'nav.settings'))}" aria-label="${esc(t(lang, 'nav.settings'))}">${icon('gear')}</button>
-      <button class="ibtn only-sm" data-action="modal:menu" title="${esc(t(lang, 'nav.more'))}" aria-label="${esc(t(lang, 'nav.more'))}">${icon('more')}</button>
+      <button class="ibtn" data-action="modal:menu" title="${esc(t(lang, 'nav.more'))}" aria-label="${esc(t(lang, 'nav.more'))}">${icon('more')}</button>
     </div>
   </header>`;
 }

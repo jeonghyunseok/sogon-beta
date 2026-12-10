@@ -667,6 +667,7 @@ function confirmDialog({ title, body, confirm, cancel, danger, onOk }) {
 }
 
 function closeModal() {
+  fileAfterEngine = false;   // 모델 안내를 닫았으면 자동으로 파일 화면을 열지 않습니다.
   const ov = document.querySelector('.overlay');
   if (ov && !ov.classList.contains('closing')) {
     ov.classList.add('closing');
@@ -836,9 +837,9 @@ function startFromFile() {
   state.start = 'input';
   state.inputTab = 'file';
   state.consent = true;              // 동의 확인은 입력 카드에서 바로 해제할 수 있습니다
-  render({ scroll: 'top' });
   const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
   if (mini) {
+    render({ scroll: 'top' });
     // 앱 안 화면은 외부 네트워크가 막혀 있어 전사 모델을 받을 수 없습니다.
     // 파일을 고르게 하고 나서 실패시키지 않고, 할 수 있는 일을 먼저 알려 줍니다.
     const lang = state.lang;
@@ -854,6 +855,16 @@ function startFromFile() {
     render();
     return;
   }
+  // 파일 전사에는 이 기기 모델이 필요합니다. 아직 없으면 지금 이 자리에서 받게 하고,
+  // 다 받으면 바로 파일 화면으로 이어 줍니다(첫 화면에는 이 카드를 두지 않습니다).
+  const st = engineState();
+  if (st.status !== 'ready') {
+    fileAfterEngine = true;
+    state.modal = 'engine';
+    render({ scroll: 'keep' });
+    return;
+  }
+  render({ scroll: 'top' });
   const input = document.getElementById('file-input');
   if (input) input.click();
 }
@@ -1115,6 +1126,8 @@ function createFromPaste() {
 
 /** 받아쓰기 실패로 남은 녹음 — 엔진을 받은 뒤 이어서 다시 시도할 수 있게 이 탭 메모리에만 둡니다. */
 let retryAudio = null;
+/** 파일 올리기를 누른 뒤 모델을 받는 중이면, 다 받았을 때 파일 화면으로 이어 줍니다. */
+let fileAfterEngine = false;
 
 async function processAudio(blob, safeName, risky, resumeState, liveSegments, marks) {
   state.busy = true;
@@ -2702,6 +2715,13 @@ document.addEventListener('click', (e) => {
       }
       break;
     case 'pick':
+      // 모델이 아직 없으면 파일을 고르기 전에 이 자리에서 받게 합니다.
+      if (!(typeof window !== 'undefined' && window.__SG_MINI__) && engineState().status !== 'ready') {
+        fileAfterEngine = true;
+        state.modal = 'engine';
+        render({ scroll: 'keep' });
+        break;
+      }
       document.getElementById('file-input')?.click();
       break;
     default:
@@ -3207,9 +3227,21 @@ engineSubscribe((st) => {
     const was = engineStatusSeen;
     engineStatusSeen = st.status;
     enginePaintAt = Date.now();
-    if (!state.locked) render({ scroll: 'keep' });
-    // 내려받기가 끝나면 카드가 사라지므로, 끝났다는 것을 한 줄로 알려 줍니다.
-    if (st.status === 'ready' && (was === 'downloading' || was === 'warming')) {
+    // 파일 올리기를 눌러 모델을 받던 중이면, 다 받은 순간 파일 화면으로 이어 줍니다.
+    const continueToFile = st.status === 'ready' && fileAfterEngine && state.modal === 'engine'
+      && (was === 'downloading' || was === 'warming');
+    if (continueToFile) {
+      fileAfterEngine = false;
+      state.modal = null;
+      state.view = 'work';
+      state.start = 'input';
+      state.inputTab = 'file';
+      state.consent = true;
+    }
+    if (!state.locked) render({ scroll: continueToFile ? 'top' : 'keep' });
+    if (continueToFile) {
+      toast(L(state.lang, '전사 엔진을 받았어요. 파일을 골라 주세요.', 'The speech engine is ready — choose a file.'), 'ok');
+    } else if (st.status === 'ready' && (was === 'downloading' || was === 'warming')) {
       toast(L(state.lang, '전사 엔진 준비됐어요. 이제 파일을 올리면 바로 축어록이 나옵니다.', 'The speech engine is ready. Upload a file and the transcript appears right away.'), 'ok');
     }
     return;

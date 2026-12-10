@@ -9,12 +9,10 @@ import { coachPanel } from './coach.js';
 import { researchSummary, researchAnalysis, researchProbes, researchPrint } from './research.js';
 import { structuredPanel, structuredPrint } from './structured.js';
 import { ed, addBtn, delBtn, mSeg, rowEditBtn } from './fields.js';
-import { artSheet } from '../lib/art.js';
 import { HOTLINES, SAFETY_CHECKLIST } from '../lib/crisis.js';
 import { legalFooter } from './beta.js';
-import { installHintHidden } from '../lib/beta.js';
 import { clientStrip, clientBar } from './clients.js';
-import { engineCard, engineInline } from './engine.js';
+import { engineInline } from './engine.js';
 import { BRAND } from '../lib/brand.js';
 
 
@@ -23,32 +21,27 @@ const speakerKey = (sp) => (sp === 'k' || sp === 'c' || sp === 'u' ? sp : 'x');
 
 /* ── 첫 화면: 대화형 시작 ───────────────────────────────── */
 
+/**
+ * 첫 화면 — 세 덩이만 둡니다: 내담자 카드 줄 · 주 행동 · 법적 푸터.
+ * 설명 문구는 화면에 두지 않습니다. 필요한 안내는 그 동작을 눌렀을 때 나옵니다.
+ */
 export function onboarding(state) {
   const lang = state.lang;
   const m = modeConfig(state.mode);
-  const recent = (state.sessions || []).slice(0, 4);
+  const recent = (state.sessions || []).slice(0, 3);
   // 앱 안의 화면(미니앱)은 마이크가 막히고 외부 CDN(전사 모델)도 차단됩니다.
   const mini = !!(typeof window !== 'undefined' && window.__SG_MINI__);
-  const micOk = !!(typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
   const primaryLabel = mini
     ? L(lang, '텍스트로 시작', 'Start with text')
-    : micOk
-      ? L(lang, '녹음 시작', 'Start recording')
-      : L(lang, '녹음 시작', 'Start recording');
+    : L(lang, '녹음 시작', 'Start recording');
+  const first = !(state.sessions || []).length;
 
   return `
   <section class="start">
     <div class="start-inner">
       <header class="start-head">
         <h1>${esc(m.start.h1[lang])} ${esc(m.start.h1b[lang])}</h1>
-        <p class="start-sub">${esc(m.start.sub[lang])}</p>
       </header>
-
-      <div class="start-meta">
-        <button class="mode-inline" data-action="modal:modes">
-          <b>${esc(m.name[lang])}</b>${icon('chevron', 'xs')}
-        </button>
-      </div>
 
       ${clientStrip(state)}
 
@@ -57,7 +50,7 @@ export function onboarding(state) {
           ${icon(mini ? 'doc' : 'mic', 'lg')}<span>${esc(primaryLabel)}</span>
         </button>
         ${mini ? `<a class="act link-act" href="${esc(BRAND.url)}" target="_blank" rel="noopener">
-          ${icon('mic', 'sm')}<span>${esc(L(lang, '녹음은 브라우저에서 — 열기', 'Record in the browser — open it'))}</span>
+          ${icon('mic', 'sm')}<span>${esc(L(lang, '브라우저에서 녹음하기', 'Record in the browser'))}</span>
         </a>` : ''}
         <div class="act-row">
           <button class="act" data-action="start:file">
@@ -67,34 +60,19 @@ export function onboarding(state) {
             ${icon('doc', 'sm')}<span>${esc(L(lang, '텍스트 붙여넣기', 'Paste text'))}</span>
           </button>
         </div>
-        <button class="act-quiet" data-action="start:sample">
-          ${esc(L(lang, '샘플 회기로 먼저 보기', 'See a sample session'))}
-        </button>
+        ${first ? `<button class="act-quiet" data-action="start:sample">
+          ${esc(L(lang, '샘플 회기 보기', 'See a sample session'))}
+        </button>` : ''}
       </div>
 
-      ${engineCard(state)}
-
       ${recent.length ? `<div class="start-recent">
-        <div class="list-label"><span>${esc(t(lang, 'nav.sessions'))}</span><em>${(state.sessions || []).length}</em></div>
-        ${recent.slice(0, 3).map((s) => `<button class="r-item r-one" data-action="open:${esc(s.id)}">
-          <b>${esc(s.client?.label || '')}</b>
+        <div class="start-recent-h">${esc(L(lang, '최근 회기', 'Recent'))}</div>
+        ${recent.map((s) => `<button class="r-item r-one" data-action="open:${esc(s.id)}">
+          <b>${esc(s.client?.label || esc(L(lang, '미분류', 'Unassigned')))}</b>
           <span class="r-meta">${esc(formatDate(s.date, lang))} · ${esc(s.durationLabel || '')}</span>
           <em class="r-no">${esc(modeConfig(s.mode).unit[lang])} ${s.sessionNo}</em>
         </button>`).join('')}
       </div>` : ''}
-
-      <nav class="start-foot" aria-label="${esc(L(lang, '안내', 'More'))}">
-        <div class="foot-grp">
-          <button class="link" data-action="share">${esc(L(lang, '동료에게 링크 보내기', 'Send the link to a colleague'))}</button>
-          ${installHintHidden() ? '' : `<button class="link" data-action="modal:install">${esc(L(lang, '앱으로 설치', 'Install app'))}</button>`}
-          <button class="link" data-action="modal:contact">${esc(L(lang, '도입 · 제휴', 'Pilot & partnership'))}</button>
-        </div>
-        <div class="foot-grp quiet">
-          <button class="link" data-action="start:advanced">${esc(L(lang, '직접 설정', 'Set up manually'))}</button>
-          <button class="link" data-action="modal:consent">${esc(L(lang, '동의 안내문', 'Consent script'))}</button>
-          <button class="link" data-action="modal:security">${esc(L(lang, '보안', 'Security'))}</button>
-        </div>
-      </nav>
 
       ${legalFooter(state)}
     </div>
@@ -199,7 +177,6 @@ export function workbench(state) {
               <label class="paste-label" for="paste-text">${esc(L(lang, '이미 있는 축어록이나 메모를 붙여넣으세요', 'Paste a transcript or notes you already have'))}</label>
               <textarea id="paste-text" rows="8" placeholder="${esc(L(lang, '한 줄에 한 발화씩. 화자와 시간을 앞에 적으면 그대로 살립니다.\n예) 00:12 상담자: 지난주는 어떠셨어요?\n    00:20 내담자: 계속 잠을 못 잤어요.', 'One turn per line. Speaker and time at the start are kept.\n00:12 Counselor: How was last week?\n00:20 Client: I still could not sleep.'))}"></textarea>
               <div class="paste-row">
-                <p class="hint">${esc(L(lang, '화자와 시간이 있으면 그대로 살립니다.', 'Speaker and time are kept when present.'))}</p>
                 <button class="btn ink" data-action="paste:create">${esc(L(lang, '이 텍스트로 시작', 'Start from this text'))}</button>
               </div>
             </div>`
@@ -212,15 +189,13 @@ export function workbench(state) {
                 </button>`
               )
               .join('')}
-            <p class="hint">${esc(t(lang, 'wb.sample.hint'))}</p>
           </div>`;
 
   return `
   <section class="work">
     <div class="work-head">
-      <button class="mini back" data-action="start:back">${icon('left', 'xs')} ${esc(L(lang, '처음으로', 'Back to start'))}</button>
+      <button class="mini back" data-action="start:back">${icon('left', 'xs')} ${esc(L(lang, '처음으로', 'Back'))}</button>
       <h1>${esc(m.name[lang])}</h1>
-      <p>${esc(t(lang, 'wb.subtitle'))}</p>
     </div>
 
     <div class="card input-card">
@@ -243,18 +218,6 @@ export function workbench(state) {
         <button class="mini" data-action="modal:consent">${icon('copy', 'xs')} ${esc(t(lang, 'wb.consent.copy'))}</button>
       </div>
       ${state.busy ? `<div class="busy"><span class="spin"></span><span>${esc(state.busyLabel || '')}</span></div>` : ''}
-    </div>
-
-    <div class="sheet empty">
-      <div class="empty-mark">${artSheet(84)}</div>
-      <h2>${esc(t(lang, 'wb.empty.title'))}</h2>
-      <p>${esc(t(lang, 'wb.empty.body'))}</p>
-      <ul class="empty-list">
-        <li><span>01</span>${esc(t(lang, 'wb.empty.f1'))}</li>
-        <li><span>02</span>${esc(t(lang, 'wb.empty.f2'))}</li>
-        <li><span>03</span>${esc(t(lang, 'wb.empty.f3'))}</li>
-      </ul>
-      <p class="empty-hint">${esc(noKey ? t(lang, 'wb.empty.hint') : L(lang, '녹음을 넣으면 이 자리에 축어록이 열립니다.', 'Add a recording and the verbatim opens right here.'))}</p>
     </div>
   </section>`;
 }
@@ -341,19 +304,16 @@ function securityBar(state) {
     <span class="sb ${live ? 'send-on' : 'send-off'}" title="${esc(L(lang, '텍스트 분석에는 마스킹된 발화만 나갑니다.', 'Only redacted turns leave for analysis.'))}">
       ${icon(live ? 'shield' : 'eyeOff', 'xs')}
       <span class="sb-long">${esc(live
-        ? L(lang, '외부 전송 허용 · 마스킹된 텍스트만', 'Outbound allowed · redacted text only')
-        : L(lang, '외부 전송 차단 · 샘플 모드', 'Outbound blocked · sample mode'))}</span>
+        ? L(lang, '외부 전송 허용', 'Outbound on')
+        : L(lang, '외부 전송 차단', 'Outbound off'))}</span>
       <span class="sb-short">${esc(live ? L(lang, '전송 허용', 'Outbound on') : L(lang, '전송 차단', 'Outbound off'))}</span>
     </span>
     <span class="sb sb-storage ${enc.weak ? 'warn' : 'ok'}">
       ${icon('lock', 'xs')} ${esc(enc.weak
-        ? L(lang, '보관: 난독화(구형 브라우저)', 'Storage: obfuscated (legacy browser)')
-        : L(lang, '보관: AES-GCM 암호화', 'Storage: AES-GCM encrypted'))}
+        ? L(lang, '보관: 난독화', 'Storage: obfuscated')
+        : L(lang, 'AES-GCM 암호화', 'AES-GCM encrypted'))}
     </span>
     <span class="sb" id="lock-cd">${icon('clock', 'xs')} <span data-lock-cd>${esc(label)}</span></span>
-    <span class="grow"></span>
-    <button class="mini sb-audit" data-action="modal:audit">${icon('search', 'xs')}<span class="lbl">${esc(t(lang, 'toolbar.audit'))}</span></button>
-    <button class="mini hide-sm" data-action="lock">${icon('lock', 'xs')} ${esc(t(lang, 'sec.lockNow'))}</button>
   </div>`;
 }
 
@@ -624,7 +584,7 @@ function verbatim(state) {
         <span>${codes.length ? `${codes.length} ${esc(L(lang, '코드', 'codes'))}` : `${used.length} ${esc(L(lang, '기법', 'techniques'))}`}</span>
       </div>
     </header>
-    <p class="doc-hint">${esc(t(lang, 'toolbar.editHint'))}</p>
+    <p class="doc-hint" hidden></p>
     <ol class="turns">${rows}</ol>
     <div class="doc-end">— ${esc(L(lang, '축어록 끝', 'end of transcript'))} —</div>
   </article>`;

@@ -102,7 +102,6 @@ export function researchAnalysis(state) {
       <div>
         <div class="doc-kicker">${esc(L(lang, '질적 분석 · 범주화 초안', 'Qualitative analysis · category draft'))}</div>
         ${ed(state, 'research/categories/headline', c.headline || '', 'doc-h2')}
-        <div class="doc-meta">${esc(L(lang, '근거이론 · 현상학 기반 초안 — 연구자의 판단으로 확정하세요.', 'Grounded theory / phenomenology draft — final judgment is the researcher’s.'))}</div>
       </div>
       <span class="tag draft">${esc(t(lang, 'concept.draft'))}</span>
     </header>
@@ -123,7 +122,6 @@ export function researchProbes(state) {
       <div>
         <div class="doc-kicker">${esc(L(lang, '후속 인터뷰 · 탐침 질문', 'Next interview · probing questions'))}</div>
         <h2>${esc(L(lang, '다음 인터뷰에서 물을 것', 'What to ask next round'))}</h2>
-        <div class="doc-meta">${esc(L(lang, '테마의 공백을 메우는 열린 질문입니다. 그대로 읽지 말고 연구자의 말로 다듬어 쓰세요.', 'Open questions that fill a gap in the themes. Rewrite them in your own voice before asking.'))}</div>
       </div>
       <span class="tag draft">${esc(L(lang, '초안', 'Draft'))}</span>
     </header>
@@ -147,7 +145,6 @@ export function researchProbes(state) {
         <button class="btn ink" data-action="probe:ask">${esc(L(lang, '질문 제안', 'Suggest'))}</button>
         <button class="mini" data-action="probe:more">${icon('refresh', 'xs')} ${esc(L(lang, '더', 'More'))}</button>
       </div>
-      <p class="fhint">${esc(L(lang, '무료 AI·내 키가 연결되어 있으면 테마와 축어록을 읽고 더 구체적인 질문을 만듭니다(마스킹된 발화만 전송).', 'With the free AI or your key, it reads the themes and transcript for more specific questions (redacted turns only).'))}</p>
       ${p.loading ? `<div class="coach-loading"><span class="spin"></span><span>${esc(L(lang, '질문을 다시 고르는 중…', 'Picking new questions…'))}</span></div>` : ''}
       ${p.error ? `<div class="note-box soft"><b>${icon('info', 'xs')} ${esc(L(lang, '초안으로 대신했습니다', 'Used a local draft instead'))}</b><p>${esc(p.error)}</p></div>` : ''}
     </div>

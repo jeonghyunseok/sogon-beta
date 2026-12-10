@@ -57,7 +57,6 @@ export function coachPanel(state) {
       <div>
         <div class="doc-kicker">${esc(L(lang, '상담 기법 제안', 'Suggested techniques'))}</div>
         <h2>${esc(L(lang, '다음 회기에 써볼 장면', 'What to try next session'))}</h2>
-        <div class="doc-meta">${esc(L(lang, '축어록에서 읽은 근거 · 제안은 초안입니다. 상담자의 판단이 먼저입니다.', 'Grounded in this transcript · these are drafts; your clinical judgment comes first.'))}</div>
       </div>
       <span class="tag draft">${esc(L(lang, '제안', 'Draft'))}</span>
     </header>
@@ -82,7 +81,6 @@ export function coachPanel(state) {
         <input id="coach-input" type="text" value="${esc(co.note || '')}" placeholder="${esc(L(lang, '상황 한 줄 (예: “모르겠다”만 반복)', 'Situation in a line (e.g. “I don’t know”)'))}" spellcheck="false">
         <button class="btn ink" data-action="coach:ask">${esc(L(lang, '제안받기', 'Suggest'))}</button>
       </div>
-      <p class="fhint">${esc(L(lang, '무료 AI가 응답하면 이 장면을 읽고 더 구체적으로 제안합니다. 막히면 위 기법 사전에서 고릅니다(마스킹된 발화만 전송).', 'When the free AI answers it reads this focus for a sharper suggestion; otherwise it picks from the technique library above (redacted turns only).'))}</p>
     </div>
   </article>`;
 }

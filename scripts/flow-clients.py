@@ -49,7 +49,13 @@ async def open_sample(page, mode):
     await page.wait_for_timeout(250)
     await page.click(f'[data-action="mode:{mode}"]')
     await page.wait_for_timeout(450)
-    await page.click('[data-action="start:sample"]')
+    # v0.9.16 — 샘플은 첫 화면(회기가 없을 때) 또는 ... 메뉴에서 엽니다.
+    if await page.locator('.start [data-action="start:sample"]').count():
+        await page.click('.start [data-action="start:sample"]')
+    else:
+        await page.click('.top-r [data-action="modal:menu"]')
+        await page.wait_for_timeout(350)
+        await page.click('.modal [data-action="start:sample"]')
     await page.wait_for_timeout(800)
 
 

@@ -26,34 +26,34 @@ function sessionRow(s, lang, mode, activeId) {
   </button>`;
 }
 
-/* ── 첫 화면: 이번 회기 내담자 ─────────────────────────────── */
+/* ── 첫 화면: 이번 회기 내담자 — 카드 한 줄(많으면 가로 스크롤) ───── */
 
 export function clientStrip(state) {
   const lang = state.lang;
   const mode = state.mode;
   const groups = clientGroups(state.sessions, state.clients).filter((g) => g.key !== NO_CLIENT);
   const active = state.activeClient || '';
-  const activeGroup = groups.find((g) => g.key === active);
-  const nextNo = activeGroup ? activeGroup.count + 1 : 0;
-  const hint = activeGroup
-    ? L(lang, `${activeGroup.label} · ${nextNo}${unit(lang, mode)}로 저장됩니다`, `Saved as ${activeGroup.label} · session ${nextNo}`)
-    : L(lang, '미분류로 저장돼요 · 나중에 바꿀 수 있어요', 'Saved as unassigned — change it later');
+  const noneCount = (state.sessions || []).filter((s) => sessionClientKey(s) === NO_CLIENT).length;
 
-  const chips = groups.slice(0, 6).map((g) => `<button class="cl-chip ${g.key === active ? 'on' : ''}" data-action="client:pick:${encodeURIComponent(g.key)}">
-      <b>${esc(g.label || suggestName(groups.indexOf(g) + 1))}</b><em>${g.count}</em>
-    </button>`).join('');
+  const card = (g, i) => `<button class="cl-tile ${g.key === active ? 'on' : ''}" data-action="client:pick:${encodeURIComponent(g.key)}">
+      <span class="cl-av">${esc((g.label || suggestName(i + 1)).slice(0, 1))}</span>
+      <b>${esc(g.label || suggestName(i + 1))}</b>
+      <em>${g.count ? `${g.count}${esc(unit(lang, mode))}` : ''}</em>
+    </button>`;
 
   return `<div class="cl-strip" data-clients>
-    <div class="cl-strip-h">
-      <span class="cl-lbl">${icon('users', 'xs')}${esc(clientLabel(mode, lang))}</span>
-      <span class="cl-hint">${esc(L(lang, '가명·이니셜로 적어 주세요', 'Use a pseudonym or initials'))}</span>
+    <div class="cl-strip-row" role="group" aria-label="${esc(clientLabel(mode, lang))}">
+      ${noneCount ? `<button class="cl-tile none ${active ? '' : 'on'}" data-action="client:pick:${encodeURIComponent(NO_CLIENT)}">
+        <span class="cl-av">?</span>
+        <b>${esc(noneLabel(lang))}</b>
+        <em>${noneCount ? `${noneCount}${esc(unit(lang, mode))}` : ''}</em>
+      </button>` : ''}
+      ${groups.map(card).join('')}
+      <button class="cl-tile add" data-action="client:open">
+        <span class="cl-av">${icon('plus', 'sm')}</span>
+        <b>${esc(L(lang, `새 ${clientLabel(mode, lang)}`, 'New client'))}</b>
+      </button>
     </div>
-    <div class="cl-strip-row">
-      ${chips}
-      ${active ? '' : `<button class="cl-chip on dashed" data-action="client:pick:${encodeURIComponent(NO_CLIENT)}">${esc(noneLabel(lang))}</button>`}
-      <button class="cl-chip add" data-action="client:open">${icon('plus', 'xs')} ${esc(L(lang, `새 ${clientLabel(mode, lang)}`, 'New client'))}</button>
-    </div>
-    <p class="cl-note">${esc(hint)}</p>
   </div>`;
 }
 
@@ -138,9 +138,7 @@ export function clientsModal(state) {
   </section>`).join('');
 
   const body = `
-    ${head(lang, L(lang, `${clientLabel(mode, lang)}별 회기`, `Sessions by ${clientLabel(mode, lang).toLowerCase()}`),
-      L(lang, `회기를 만들 때 ${clientLabel(mode, lang)}를 고르면 1·2·3회기로 차례로 쌓입니다. 가명·이니셜이면 충분해요 — 기록은 이 브라우저에만 남습니다.`,
-        'Pick a client when you start a session and it stacks up as session 1, 2, 3. A pseudonym is enough — records stay in this browser.'))}
+    ${head(lang, L(lang, `${clientLabel(mode, lang)}별 회기`, `Sessions by ${clientLabel(mode, lang).toLowerCase()}`), '')}
     <div class="m-body cl-body">
       ${assignMode ? `<p class="cl-now">${icon('swap', 'xs')} ${esc(L(lang, `지금 ${state.session.client && state.session.client.label ? state.session.client.label : '미분류'} · ${Number(state.session.sessionNo) || 1}${unit(lang, state.session.mode || mode)} — 옮길 ${clientLabel(mode, lang)}를 고르세요`, `Now ${state.session.client && state.session.client.label ? state.session.client.label : 'unassigned'} · session ${Number(state.session.sessionNo) || 1} — pick the client to move it to`))}</p>` : ''}
       ${total > 1 ? `<div class="cl-search">
@@ -157,7 +155,6 @@ export function clientsModal(state) {
             placeholder="${esc(L(lang, `가명·이니셜 (예: ${nextSuggestion})`, `Pseudonym or initials (e.g. ${nextSuggestion})`))}" />
           <button class="btn ink" data-action="client:create">${icon('plus', 'xs')} ${esc(L(lang, '추가', 'Add'))}</button>
         </div>
-        <p class="fhint">${esc(L(lang, '실명 대신 가명을 쓰면 축어록·일지·내보내기까지 같은 이름으로 정리됩니다.', 'A pseudonym carries through the verbatim, the note and every export.'))}</p>
       </div>
 
       ${rows || `<p class="cl-empty">${esc(L(lang, `아직 ${clientLabel(mode, lang)}가 없습니다. 위에 가명을 하나 적으면 첫 회기가 그 이름으로 쌓입니다.`, `No ${clientLabel(mode, lang).toLowerCase()} yet. Add a name above and your first session will stack under it.`))}</p>`}
@@ -171,7 +168,7 @@ export function clientsModal(state) {
         ${none && none.sessions.length ? `<div class="cl-list">${none.sessions.map((s) => sessionRow(s, lang, mode, state.session && state.session.id)).join('')}</div>` : ''}
       </section>` : ''}
 
-      <p class="cl-save">${icon('lock', 'xs')} ${esc(L(lang, '이 목록은 이 브라우저의 이 탭에만 있습니다 · PIN·패닉 와이프로 함께 지워집니다', 'This list lives only in this tab · cleared with PIN lock and panic wipe'))}</p>
+      <p class="cl-save">${icon('lock', 'xs')} ${esc(L(lang, '이 브라우저에만 저장됩니다', 'Saved in this browser only'))}</p>
     </div>
     <div class="m-foot">
       <span class="grow"></span>

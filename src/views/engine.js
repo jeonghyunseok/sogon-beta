@@ -30,8 +30,8 @@ const title = (lang, st) => {
   if (st.status === 'checking') return L(lang, '엔진 확인 중', 'Checking the engine');
   if (st.status === 'downloading') return L(lang, '엔진 내려받는 중', 'Downloading the engine');
   if (st.status === 'error') return L(lang, '엔진을 받지 못했어요(녹음과 정리는 그대로 됩니다)', 'The engine could not be downloaded (recording and drafting still work)');
-  if (st.decision === 'later') return L(lang, '파일 전사 엔진은 아직 안 받았어요(선택)', 'File engine not downloaded yet (optional)');
-  return L(lang, '파일 전사 모델', 'File transcription model');
+  if (st.decision === 'later') return L(lang, '아직 받지 않았어요', 'Not downloaded yet');
+  return L(lang, '파일 전사 모델이 필요해요', 'A model is needed for file uploads');
 };
 
 const errorText = (lang, st) => {
@@ -171,8 +171,7 @@ export function engineBody(state) {
   const model = modelFor(st.size === 'tiny' ? 'tiny' : 'base');
   const rows = [
     [L(lang, '모델', 'Model'), st.size === 'tiny' ? 'Whisper tiny · 42MB' : 'Whisper base · 76MB'],
-    [L(lang, '어디에 쓰나요', 'What for'), L(lang, '녹음 파일(mp3·m4a·wav)을 이 기기 안에서 축어록으로 바꿉니다.', 'Turns uploaded audio (mp3, m4a, wav) into a transcript on this device.')],
-    [L(lang, '음성은 어디로 가나요', 'Where audio goes'), L(lang, '내려받은 뒤에는 기기 밖으로 나가지 않습니다. 받을 때도 모델 파일만 받습니다.', 'After the download, audio never leaves the device. Only the model file is fetched.')],
+    [L(lang, '음성은 어디로 가나요', 'Where audio goes'), L(lang, '내려받은 뒤에는 기기 밖으로 나가지 않습니다.', 'After the download, audio never leaves the device.')],
   ];
   return `
     <div class="m-body">
@@ -201,7 +200,6 @@ export function engineBody(state) {
       </div>
       <dl class="engine-facts">
         ${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
-        <div><dt>${esc(L(lang, '받는 파일', 'Files'))}</dt><dd>${esc(L(lang, '설정·토크나이저 5개 + encoder·decoder 모델 2개', '5 settings/tokenizer files + encoder and decoder models'))}</dd></div>
       </dl>
       ${st.status === 'ready' ? `<button class="mini es-clear" data-action="engine:clear">${esc(L(lang, '내려받은 모델 지우기(저장 공간 회수)', 'Delete the downloaded model (frees space)'))}</button>` : ''}
     </div>`;
@@ -210,8 +208,7 @@ export function engineBody(state) {
 export function engineHead(lang) {
   return `<div class="m-head">
     <div>
-      <h2>${esc(L(lang, '이 기기 전사 엔진', 'On-device speech engine'))}</h2>
-      <p>${esc(L(lang, '파일 전사에 쓰는 음성 인식 모델을 미리 받아 둡니다.', 'Pre-download the speech model used for file uploads.'))}</p>
+      <h2>${esc(L(lang, '전사 엔진', 'Speech engine'))}</h2>
     </div>
     <button class="ibtn" data-action="modal:close" aria-label="${esc(L(lang, '닫기', 'Close'))}">${icon('x')}</button>
   </div>`;

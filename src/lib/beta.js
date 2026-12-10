@@ -14,7 +14,7 @@
  */
 
 export const BETA = {
-  version: '0.9.15',
+  version: '0.9.16',
   label: 'Open Beta',
   since: '2026-12-08',
   freeRuns: 3,
@@ -114,13 +114,11 @@ export function installSteps(lang = 'ko') {
           'Safari로 이 페이지를 엽니다.',
           '아래 공유 버튼(네모 위 화살표)을 누릅니다.',
           '"홈 화면에 추가"를 고르고 이름을 확인합니다.',
-          '홈 화면의 소곤 아이콘으로 열면 주소창 없이 실행됩니다.',
         ]
       : [
           'Open this page in Safari.',
           'Tap the Share button (square with an arrow).',
           'Choose "Add to Home Screen" and confirm the name.',
-          'Open Sogon from the Home Screen to run it without the address bar.',
         ];
   }
   if (android) {
@@ -129,13 +127,11 @@ export function installSteps(lang = 'ko') {
           'Chrome으로 이 페이지를 엽니다.',
           '오른쪽 위 ⋮ 메뉴를 누릅니다.',
           '"앱 설치" 또는 "홈 화면에 추가"를 고릅니다.',
-          '설치된 소곤을 열면 주소창 없이 실행됩니다.',
         ]
       : [
           'Open this page in Chrome.',
           'Tap the ⋮ menu at the top right.',
           'Choose "Install app" or "Add to Home screen".',
-          'Open the installed Sogon to run it without the address bar.',
         ];
   }
   return ko
@@ -143,12 +139,10 @@ export function installSteps(lang = 'ko') {
         'Chrome 또는 Edge로 이 페이지를 엽니다.',
         '주소창 오른쪽의 설치 아이콘(모니터 + 화살표)을 누릅니다.',
         '또는 ⋮ 메뉴 → "소곤 설치"를 고릅니다.',
-        '설치하면 바탕화면·시작 메뉴에서 바로 열리고, 오프라인에서도 화면이 뜹니다.',
       ]
     : [
         'Open this page in Chrome or Edge.',
         'Click the install icon at the right of the address bar.',
         'Or open the ⋮ menu and choose "Install Sogon".',
-        'It then opens from your desktop or Start menu, and the shell still loads offline.',
       ];
 }

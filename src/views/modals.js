@@ -8,6 +8,7 @@ import { MODES, MODE_IDS, modeConfig } from '../lib/modes.js';
 import { availableFormats } from '../model.js';
 import { CONTACT_TYPES, SCALES, typeLabel, buildInquiry, issueUrl, mailtoUrl, OPERATOR_EMAIL } from '../lib/contact.js';
 import { betaModal, installModal, legalModal, legalFooter } from './beta.js';
+import { installHintHidden } from '../lib/beta.js';
 import { clientsModal } from './clients.js';
 import { engineBody, engineHead, engineSettingRow } from './engine.js';
 
@@ -77,10 +78,9 @@ function modesModal(state, lang) {
   }).join('');
 
   const body = `
-    ${head(lang, L(lang, '기록 모드', 'Record mode'), L(lang, '모드를 바꾸면 첫 화면·샘플·결과 탭과 AI 프롬프트가 함께 바뀝니다.', 'Switch to the mode that fits the work: the start screen, samples, result tabs and AI prompt all change with it.'))}
+    ${head(lang, L(lang, '기록 모드', 'Record mode'), '')}
     <div class="m-body">
       <div class="mode-list" role="radiogroup" aria-label="${esc(L(lang, '기록 모드', 'Record mode'))}">${rows}</div>
-      <p class="fhint">${esc(L(lang, '진행 중인 기록도 선택한 모드의 결과 구조로 바뀝니다. 상담 모드의 일지 데이터는 지워지지 않고 그대로 보관됩니다.', 'An open record switches to the chosen structure. Data from other modes is kept, not deleted.'))}</p>
     </div>
     <div class="m-foot">
       <span class="grow"></span>
@@ -105,7 +105,7 @@ function settingsModal(state, lang) {
   const fmts = availableFormats(lang);
   const themeDark = s.theme === 'dark';
   const body = `
-    ${head(lang, t(lang, 'settings.title'), t(lang, 'settings.sub'))}
+    ${head(lang, t(lang, 'settings.title'), '')}
     <div class="m-body">
       <div class="sub"><span>${esc(L(lang, '화면', 'Appearance'))}</span></div>
       <div class="two">
@@ -160,7 +160,6 @@ function settingsModal(state, lang) {
         <details class="adv" id="adv-conn" ${instant ? '' : 'open'}>
           <summary>${esc(t(lang, 'settings.advanced'))}</summary>
           <div class="adv-body">
-            <p class="fhint">${esc(t(lang, 'settings.advancedHint'))}</p>
             <div class="seg wide three">
               <button class="${instant ? 'on' : ''}" data-action="set:transport:instant">${esc(t(lang, 'settings.instant'))}</button>
               <button class="${s.transport === 'byok' ? 'on' : ''}" data-action="set:transport:byok">${esc(t(lang, 'settings.byok'))}</button>
@@ -176,8 +175,7 @@ function settingsModal(state, lang) {
               <p class="fhint">${esc(t(lang, 'settings.engineHint'))}</p>
             </div>` : ''}
           </div>
-        </details>
-      </div>
+        </details>      </div>
 
       ${instant ? `
       <div class="field">
@@ -185,7 +183,7 @@ function settingsModal(state, lang) {
         <select id="set-local-stt" data-action="set:localStt">
           ${[['base', L(lang, 'Whisper base — 정확도 우선 (처음 한 번 내려받음)', 'Whisper base — accuracy first (one download)')], ['tiny', L(lang, 'Whisper tiny — 빠름 (작은 모델)', 'Whisper tiny — faster (small model)')]].map(([id, label]) => `<option value="${id}" ${(s.localSttSize || 'base') === id ? 'selected' : ''}>${esc(label)}</option>`).join('')}
         </select>
-        <p class="fhint">${esc(L(lang, '파일 업로드는 이 모델로 전사합니다. 마이크 녹음은 브라우저 받아쓰기가 되면 그 결과를 바로 씁니다(둘 다 기기 안에서만).', 'Uploaded files use this model. Live recording uses the browser’s built-in dictation when available. Both stay on this device.'))}</p>
+        <p class="fhint">${esc(L(lang, '파일 업로드는 이 모델로 전사합니다.', 'Uploaded files use this model.'))}</p>
         ${engineSettingRow(state)}
       </div>` : ''}
 
@@ -241,7 +239,6 @@ function settingsModal(state, lang) {
           <button class="${s.keyInMemory ? 'on' : ''}" data-action="set:scope:memory">${esc(t(lang, 'settings.scopeMemory'))}</button>
           <button class="${!s.keyInMemory ? 'on' : ''}" data-action="set:scope:browser">${esc(t(lang, 'settings.scopeBrowser'))}</button>
         </div>
-        <p class="fhint">${esc(t(lang, 'settings.scopeHint'))}</p>
       </div>` : ''}
 
       <div class="sub"><span>${esc(L(lang, '보안', 'Security'))}</span></div>
@@ -266,17 +263,15 @@ function settingsModal(state, lang) {
         <label for="set-operator-email">${esc(L(lang, '운영자 이메일 (선택)', 'Operator email (optional)'))}</label>
         <input id="set-operator-email" type="email" value="${esc(s.operatorEmail || '')}" placeholder="you@example.com" spellcheck="false" autocomplete="off">
       </div>
-      <p class="fhint">${esc(L(lang, `비워 두면 기본 수신 주소 ${OPERATOR_EMAIL} 로 메일이 열립니다. 여기에 다른 주소를 넣으면 이 브라우저에서만 그 주소를 씁니다.`, `Left empty, the form opens an email to ${OPERATOR_EMAIL}. An address entered here is used only in this browser.`))}</p>
 
       <div class="note-box">
         <b>${icon('shield', 'xs')} ${esc(t(lang, 'mode.local'))}</b>
         <p>${esc(t(lang, 'settings.dataNote'))}</p>
       </div>
 
-      <div class="note-box soft">
-        <b>${icon('info', 'xs')} ${esc(L(lang, '앱 안의 화면에서 열었다면', 'If you opened this inside the app'))}</b>
+      ${typeof window !== 'undefined' && window.__SG_MINI__ ? `<div class="note-box soft">
         <p>${esc(t(lang, 'settings.sandbox'))}</p>
-      </div>
+      </div>` : ''}
       ${state.testResult ? `<p class="test ${state.testResult.ok ? 'ok' : 'bad'}">${esc(state.testResult.message)}</p>` : ''}
       <div class="sub"><span>${esc(L(lang, '앱 정보', 'About'))}</span></div>
       <div class="beta-docs">
@@ -287,7 +282,7 @@ function settingsModal(state, lang) {
       ${legalFooter(state)}
     </div>
     <div class="m-foot">
-      <button class="btn" data-action="settings:test" ${state.testing ? 'disabled' : ''}>${state.testing ? esc(t(lang, 'settings.testing')) : esc(t(lang, 'settings.test'))}</button>
+      ${instant ? '' : `<button class="mini" data-action="settings:test" ${state.testing ? 'disabled' : ''}>${state.testing ? esc(t(lang, 'settings.testing')) : esc(t(lang, 'settings.test'))}</button>`}
       <span class="grow"></span>
       <button class="btn" data-action="modal:close">${esc(t(lang, 'common.cancel'))}</button>
       <button class="btn ink" data-action="settings:save">${esc(t(lang, 'common.save'))}</button>
@@ -305,7 +300,7 @@ function contactModal(state, lang) {
   const row = CONTACT_TYPES.map((x) => `<button class="chip-btn ${type === x.id ? 'on' : ''}" data-action="contact:type:${x.id}">${esc(x[lang] || x.ko)}</button>`).join('');
 
   const body = `
-    ${head(lang, L(lang, '기관 도입 · 사업 제휴 · Pro 문의', 'Pilot, partnership and Pro'), L(lang, '필요한 것만 적어 주세요. 연락처는 문의 응답에만 씁니다.', 'Fill in only what you need. Contact details are used only to reply.'))}
+    ${head(lang, L(lang, '기관 도입 · 사업 제휴 · Pro 문의', 'Pilot, partnership and Pro'), '')}
     <div class="m-body">
       <div class="sub"><span>${esc(L(lang, '문의 유형', 'Type of inquiry'))}</span></div>
       <div class="chips">${row}</div>
@@ -334,10 +329,9 @@ function contactModal(state, lang) {
       <div class="note-box soft contact-where">
         <b>${icon('mail', 'xs')} ${esc(L(lang, '보내는 곳', 'Where it goes'))}</b>
         ${formUrl
-          ? `<p>${esc(L(lang, '등록된 문의 폼으로 바로 전송됩니다. 연락처는 응답에만 쓰고 다른 곳에 넘기지 않습니다.', 'Sent straight to the inquiry form. Your contact is used only to reply.'))}</p>`
-          : `<p>${esc(L(lang, `이메일(${mail})로 바로 열립니다. 메일 앱이 없다면 ‘복사’로 내용을 가져가 보내 주세요.`, `Opens an email to ${mail}. If no mail app opens, use ‘Copy’ and send the text yourself.`))}</p>
+          ? `<p>${esc(L(lang, '등록된 문의 폼으로 전송됩니다.', 'Sent to the inquiry form.'))}</p>`
+          : `<p>${esc(L(lang, `이메일(${mail})로 열립니다.`, `Opens an email to ${mail}.`))}</p>
              <p class="contact-mail">${icon('mail', 'xs')}<button class="linklike" data-action="contact:mail">${esc(mail)}</button></p>`}
-        <p class="fhint">${esc(L(lang, 'GitHub 이슈는 공개 게시판입니다 — 연락처는 이슈에 쓰지 말고 복사한 내용으로 따로 보내 주세요.', 'A GitHub issue is public — keep contact details out of it and send them separately.'))}</p>
       </div>
       ${c.status ? `<p class="test ${c.statusKind === 'bad' ? 'bad' : 'ok'}">${esc(c.status)}</p>` : ''}
     </div>
@@ -624,20 +618,19 @@ function exportModal(state, lang) {
     <div class="m-body">
       <div class="sub"><span>${esc(L(lang, '제출·보관용', 'To submit or keep'))}</span></div>
       <div class="exp-grid">
-        <button class="exp-item" data-action="export:docview">${icon('doc', 'sm')}<span>${esc(t(lang, 'exp.preview'))}<i>${esc(L(lang, '화면에서 먼저 확인', 'Check it on screen first'))}</i></span></button>
-        <button class="exp-item" data-action="export:print">${icon('print', 'sm')}<span>${esc(t(lang, 'exp.print'))}<i>${esc(L(lang, '서명·종이 보관', 'Sign and file on paper'))}</i></span></button>
-        <button class="exp-item" data-action="export:doc">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.word'))}<i>${esc(L(lang, '기관 양식에 붙여넣기', 'Paste into your agency form'))}</i></span></button>
-        <button class="exp-item" data-action="export:copy">${icon('copy', 'sm')}<span>${esc(t(lang, 'exp.copy'))}<i>${esc(L(lang, '메일·메신저로 바로', 'Straight into mail or chat'))}</i></span></button>
+        <button class="exp-item" data-action="export:docview">${icon('doc', 'sm')}<span>${esc(t(lang, 'exp.preview'))}</span></button>
+        <button class="exp-item" data-action="export:print">${icon('print', 'sm')}<span>${esc(t(lang, 'exp.print'))}</span></button>
+        <button class="exp-item" data-action="export:doc">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.word'))}</span></button>
+        <button class="exp-item" data-action="export:copy">${icon('copy', 'sm')}<span>${esc(t(lang, 'exp.copy'))}</span></button>
       </div>
 
       <div class="sub"><span>${esc(L(lang, '다른 프로그램으로', 'For other tools'))}</span></div>
       <div class="exp-grid">
-        <button class="exp-item" data-action="export:md">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.md'))}<i>${esc(L(lang, '노션·옵시디언', 'Notion · Obsidian'))}</i></span></button>
-        <button class="exp-item" data-action="export:txt">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.txt'))}<i>${esc(L(lang, '어디서나 열리는 글', 'Plain text anywhere'))}</i></span></button>
-        ${mode !== 'counseling' ? `<button class="exp-item" data-action="export:csv">${icon('table', 'sm')}<span>${esc(mode === 'research' ? L(lang, 'CSV 코딩표', 'CSV codebook') : L(lang, 'CSV 표', 'CSV table'))}<i>${esc(L(lang, '엑셀에서 열기', 'Open in Excel'))}</i></span></button>` : ''}
-        <button class="exp-item" data-action="export:json">${icon('doc', 'sm')}<span>${esc(L(lang, 'JSON (.json)', 'JSON (.json)'))}<i>${esc(L(lang, '백업·자동화', 'Backup · automation'))}</i></span></button>
+        <button class="exp-item" data-action="export:md">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.md'))}</span></button>
+        <button class="exp-item" data-action="export:txt">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.txt'))}</span></button>
+        ${mode !== 'counseling' ? `<button class="exp-item" data-action="export:csv">${icon('table', 'sm')}<span>${esc(mode === 'research' ? L(lang, 'CSV 코딩표', 'CSV codebook') : L(lang, 'CSV 표', 'CSV table'))}</span></button>` : ''}
+        <button class="exp-item" data-action="export:json">${icon('doc', 'sm')}<span>${esc(L(lang, 'JSON (.json)', 'JSON (.json)'))}</span></button>
       </div>
-      <p class="fhint">${esc(t(lang, 'exp.printHint'))}</p>
     </div>`;
   return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);
 }
@@ -664,7 +657,7 @@ function consentModal(state, lang) {
         : mode === 'edu' ? L(lang, '학생·학부모 동의 안내문', 'Student and parent consent script')
           : L(lang, '내담자 동의 안내문', 'Client consent script');
   const body = `
-    ${head(lang, who, L(lang, '그대로 읽거나 복사해 사용하세요.', 'Read it as written, or copy it.'))}
+    ${head(lang, who, '')}
     <div class="m-body">
       <pre class="consent-text" id="consent-text">${esc(m.consent[lang])}</pre>
     </div>
@@ -677,28 +670,29 @@ function consentModal(state, lang) {
 }
 
 function menuModal(state, lang) {
-  const sessions = (state.sessions || [])
-    .map(
-      (s) => `<button class="m-row" data-action="open:${esc(s.id)}">
-        <span>${esc(s.client?.label || '')}</span>
-        <em>${esc(t(lang, 'sess.no'))} ${s.sessionNo} · ${esc(s.durationLabel || '')}</em>
-      </button>`
-    )
-    .join('');
+  // 첫 화면에서 걷어낸 링크를 모두 여기로 모았습니다 — 화면에는 동작만, 나머지는 이 메뉴에.
+  const row = (action, label, ic) => `<button class="m-row" data-action="${action}">
+      <span class="m-row-t">${icon(ic, 'sm')}${esc(label)}</span>
+      ${icon('chevronRight', 'xs')}
+    </button>`;
   const body = `
     ${head(lang, t(lang, 'nav.more'), '')}
-    <div class="m-body">
-      <div class="sub"><span>${esc(t(lang, 'nav.sessions'))}</span></div>
-      ${sessions || `<p class="muted">${esc(L(lang, '아직 회기가 없습니다', 'No sessions yet'))}</p>`}
-      <div class="sub"><span>${esc(t(lang, 'nav.tools'))}</span></div>
-      <button class="m-row" data-action="modal:pii"><span>${esc(t(lang, 'nav.pii'))}</span></button>
-      <button class="m-row" data-action="modal:settings"><span>${esc(t(lang, 'nav.settings'))}</span></button>
-      <button class="m-row" data-action="modal:security"><span>${esc(t(lang, 'nav.security'))}</span></button>
-      <button class="m-row" data-action="modal:pricing"><span>${esc(t(lang, 'nav.pricing'))}</span></button>
-      <button class="m-row" data-action="modal:contact"><span>${esc(L(lang, '도입 · 제휴 문의', 'Pilot & partnership'))}</span></button>
-      <button class="m-row" data-action="modal:beta"><span>${esc(L(lang, '무료 베타 안내', 'Free beta'))}</span></button>
-      <button class="m-row" data-action="modal:install"><span>${esc(L(lang, '앱으로 설치', 'Install as an app'))}</span></button>
-      <button class="m-row" data-action="lock"><span>${esc(t(lang, 'nav.lock'))}</span></button>
+    <div class="m-body menu-body">
+      ${row('client:open', L(lang, '내담자 관리', 'Clients'), 'users')}
+      ${row('start:sample', L(lang, '샘플 회기', 'Sample session'), 'play')}
+      ${row('modal:engine', L(lang, '전사 엔진', 'Speech engine'), 'download')}
+      ${row('modal:pii', t(lang, 'nav.pii'), 'shield')}
+      ${row('modal:consent', L(lang, '동의 안내문', 'Consent script'), 'copy')}
+
+      <div class="sub"><span>${esc(L(lang, '앱', 'App'))}</span></div>
+      ${row('modal:settings', t(lang, 'nav.settings'), 'gear')}
+      ${row('modal:security', t(lang, 'nav.security'), 'lock')}
+      ${row('modal:pricing', t(lang, 'nav.pricing'), 'doc')}
+      ${row('share', L(lang, '동료에게 링크 보내기', 'Send the link'), 'message')}
+      ${installHintHidden() ? '' : row('modal:install', L(lang, '앱으로 설치', 'Install app'), 'download')}
+      ${row('modal:beta', L(lang, '무료 베타 안내', 'Free beta'), 'info')}
+      ${row('modal:contact', L(lang, '도입 · 제휴 문의', 'Pilot & partnership'), 'mail')}
+      ${row('lock', t(lang, 'nav.lock'), 'lock')}
       ${legalFooter(state)}
     </div>`;
   return backdrop(`<div class="modal" role="dialog" aria-modal="true">${body}</div>`);
