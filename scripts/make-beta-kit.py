@@ -25,7 +25,7 @@ ZIP = os.path.join(PROJECTS, "sogon-free-beta-kit.zip")
 
 # kit 에 넣지 않는 것
 EXCLUDE_DIRS = {
-    "shots", "shots-v092", "shots-v093", "shots-v094", "shots-v096", "shots-v097", "shots-v098", "shots-v099", "shots-v0910", "shots-v0911", "shots-final", "legacy-v1", ".probe", "dist", "__pycache__", ".git", "node_modules",
+    "shots", "shots-v092", "shots-v093", "shots-v094", "shots-v096", "shots-v097", "shots-v098", "shots-v099", "shots-v0910", "shots-final", "legacy-v1", ".probe", "dist", "__pycache__", ".git", "node_modules",
     ".tmp", ".venv", "dist-vite", "_kit", "art-src", "browser", "tool-results",
 }
 EXCLUDE_FILES = {
@@ -42,7 +42,7 @@ EXCLUDE_PREFIX_DIRS = ("shots-",)
 PKG = {
     "name": "sogon-free-beta",
     "private": True,
-    "version": "0.9.7",
+    "version": "0.9.14",
     "type": "module",
     "description": "소곤 · Sogon — 상담 축어록·수퍼비전 노트 (정적 앱 + Vercel 서버리스 함수)",
     "engines": {"node": ">=20"},

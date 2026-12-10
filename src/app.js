@@ -617,6 +617,35 @@ function attachHooks() {
   bindAudio();
   paintLiveNotice();
   startCooldownTicker();
+  markClientScroll();
+}
+
+/**
+ * 내담자 카드 줄 — 더 넘길 카드가 있는 쪽만 가장자리를 흐리게.
+ * (카드가 화면폭을 넘치면 오른쪽이 잘려 보이므로, 스크롤 가능하다는 것을
+ *  글자 없이 표면으로만 알립니다.)
+ */
+function markClientScroll() {
+  const row = document.querySelector('.cl-strip-row');
+  if (!row) return;
+  const paint = () => {
+    const max = row.scrollWidth - row.clientWidth;
+    if (max <= 4) {
+      row.dataset.clScroll = 'none';
+      return;
+    }
+    const left = row.scrollLeft > 4;
+    const right = row.scrollLeft < max - 4;
+    row.dataset.clScroll = left && right ? 'both' : right ? 'more' : left ? 'end' : 'none';
+  };
+  if (row.__clPainted) {
+    paint();
+    return;
+  }
+  row.__clPainted = true;
+  row.addEventListener('scroll', paint, { passive: true });
+  window.addEventListener('resize', paint, { passive: true });
+  paint();
 }
 
 /* 탭 밑줄이 옮겨 다니도록 — 활성 탭 위치를 재서 인디케이터를 움직입니다. */

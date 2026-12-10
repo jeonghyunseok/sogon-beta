@@ -35,22 +35,23 @@ export function clientStrip(state) {
   const active = state.activeClient || '';
   const noneCount = (state.sessions || []).filter((s) => sessionClientKey(s) === NO_CLIENT).length;
 
-  const card = (g, i) => `<button class="cl-tile ${g.key === active ? 'on' : ''}" data-action="client:pick:${encodeURIComponent(g.key)}">
-      <span class="cl-av">${esc((g.label || suggestName(i + 1)).slice(0, 1))}</span>
+  const card = (g, i) => `<button class="cl-tile ${g.key === active ? 'on' : ''}" data-action="client:pick:${encodeURIComponent(g.key)}" title="${esc(g.count ? `${g.label} · ${g.count}${unit(lang, mode)}` : g.label)}">
+      <span class="cl-top">
+        <span class="cl-av">${esc((g.label || suggestName(i + 1)).slice(0, 1))}</span>
+        ${g.count ? `<em class="cl-badge">${g.count}</em>` : ''}
+      </span>
       <b>${esc(g.label || suggestName(i + 1))}</b>
-      <em>${g.count ? `${g.count}${esc(unit(lang, mode))}` : ''}</em>
     </button>`;
 
   return `<div class="cl-strip" data-clients>
     <div class="cl-strip-row" role="group" aria-label="${esc(clientLabel(mode, lang))}">
       ${noneCount ? `<button class="cl-tile none ${active ? '' : 'on'}" data-action="client:pick:${encodeURIComponent(NO_CLIENT)}">
-        <span class="cl-av">?</span>
+        <span class="cl-top"><span class="cl-av">?</span><em class="cl-badge">${noneCount}</em></span>
         <b>${esc(noneLabel(lang))}</b>
-        <em>${noneCount ? `${noneCount}${esc(unit(lang, mode))}` : ''}</em>
       </button>` : ''}
       ${groups.map(card).join('')}
       <button class="cl-tile add" data-action="client:open">
-        <span class="cl-av">${icon('plus', 'sm')}</span>
+        <span class="cl-top"><span class="cl-av">${icon('plus', 'sm')}</span></span>
         <b>${esc(L(lang, `새 ${clientLabel(mode, lang)}`, 'New client'))}</b>
       </button>
     </div>

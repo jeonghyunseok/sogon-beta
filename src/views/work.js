@@ -61,7 +61,7 @@ export function onboarding(state) {
           </button>
         </div>
         ${first ? `<button class="act-quiet" data-action="start:sample">
-          ${esc(L(lang, '샘플 회기 보기', 'See a sample session'))}
+          ${icon('play', 'xs')} ${esc(L(lang, '샘플 회기 보기', 'See a sample session'))}
         </button>` : ''}
       </div>
 
