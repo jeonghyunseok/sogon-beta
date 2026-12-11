@@ -8225,3 +8225,14 @@ html.kb-open .floaters {
 @media print {
   .pkg-doc + .pkg-doc { border-top: none; margin-top: 0; padding-top: 0; }
 }
+
+/* 다크 모드 — 새 화면도 같은 토큰 위에서 읽히게 */
+html[data-theme="dark"] .cont-bar { background: #241c18; border-color: #3D352F; }
+html[data-theme="dark"] .cont-bar:hover { border-color: #5E2013; }
+html[data-theme="dark"] .cont-bar .cont-ic { color: #EFB4A2; }
+html[data-theme="dark"] .cont-note { background: #241c18; color: #EFB4A2; }
+html[data-theme="dark"] .cont-tags .tag { background: #221D19; border-color: #3D352F; color: #D6CFC6; }
+html[data-theme="dark"] .cont-flow-bars b { background: #5E2013; }
+html[data-theme="dark"] .cont-flow-bars b.on { background: var(--brand-400); }
+html[data-theme="dark"] .mask-label { color: #EFB4A2; }
+html[data-theme="dark"] .mask-raw { background: #2e1d19; color: var(--raw-ink); }
