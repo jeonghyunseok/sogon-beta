@@ -303,6 +303,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.29",
+      "seq": 29,
+      "webVersion": "0.9.23",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.29-0.9.23.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.29-0.9.23.zip",
+      "checksum": "ba434b7349b0d29b0cf016c1aca3f7eb3ee0f0cdd4747fc85dcc989617c52caa",
+      "sha256": "ba434b7349b0d29b0cf016c1aca3f7eb3ee0f0cdd4747fc85dcc989617c52caa",
+      "size": 735404,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-11T12:51:07Z",
+      "notes": "web 0.9.23 — 다크 모드 보정 포함",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
