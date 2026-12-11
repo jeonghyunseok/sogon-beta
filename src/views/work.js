@@ -16,6 +16,7 @@ import { homeSide, workSide, sessionSide } from './desktop.js';
 import { engineInline } from './engine.js';
 import { BRAND } from '../lib/brand.js';
 import { heroBanner } from '../lib/banner.js';
+import { supervisionSheet } from '../lib/supervision.js';
 
 
 /* 화면 클래스용 화자 키 — k/c/u 만 그대로, 그 밖의 등장인물은 x */
@@ -824,6 +825,13 @@ export function printRoot(state) {
   const s = state.session;
   if (!s) return '';
   const mode = s.mode || state.mode;
+  // 수퍼비전 제출 양식 — 인쇄 미리보기에서 이 장만 인쇄합니다.
+  if (state.supDoc) {
+    const lang = state.lang;
+    const numbering = buildNumbering(s, lang);
+    const sheet = supervisionSheet(state, numbering, (sp) => speakerTag(mode, lang, sp, s));
+    return `<div id="printroot">${sheet}</div>`;
+  }
   if (mode === 'research') return researchPrint(state);
   if (mode !== 'counseling') return structuredPrint(state);
   const lang = state.lang;
@@ -901,5 +909,12 @@ export function printRoot(state) {
 
 /* 문서 보기 (A4 모달용) — printRoot 와 같은 내용을 화면에 A4 비율로 */
 export function documentView(state) {
+  if (state.docview === 'sup') {
+    const s = state.session;
+    const mode = (s && s.mode) || state.mode;
+    const numbering = buildNumbering(s, state.lang);
+    const sheet = supervisionSheet(state, numbering, (sp) => speakerTag(mode, state.lang, sp, s));
+    return `<div class="a4">${sheet}</div>`;
+  }
   return `<div class="a4">${printRoot(state).replace('id="printroot"', 'id="docview"')}</div>`;
 }

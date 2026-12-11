@@ -8030,3 +8030,79 @@ html.kb-open .floaters {
   .work-sess { grid-template-columns: minmax(0, 1fr) clamp(320px, 25vw, 372px); column-gap: 40px; }
   .start-wide .home-banner { min-height: 264px; }
 }
+
+/* ── 수퍼비전 제출 양식 (v0.9.22) ─────────────────────────────
+   인쇄했을 때 A4에 그대로 들어가도록 표 폭을 고정합니다.
+   화면에서는 .a4 안에서만 보이고, 첫 화면·회기 화면은 그대로입니다. */
+.sup-doc h2 { font-size: 1.06rem; }
+.sup-tbl { width: 100%; border-collapse: collapse; margin: 6px 0 12px; }
+.sup-tbl th, .sup-tbl td {
+  border: 1px solid var(--line-2);
+  padding: 4px 6px;
+  font-size: 9.5pt;
+  line-height: 1.45;
+  vertical-align: top;
+  text-align: left;
+}
+.sup-tbl th { background: var(--sheet-2); font-weight: 650; color: var(--ink-2); white-space: nowrap; width: 17%; }
+.sup-meta td { width: 33%; }
+.sup-meta tr + tr th, .sup-meta tr + tr td { border-top: 1px solid var(--line); }
+.sup-legend { font-size: 8.5pt; color: var(--muted); margin: 0 0 6px; }
+.sup-talk thead th {
+  font-family: var(--mono);
+  font-size: 8pt;
+  letter-spacing: 0.03em;
+  text-align: left;
+  white-space: nowrap;
+}
+.sup-talk .sup-n { width: 6%; white-space: nowrap; font-weight: 650; }
+.sup-talk .sup-t { width: 7%; white-space: nowrap; color: var(--muted); }
+.sup-talk .sup-sp { width: 8%; white-space: nowrap; }
+.sup-talk .sup-tx { width: 38%; }
+.sup-talk .sup-nvc { width: 10%; color: var(--muted); }
+.sup-talk .sup-in { width: 12%; }
+.sup-talk .sup-me { width: 19%; }
+.sup-talk tbody td.sup-in, .sup-talk tbody td.sup-me { color: var(--ink-2); }
+.sup-talk tbody tr { break-inside: avoid; }
+.sup-nv { color: var(--muted); }
+.sup-q { margin: 4px 0 10px; padding-left: 18px; }
+.sup-q li { font-size: 10pt; line-height: 1.6; margin: 3px 0; }
+.sup-q li.blank { list-style: decimal; border-bottom: 1px dotted var(--line-2); min-height: 18px; list-style-position: outside; color: transparent; }
+.sup-checks { list-style: none; padding: 0; margin: 4px 0 10px; }
+.sup-checks li { font-size: 9.5pt; line-height: 1.6; color: var(--ink-2); }
+.sup-checks li.on { color: var(--ok); }
+.sup-sign { font-size: 9.5pt; margin-top: 14px; color: var(--ink-2); }
+
+/* 준비 모달 */
+.sup-consent { margin: 6px 0 4px; align-items: flex-start; }
+.sup-consent .sw-txt { font-size: 0.92rem; line-height: 1.45; }
+.sup-range { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+.sup-range input { text-align: center; font-family: var(--mono); }
+.sup-rows { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
+.sup-trow { display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1.2fr); gap: 6px; align-items: center; }
+.sup-tno { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); display: flex; gap: 4px; align-items: baseline; }
+.sup-tno em { font-style: normal; font-size: 0.68rem; color: var(--faint); }
+.sup-trow input { padding: 6px 8px; font-size: 0.88rem; border: 1px solid var(--line); border-radius: var(--r-xs); background: var(--sheet); color: var(--ink); min-width: 0; }
+.sup-trow input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+@media print {
+  /* 마지막 장 뒤에 빈 페이지가 남지 않게(ID 선택자가 :last-of-type 보다 세서 덮어써야 함) */
+  #printroot .pdoc:last-of-type, #docview .pdoc:last-of-type { break-after: auto !important; page-break-after: auto !important; }
+  .doc-body .a4, .a4 { min-width: 0 !important; }
+  .sup-tbl th { background: #f4f4f4 !important; }
+  .sup-tbl th, .sup-tbl td { font-size: 8.6pt; padding: 3px 4px; }
+  .sup-talk thead { display: table-header-group; }
+  .sup-checks li { font-size: 8.6pt; }
+  .sup-q li { font-size: 9pt; }
+}
+@media (max-width: 900px) {
+  /* A4 미리보기는 종이 비율을 지켜야 표가 세로로 눌리지 않습니다.
+     폰에서는 문서 영역만 옆으로 넘겨 봅니다(페이지 전체 가로 스크롤은 없음). */
+  .doc-body { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .doc-body .a4 { min-width: 680px; padding: 22px 20px; }
+  .a4 { padding: 20px 16px; }
+  .sup-tbl th, .sup-tbl td { font-size: 8.2pt; padding: 3px 4px; }
+  .sup-talk .sup-in, .sup-talk .sup-me { width: auto; }
+  .sup-trow { grid-template-columns: 40px minmax(0, 1fr); row-gap: 4px; }
+  .sup-trow input { grid-column: 2; }
+}

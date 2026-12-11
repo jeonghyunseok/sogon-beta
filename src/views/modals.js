@@ -11,6 +11,8 @@ import { betaModal, installModal, legalModal, legalFooter } from './beta.js';
 import { installHintHidden } from '../lib/beta.js';
 import { clientsModal } from './clients.js';
 import { engineBody, engineHead, engineSettingRow } from './engine.js';
+import { ensureSup } from '../lib/supervision.js';
+import { BILLING_ENABLED, PLANS, checkoutUrl, proActive } from '../lib/plan.js';
 
 const backdrop = (inner, cls = '') => `<div class="overlay ${cls}" data-action="modal:close">${inner}</div>`;
 
@@ -35,6 +37,7 @@ export function modal(state) {
     case 'audit': return auditModal(state, lang);
     case 'security': return securityModal(state, lang);
     case 'pricing': return pricingModal(state, lang);
+    case 'sup': return supModal(state, lang);
     case 'export': return exportModal(state, lang);
     case 'docview': return docModal(state, lang);
     case 'consent': return consentModal(state, lang);
@@ -570,17 +573,16 @@ function securityModal(state, lang) {
 /* ── 요금제 ─────────────────────────────────────────────── */
 
 function pricingModal(state, lang) {
-  const defs = lang === 'ko'
-    ? [
-        { name: t(lang, 'plan.free'), price: 0, unit: t(lang, 'plan.freeUnit'), feats: ['plan.f1', 'plan.f2', 'plan.f3'] },
-        { name: t(lang, 'plan.pack'), price: 19900, unit: t(lang, 'plan.packUnit'), feats: ['plan.f1', 'plan.f2', 'plan.f3'], per: 1990 },
-        { name: t(lang, 'plan.month'), price: 24900, unit: t(lang, 'plan.monthUnit'), feats: ['plan.f1', 'plan.f2', 'plan.f3', 'plan.f4'], per: 1660, featured: true },
-      ]
-    : [
-        { name: t(lang, 'plan.free'), price: 0, unit: t(lang, 'plan.freeUnit'), feats: ['plan.f1', 'plan.f2', 'plan.f3'] },
-        { name: t(lang, 'plan.pack'), price: 19, unit: t(lang, 'plan.packUnit'), feats: ['plan.f1', 'plan.f2', 'plan.f3'], per: 1.9 },
-        { name: t(lang, 'plan.month'), price: 29, unit: t(lang, 'plan.monthUnit'), feats: ['plan.f1', 'plan.f2', 'plan.f3', 'plan.f4'], per: 1.9, featured: true },
-      ];
+  // 가격·플랜은 src/lib/plan.js 한곳에서만 고칩니다(수급 종료 후 스위치도 거기).
+  const defs = PLANS.map((p) => ({
+    id: p.id,
+    name: t(lang, p.nameKey),
+    price: p.price[lang],
+    unit: t(lang, p.unitKey),
+    feats: p.feats,
+    per: p.per ? p.per[lang] : 0,
+    featured: !!p.featured,
+  }));
 
   const cards = defs
     .map(
@@ -590,7 +592,7 @@ function pricingModal(state, lang) {
         <div class="p-price">${p.price === 0 ? '0' : money(p.price, lang)}<em>/${esc(p.unit)}</em></div>
         ${p.per ? `<div class="p-per">${esc(t(lang, 'plan.perSession'))} ${money(p.per, lang)}</div>` : '<div class="p-per">&nbsp;</div>'}
         <ul>${p.feats.map((f) => `<li>${icon('check', 'xs')}${esc(t(lang, f))}</li>`).join('')}</ul>
-        <button class="btn ${p.featured ? 'ink' : ''}" data-action="plan:${i}">${esc(i === 0 ? t(lang, 'plan.current') : t(lang, 'plan.choose'))}</button>
+        <button class="btn ${p.featured ? 'ink' : ''}" data-action="plan:${i}">${esc(p.price === 0 ? t(lang, 'plan.current') : BILLING_ENABLED ? (lang === 'ko' ? '구매' : 'Buy') : t(lang, 'plan.choose'))}</button>
       </div>`
     )
     .join('');
@@ -609,10 +611,114 @@ function pricingModal(state, lang) {
   return backdrop(`<div class="modal wide" role="dialog" aria-modal="true">${body}</div>`);
 }
 
+/* ── 수퍼비전 제출 준비 ──────────────────────────────────── */
+
+/**
+ * 수퍼비전 제출 양식에 들어갈 정보를 한 화면에서 채웁니다.
+ * 여기서 넣은 값만 제출 양식·Word 파일에 들어가고, 빈 칸은 인쇄해서 손으로 채울 수 있게 남습니다.
+ */
+function supModal(state, lang) {
+  const s = state.session;
+  if (!s) return '';
+  const ko = lang === 'ko';
+  const sup = ensureSup(s);
+  const field = (id, label, value, ph = '') => `
+    <div class="field">
+      <label for="${id}">${esc(label)}</label>
+      <input id="${id}" type="text" value="${esc(value)}" placeholder="${esc(ph)}" autocomplete="off" spellcheck="false">
+    </div>`;
+
+  const questions = [0, 1, 2].map((i) => `
+    <div class="field">
+      <label for="sup-q${i}">${esc(ko ? `질문 ${i + 1}` : `Question ${i + 1}`)}</label>
+      <input id="sup-q${i}" type="text" value="${esc((sup.questions || [])[i] || '')}" placeholder="${esc(ko ? '예: 상7에서 그 해석 대신 다른 선택이 있었을까요?' : 'e.g. At C7, what else could I have tried?')}" autocomplete="off">
+    </div>`).join('');
+
+  const perTurn = (s.turns || []).map((turn, i) => `
+    <li class="sup-trow">
+      <span class="sup-tno">${i + 1}<em>${esc(turn.t || '')}</em></span>
+      <input data-sup-turn="${esc(turn.id)}" data-sup-field="intent" value="${esc(turn.intent || '')}" placeholder="${esc(ko ? '개입 의도' : 'intent')}" autocomplete="off">
+      <input data-sup-turn="${esc(turn.id)}" data-sup-field="nv" value="${esc(turn.nv || '')}" placeholder="${esc(ko ? '비언어·침묵' : 'non-verbal')}" autocomplete="off">
+      <input data-sup-turn="${esc(turn.id)}" data-sup-field="sup" value="${esc(turn.sup || '')}" placeholder="${esc(ko ? '수퍼비전 메모' : 'supervision note')}" autocomplete="off">
+    </li>`).join('');
+
+  const body = `
+    ${head(lang, L(lang, '수퍼비전 제출 준비', 'Prepare a supervision submission'), L(lang, '여기서 넣은 값이 제출 양식과 Word 파일에 들어갑니다.', 'What you enter here goes into the form and the Word file.'))}
+    <div class="m-body">
+      <div class="two">
+        ${field('sup-supervisor', L(lang, '수퍼바이저', 'Supervisor'), sup.supervisor, L(lang, '공개 발표 시 익명 권장', 'anonymise for public presentation'))}
+        ${field('sup-program', L(lang, '소속 · 수련과정', 'Program'), sup.program, L(lang, '예: 상담대학원 1학차', 'e.g. MA counselling, year 1'))}
+      </div>
+      <div class="two">
+        ${field('sup-approach', L(lang, '접근법', 'Approach'), sup.approach, L(lang, '예: 인지행동', 'e.g. CBT'))}
+        ${field('sup-date', L(lang, '제출일', 'Submitted'), sup.submittedAt, 'YYYY-MM-DD')}
+      </div>
+      ${field('sup-goal', L(lang, '회기 목표', 'Session goal'), sup.goal)}
+      ${field('sup-focus', L(lang, '수퍼비전 초점', 'Supervision focus'), sup.focus)}
+
+      <div class="sub"><span>${esc(L(lang, '축어록 범위', 'Transcript scope'))}</span></div>
+      <div class="two">
+        <div class="field">
+          <label for="sup-scope">${esc(L(lang, '범위', 'Scope'))}</label>
+          <select id="sup-scope">
+            <option value="full" ${sup.scope !== 'excerpt' ? 'selected' : ''}>${esc(L(lang, '전체 회기', 'Full session'))}</option>
+            <option value="excerpt" ${sup.scope === 'excerpt' ? 'selected' : ''}>${esc(L(lang, '발췌 구간', 'Excerpt'))}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>${esc(L(lang, '발췌 구간 (분:초)', 'Excerpt range (m:ss)'))}</label>
+          <div class="sup-range">
+            <input id="sup-from" type="text" value="${esc(sup.from)}" placeholder="12:00" inputmode="numeric" autocomplete="off">
+            <span>–</span>
+            <input id="sup-to" type="text" value="${esc(sup.to)}" placeholder="31:00" inputmode="numeric" autocomplete="off">
+          </div>
+        </div>
+      </div>
+      <p class="fhint">${esc(L(lang, '정기 수퍼비전은 보통 20~30분을 발췌하고, 자격심사·공개사례발표는 한 회기 전체를 냅니다.', 'Regular supervision usually covers a 20–30 minute excerpt; certification and public case presentation require a full session.'))}</p>
+
+      <label class="sw sup-consent">
+        <input id="sup-consent" type="checkbox" ${sup.consent ? 'checked' : ''}>
+        <span class="track"><span class="thumb"></span></span>
+        <span class="sw-txt">${esc(L(lang, '녹음·전사·수퍼비전 활용 동의를 받았습니다.', 'Recording, transcription and supervision use were consented.'))}</span>
+      </label>
+
+      <div class="sub"><span>${esc(L(lang, '수퍼비전에서 다루고 싶은 점', 'What I want supervision on'))}</span></div>
+      ${questions}
+      <div class="field">
+        <label for="sup-memo">${esc(L(lang, '메모 (선택)', 'Memo (optional)'))}</label>
+        <textarea id="sup-memo" rows="3" placeholder="${esc(L(lang, '수퍼비전에서 나온 피드백을 적어 두면 다음 회기에 이어집니다.', 'Notes from supervision carry into the next session.'))}">${esc(sup.memo)}</textarea>
+      </div>
+
+      <details class="adv" ${perTurn ? '' : 'hidden'}>
+        <summary>${esc(L(lang, '발화별 개입 의도 · 메모', 'Per-utterance intent and note'))}</summary>
+        <div class="adv-body">
+          <p class="fhint">${esc(L(lang, '발화 안에 (침묵 5초)·(웃음) 같은 괄호 표기를 쓰면 제출 양식의 비언어 칸으로 자동으로 모입니다.', 'Bracketed notes such as (silence 5s) or (laughs) are collected into the non-verbal column automatically.'))}</p>
+          <ol class="sup-rows">${perTurn}</ol>
+        </div>
+      </details>
+    </div>
+    <div class="m-foot">
+      <span class="grow"></span>
+      <button class="btn" data-action="modal:close">${esc(t(lang, 'common.close'))}</button>
+      <button class="btn ink" data-action="sup:save">${esc(L(lang, '저장', 'Save'))}</button>
+    </div>`;
+  return backdrop(`<div class="modal wide" role="dialog" aria-modal="true">${body}</div>`);
+}
+
 /* ── 내보내기 ───────────────────────────────────────────── */
 
 function exportModal(state, lang) {
   const mode = state.session?.mode || state.mode;
+  const supOpen = proActive();
+  const supBlock = mode === 'counseling' ? `
+      <div class="sub"><span>${esc(L(lang, '수퍼비전 · 사례발표', 'Supervision · case presentation'))}</span></div>
+      <div class="exp-grid">
+        <button class="exp-item" data-action="modal:sup">${icon('users', 'sm')}<span>${esc(L(lang, '회기 정보 · 범위', 'Session info · scope'))}</span></button>
+        <button class="exp-item" data-action="export:supview">${icon('doc', 'sm')}<span>${esc(L(lang, '제출 양식 A4', 'Submission form A4'))}</span></button>
+        <button class="exp-item" data-action="export:supdoc">${icon('download', 'sm')}<span>${esc(L(lang, '제출 양식 Word', 'Submission form Word'))}</span></button>
+      </div>
+      ${supOpen ? '' : `<p class="fhint">${esc(L(lang, '수퍼비전 제출 양식은 Pro 기능입니다. 요금제에서 라이선스를 확인해 주세요.', 'The supervision form is a Pro feature. Check your licence under Plans.'))}</p>`}
+    ` : '';
   const body = `
     ${head(lang, t(lang, 'exp.title'), '')}
     <div class="m-body">
@@ -623,7 +729,7 @@ function exportModal(state, lang) {
         <button class="exp-item" data-action="export:doc">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.word'))}</span></button>
         <button class="exp-item" data-action="export:copy">${icon('copy', 'sm')}<span>${esc(t(lang, 'exp.copy'))}</span></button>
       </div>
-
+      ${supBlock}
       <div class="sub"><span>${esc(L(lang, '다른 프로그램으로', 'For other tools'))}</span></div>
       <div class="exp-grid">
         <button class="exp-item" data-action="export:md">${icon('download', 'sm')}<span>${esc(t(lang, 'exp.md'))}</span></button>
@@ -636,11 +742,12 @@ function exportModal(state, lang) {
 }
 
 function docModal(state, lang) {
+  const sup = state.docview === 'sup';
   const body = `
     <div class="m-head doc-head-bar">
-      <div><h2>${esc(t(lang, 'doc.page'))}</h2><p>${esc(t(lang, 'doc.aiNote'))}</p></div>
+      <div><h2>${esc(sup ? L(lang, '수퍼비전 제출 양식', 'Supervision submission') : t(lang, 'doc.page'))}</h2><p>${esc(t(lang, 'doc.aiNote'))}</p></div>
       <div class="row-btns">
-        <button class="btn" data-action="export:print">${icon('print', 'sm')} ${esc(t(lang, 'exp.print'))}</button>
+        <button class="btn" data-action="${sup ? 'export:supprint' : 'export:print'}">${icon('print', 'sm')} ${esc(t(lang, 'exp.print'))}</button>
         <button class="ibtn" data-action="modal:close" aria-label="${esc(t(lang, 'common.close'))}">${icon('x')}</button>
       </div>
     </div>

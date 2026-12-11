@@ -22,6 +22,8 @@ import { assignClient, clientGroups, NO_CLIENT, suggestName } from './lib/client
 import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
 import { speechAvailable, startSpeechRecognition } from './lib/stt-local.js';
+import { toSupervisionMarkdown, ensureSup, supOf } from './lib/supervision.js';
+import { BILLING_ENABLED, checkoutUrl, featureOpen, PRO_FEATURES } from './lib/plan.js';
 import * as views from './views/work.js';
 import * as shell from './views/shell.js';
 import * as modals from './views/modals.js';
@@ -58,6 +60,8 @@ const state = {
   sttSpeech: true,
   audit: null,
   auditReveal: false,
+  docview: '',            // '' = 기본 문서, 'sup' = 수퍼비전 제출 양식
+  supDoc: false,          // 인쇄를 수퍼비전 양식으로 할지
   pendingAnalysis: false,
   masker: null,
   maskStats: { total: 0, kinds: [] },
@@ -2355,6 +2359,13 @@ function exportAs(kind) {
     const name = `${fileName(s, mode === 'research' ? L(lang, '코딩표', 'codebook') : L(lang, '표', 'table'), lang)}.csv`;
     downloadFile(name, csv, 'text/csv;charset=utf-8');
     saved(name);
+  } else if (kind === 'supdoc') {
+    // 수퍼비전 제출 양식 — 학회·수퍼바이저에게 그대로 내는 한 장(Word)
+    const numbering = buildNumbering(s, lang);
+    const markdown = toSupervisionMarkdown(s, { lang, mask, numbering, stats: state.maskStats });
+    const name = `${fileName(s, L(lang, '수퍼비전', 'supervision'), lang)}.doc`;
+    downloadFile(name, toWordHTML(s, { markdown }), 'application/msword;charset=utf-8');
+    saved(name);
   } else if (kind === 'json') {
     const name = `${fileName(s, L(lang, '데이터', 'data'), lang)}.json`;
     downloadFile(name, toJSON(s, { lang, mask }), 'application/json;charset=utf-8');
@@ -2370,12 +2381,69 @@ function exportAs(kind) {
   }
 }
 
-function doPrint() {
+function doPrint(supervision = false) {
   state.modal = null;
+  state.supDoc = !!supervision;
   render();
   setTimeout(() => {
     try { window.print(); } catch { toast(t(state.lang, 'exp.printHint'), 'warn'); }
   }, 80);
+}
+
+/** 인쇄가 끝나면(또는 취소되면) 다음 인쇄는 원래 문서로 돌아갑니다. */
+if (typeof window !== 'undefined') {
+  window.addEventListener('afterprint', () => {
+    if (!state.supDoc) return;
+    state.supDoc = false;
+    render({ scroll: 'keep' });
+  });
+}
+
+/* ── 수퍼비전 제출 양식 ─────────────────────────────────── */
+
+/** 유료 기능이 잠겨 있으면 요금제 안내로 보냅니다(베타에서는 항상 열려 있음). */
+function needPro(key) {
+  if (featureOpen(key)) return true;
+  const name = (PRO_FEATURES[key] || {})[state.lang] || '';
+  toast(L(state.lang, `${name}은(는) 유료 플랜에서 열립니다.`, `${name} opens on a paid plan.`), 'info');
+  state.modal = 'pricing';
+  render();
+  return false;
+}
+
+function saveSupForm() {
+  const s = state.session;
+  if (!s) return;
+  const val = (id) => (document.getElementById(id)?.value || '').trim();
+  const sup = {
+    ...ensureSup(s),
+    supervisor: val('sup-supervisor'),
+    program: val('sup-program'),
+    approach: val('sup-approach'),
+    goal: val('sup-goal'),
+    focus: val('sup-focus'),
+    submittedAt: val('sup-date'),
+    scope: document.getElementById('sup-scope')?.value === 'excerpt' ? 'excerpt' : 'full',
+    from: val('sup-from'),
+    to: val('sup-to'),
+    consent: !!document.getElementById('sup-consent')?.checked,
+    memo: (document.getElementById('sup-memo')?.value || '').trim(),
+    questions: [0, 1, 2].map((i) => val(`sup-q${i}`)).filter(Boolean),
+  };
+  s.sup = sup;
+  // 발화별 개입 의도·메모
+  document.querySelectorAll('[data-sup-turn]').forEach((el) => {
+    const turn = (s.turns || []).find((t) => t.id === el.dataset.supTurn);
+    if (!turn) return;
+    const v = String(el.value || '').trim();
+    if (el.dataset.supField === 'intent') turn.intent = v;
+    if (el.dataset.supField === 'nv') turn.nv = v;
+    if (el.dataset.supField === 'sup') turn.sup = v;
+  });
+  persist();
+  state.modal = null;
+  render();
+  toast(L(state.lang, '수퍼비전 정보를 저장했습니다. 내보내기에서 제출 양식을 열어 확인하세요.', 'Saved. Open the submission form from Export to check it.'), 'ok');
 }
 
 /* ── 인라인 편집 ─────────────────────────────────────────── */
@@ -2800,15 +2868,38 @@ document.addEventListener('click', (e) => {
       }
       break;
     case 'export':
-      if (p1 === 'docview') { state.modal = 'docview'; render(); }
-      else if (p1 === 'print') doPrint();
+      if (p1 === 'docview') { state.docview = ''; state.modal = 'docview'; render(); }
+      else if (p1 === 'supview') {
+        if (!needPro('supForm')) break;
+        state.docview = 'sup';
+        state.modal = 'docview';
+        render();
+      }
+      else if (p1 === 'supdoc') {
+        if (!needPro('supForm')) break;
+        state.modal = null;
+        exportAs('supdoc');
+        render();
+      }
+      else if (p1 === 'supprint') {
+        if (!needPro('supForm')) break;
+        doPrint(true);
+      }
+      else if (p1 === 'print') doPrint(false);
       else { state.modal = null; exportAs(p1); render(); }
+      break;
+    case 'sup':
+      if (p1 === 'save') { if (needPro('supForm')) saveSupForm(); }
       break;
     case 'plan':
       // 무료 베타에서는 결제가 없습니다 — ‘선택’을 눌렀을 때 토스트만 띄우지 않고,
       // 실제 다음 행동(Pro 사전신청 문의)으로 이어 줍니다.
       if (p1 === '0') { toast(t(state.lang, 'plan.note'), 'info'); break; }
       {
+        // 수급 종료 후 BILLING_ENABLED 를 켜고 결제 링크를 넣으면 이 자리에서 바로 결제로 이어집니다.
+        const planId = ['free', 'personal', 'monthly'][Number(p1)] || '';
+        const url = checkoutUrl(planId);
+        if (BILLING_ENABLED && url) { window.open(url, '_blank', 'noopener'); break; }
         const plans = [
           { ko: '개인 40회기권 (19,900원)', en: 'Personal 40-session pack (₩19,900)' },
           { ko: '월 구독 (24,900원)', en: 'Monthly (₩24,900)' },
