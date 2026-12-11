@@ -30,7 +30,8 @@ export function supOf(session) {
     scope: s.scope === 'excerpt' ? 'excerpt' : 'full',
     from: s.from || '',
     to: s.to || '',
-    consent: s.consent !== false,
+    // 기본값은 '확인 필요' — 확인하지 않은 동의를 확인함으로 적지 않습니다.
+    consent: s.consent === true,
     memo: s.memo || '',
     submittedAt: s.submittedAt || '',
     questions,
