@@ -271,6 +271,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.27",
+      "seq": 27,
+      "webVersion": "0.9.22",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.27-0.9.22.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.27-0.9.22.zip",
+      "checksum": "a06d27d2118accb1dcb2f4d70d4e64c3dc2cba4670c7f28667d33e2a4da618ce",
+      "sha256": "a06d27d2118accb1dcb2f4d70d4e64c3dc2cba4670c7f28667d33e2a4da618ce",
+      "size": 720722,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-11T08:11:23Z",
+      "notes": "v0.9.22: 수퍼비전 제출 양식 · 동의 확인 기본값 수정",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
