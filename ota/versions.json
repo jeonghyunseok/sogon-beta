@@ -255,6 +255,22 @@
       "enabled": true,
       "rollback": false,
       "files": 15
+    },
+    {
+      "version": "1.0.26",
+      "seq": 26,
+      "webVersion": "0.9.22",
+      "url": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.26-0.9.22.zip",
+      "bundleUrl": "https://jeonghyunseok.github.io/sogon-beta/ota/bundles/sogon-1.0.26-0.9.22.zip",
+      "checksum": "ae476c25825a1d0a55d22d14e0871b041f4427b6b5b77af1f1bffc45de6ae6f0",
+      "sha256": "ae476c25825a1d0a55d22d14e0871b041f4427b6b5b77af1f1bffc45de6ae6f0",
+      "size": 720691,
+      "minNativeVersion": "1.0.0",
+      "releasedAt": "2026-12-11T08:02:36Z",
+      "notes": "v0.9.22: 수퍼비전 제출 양식(회기 정보·발화 번호·비언어/침묵·개입 의도·메모·점검표, A4/Word) · 유료 스위치 준비",
+      "enabled": true,
+      "rollback": false,
+      "files": 15
     }
   ]
 }
