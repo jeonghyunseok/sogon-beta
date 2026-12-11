@@ -23,7 +23,7 @@ import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
 import { speechAvailable, startSpeechRecognition } from './lib/stt-local.js';
 import { toSupervisionMarkdown, toSupervisionPackageMarkdown, supervisionPackageSheets, ensureSup, supOf } from './lib/supervision.js';
-import { continuityContext, continuityPrompt, continuityLines } from './lib/continuity.js';
+import { continuityContext, continuityPrompt } from './lib/continuity.js';
 import { redactionSummary } from './lib/masking.js';
 import { BILLING_ENABLED, checkoutUrl, featureOpen, featureAllowed, PRO_FEATURES, planLimits, sessionQuota } from './lib/plan.js';
 import * as views from './views/work.js';

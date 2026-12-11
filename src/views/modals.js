@@ -727,7 +727,7 @@ function continuityModal(state, lang) {
   const cards = ctx.prev.map((p) => `
     <section class="cont-card">
       <div class="cont-h">
-        <b>${esc(`${p.no}${ko ? '회기' : ' session'}`)}</b>
+        <b>${esc(ko ? `${p.no}회기` : `Session ${p.no}`)}</b>
         <em>${esc(p.date)}</em>
         <button class="mini" data-action="open:${esc(p.id)}">${esc(L(lang, '열기', 'Open'))}</button>
       </div>
@@ -747,7 +747,7 @@ function continuityModal(state, lang) {
   const lines = continuityDocLines(ctx, lang);
 
   const body = `
-    ${head(lang, L(lang, '이전 회기 맥락', 'Earlier sessions'), L(lang, `같은 내담자의 최근 ${ctx.prev.length}회기${ctx.gapDays ? ` · ${ctx.gapDays}일 만의 회기` : ''}`, `The last ${ctx.prev.length} session(s) with this client${ctx.gapDays ? ` · ${ctx.gapDays} days later` : ''}`))}
+    ${head(lang, L(lang, '이전 회기 맥락', 'Earlier sessions'), L(lang, `같은 내담자의 최근 ${ctx.prev.length}회기${ctx.gapDays ? ` · ${ctx.gapDays}일 만의 회기` : ''}`, `The ${ctx.prev.length} most recent session${ctx.prev.length > 1 ? 's' : ''} with this client${ctx.gapDays ? ` · ${ctx.gapDays} days later` : ''}`))}
     <div class="m-body cont-body">
       ${ctx.repeated.length ? `<p class="cont-note">${icon('refresh', 'xs')} ${esc(L(lang, `이번 축어록에도 다시 나온 주제: ${ctx.repeated.join(' · ')}`, `Themes that returned in this transcript: ${ctx.repeated.join(' · ')}`))}</p>` : ''}
       ${cards}
