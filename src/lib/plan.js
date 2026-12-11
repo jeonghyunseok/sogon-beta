@@ -69,9 +69,62 @@ export const PLANS = [
 /** 유료 기능 목록 — 내보내기·설정에서 이름으로 잠금 여부를 묻는다. */
 export const PRO_FEATURES = {
   supForm: { ko: '수퍼비전 제출 양식', en: 'Supervision submission form' },
+  supPack: { ko: '수퍼비전 풀패키지 내보내기', en: 'Full supervision package export' },
+  continuity: { ko: '회기 누적 맥락 이어보기', en: 'Client continuity across sessions' },
   hwpx: { ko: '기관 HWPX 양식', en: 'Institution HWPX template' },
   batch: { ko: '여러 회기 한 번에 내보내기', en: 'Batch export' },
 };
+
+/**
+ * 플랜 경계 — 결제를 켰을 때(BILLING_ENABLED=true) 무료와 Pro가 갈리는 지점.
+ * 무료: 월 3회기 · 기본 내보내기(축어록·일지·개념화)
+ * Pro : 회기 무제한 · 회기 누적 맥락 · 수퍼비전 풀패키지·제출 양식
+ * 지금은 BILLING_ENABLED=false 라서 이 표는 화면 잠금에만 쓰이고,
+ * proActive() 가 true 를 돌려주므로 기능은 모두 열려 있습니다.
+ */
+export const PLAN_LIMITS = {
+  free: { sessionsPerMonth: 3, continuity: false, supForm: false, supPack: false, hwpx: false, batch: false },
+  personal: { sessionsPerMonth: Infinity, continuity: true, supForm: true, supPack: true, hwpx: true, batch: true },
+  monthly: { sessionsPerMonth: Infinity, continuity: true, supForm: true, supPack: true, hwpx: true, batch: true },
+};
+
+const PLAN_KEY = 'sg.plan.id';
+
+/** 이 브라우저에 저장된 플랜 id — 없으면 free */
+export function planId() {
+  const id = read(PLAN_KEY, '');
+  return PLAN_LIMITS[id] ? id : 'free';
+}
+
+/** 결제를 켠 상태에서만 의미 있는 현재 플랜의 경계 */
+export function planLimits() {
+  if (!BILLING_ENABLED) return PLAN_LIMITS.personal;   // 베타: 전부 열림
+  if (!LICENSE_REQUIRED) return PLAN_LIMITS.personal;
+  return proActive() ? PLAN_LIMITS.personal : PLAN_LIMITS.free;
+}
+
+/** 기능 키가 이 플랜에서 열리는가(결제 전에는 항상 열림) */
+export function featureAllowed(key) {
+  if (!BILLING_ENABLED) return true;
+  const lim = planLimits();
+  if (key === 'supForm' || key === 'supPack' || key === 'hwpx' || key === 'batch' || key === 'continuity') return !!lim[key];
+  return proActive();
+}
+
+/** 이번 달에 쓴 회기 수 — 결제를 켰을 때 무료 3회기 경계에 씁니다. */
+export function sessionsThisMonth(sessions, now = new Date()) {
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return (sessions || []).filter((s) => String(s.date || '').startsWith(ym)).length;
+}
+
+/** 무료 회기 한도 상태 — 결제 전에는 always open */
+export function sessionQuota(sessions) {
+  const lim = planLimits().sessionsPerMonth;
+  const used = sessionsThisMonth(sessions);
+  if (!Number.isFinite(lim)) return { used, limit: null, left: null, blocked: false };
+  const left = Math.max(0, lim - used);
+  return { used, limit: lim, left, blocked: left === 0 };
+}
 
 function read(key, fallback = '') {
   try { return window.localStorage.getItem(key) ?? fallback; } catch { return fallback; }

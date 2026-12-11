@@ -18,12 +18,14 @@ import { scanCrisis } from './lib/crisis.js';
 import { suggest as suggestSkills, angleFromText, angleLabel } from './lib/coach.js';
 import { markRun, resetRuns, hideInstallHint, isStandalone } from './lib/beta.js';
 import { engineInit, engineState, engineFail, engineDecide, engineDownload, engineSubscribe, engineCancel, engineClear, engineVerify, engineMB, engineSpeed, humanEta, engineSyncSize } from './lib/engine.js';
-import { assignClient, clientGroups, NO_CLIENT, suggestName } from './lib/clients.js';
+import { assignClient, clientGroups, sessionClientKey, NO_CLIENT, suggestName } from './lib/clients.js';
 import { BRAND, shareText } from './lib/brand.js';
 import { LEGAL } from './lib/legal-text.js';
 import { speechAvailable, startSpeechRecognition } from './lib/stt-local.js';
-import { toSupervisionMarkdown, ensureSup, supOf } from './lib/supervision.js';
-import { BILLING_ENABLED, checkoutUrl, featureOpen, PRO_FEATURES } from './lib/plan.js';
+import { toSupervisionMarkdown, toSupervisionPackageMarkdown, supervisionPackageSheets, ensureSup, supOf } from './lib/supervision.js';
+import { continuityContext, continuityPrompt, continuityLines } from './lib/continuity.js';
+import { redactionSummary } from './lib/masking.js';
+import { BILLING_ENABLED, checkoutUrl, featureOpen, featureAllowed, PRO_FEATURES, planLimits, sessionQuota } from './lib/plan.js';
 import * as views from './views/work.js';
 import * as shell from './views/shell.js';
 import * as modals from './views/modals.js';
@@ -60,8 +62,12 @@ const state = {
   sttSpeech: true,
   audit: null,
   auditReveal: false,
-  docview: '',            // '' = 기본 문서, 'sup' = 수퍼비전 제출 양식
-  supDoc: false,          // 인쇄를 수퍼비전 양식으로 할지
+  docview: '',            // '' = 기본 문서, 'sup' = 수퍼비전 제출 양식, 'pkg' = 풀패키지
+  supDoc: '',             // 인쇄를 어떤 장으로 할지: '' | 'sup' | 'pkg'
+  continuity: null,        // 이전 회기 맥락(매 렌더 재계산)
+  redaction: [],           // 비식별화 치환 내역(종류·건수·원본은 화면에서만)
+  supMask: null,           // 비식별화 확인 화면 데이터
+  supMaskReveal: false,
   pendingAnalysis: false,
   masker: null,
   maskStats: { total: 0, kinds: [] },
@@ -219,6 +225,30 @@ function refreshMask() {
   } else {
     state.maskStats = { total: 0, unique: 0, kinds: [] };
   }
+  refreshRedaction();
+}
+
+/**
+ * 이전 회기 맥락 — 같은 내담자의 최근 1~3회기를 이번 회기에 이어 붙입니다.
+ * Pro 경계(featureAllowed): 베타에서는 항상 켜져 있고, 결제를 켜면 무료 플랜에서 꺼집니다.
+ */
+function refreshContinuity() {
+  const mode = (state.session && state.session.mode) || state.mode;
+  if (!state.session || mode !== 'counseling' || !featureAllowed('continuity')) {
+    state.continuity = null;
+    return;
+  }
+  const prev = continuityContext(state.session, state.sessions, {
+    lang: state.lang,
+    currentEmotions: (state.session.note && state.session.note.emotions) || null,
+  });
+  state.continuity = prev.has ? prev : null;
+}
+
+/** 풀패키지·비식별화 확인에 쓰는 가림 내역 */
+function refreshRedaction() {
+  if (!state.session) { state.redaction = []; return; }
+  state.redaction = redactionSummary(state.masker, allTexts(state.session), state.lang);
 }
 
 /** 설정은 평문(비민감), 회기 초안·키·사전은 AES-GCM 암호문으로 보관합니다. */
@@ -360,6 +390,25 @@ function deleteClient(key) {
   });
 }
 
+/**
+ * 'lbl:이름' 처럼 회기 라벨에서 생긴 그룹도 실제 내담자 항목으로 만들어 둡니다.
+ * 숫자·샘플·붙여넣기로 만든 회기는 clientId 가 없어, 그대로 두면 ‘새 회기’가
+ * 미분류로 떨어져 이전 회기 맥락이 끊깁니다. 같은 이름의 회기를 한 사람으로 묶습니다.
+ */
+function ensureClient(key) {
+  if (!key || key === NO_CLIENT) return null;
+  const hit = (state.clients || []).find((c) => c.id === key);
+  if (hit) return hit;
+  const group = clientGroups(state.sessions, state.clients).find((g) => g.key === key);
+  const label = (group && group.label) || (String(key).startsWith('lbl:') ? String(key).slice(4) : '');
+  if (!label) return null;
+  const c = makeClient(label);
+  (state.sessions || []).forEach((s) => {
+    if (sessionClientKey(s) === key) s.clientId = c.id;
+  });
+  return c;
+}
+
 function pickClient(key) {
   if (!key || key === NO_CLIENT) {
     if (state.clientMode === 'assign' && state.session) {
@@ -376,8 +425,12 @@ function pickClient(key) {
     return;
   }
   if (state.clientMode === 'assign' && state.session) {
-    const c = (state.clients || []).find((x) => x.id === key) || { id: key, label: state.session.client?.label || '' };
-    if (!state.clients.some((x) => x.id === c.id)) state.clients = [...state.clients, c];
+    const c = ensureClient(key) || (state.clients || []).find((x) => x.id === key);
+    if (!c) {
+      state.modal = null;
+      render({ scroll: 'keep' });
+      return;
+    }
     assignClient(state.session, c, state.sessions, state.lang);
     state.modal = null;
     toast(L(state.lang, `${c.label} · ${state.session.sessionNo}회기로 옮겼습니다.`, `Moved to ${c.label} · session ${state.session.sessionNo}.`), 'ok');
@@ -391,7 +444,8 @@ function pickClient(key) {
 }
 
 function startForClient(key) {
-  state.activeClient = key;
+  const c = ensureClient(key);
+  state.activeClient = c ? c.id : key;
   state.clientMode = 'new';
   state.modal = null;
   state.session = null;
@@ -422,6 +476,7 @@ function render({ scroll = 'keep' } = {}) {
   }
   refreshMask();
   refreshSafety();
+  refreshContinuity();
   const start = state.view === 'work' && state.start === 'onboard';
   const main = state.session && state.view === 'session'
     ? views.sessionView(state)
@@ -2026,6 +2081,9 @@ async function runAnalysis() {
   render();
 
   try {
+    const cont = mode === 'counseling' && featureAllowed('continuity')
+      ? (state.continuity || continuityContext(s, state.sessions, { lang: s.lang || lang }))
+      : null;
     const data = await analyze({
       mode,
       turns: s.turns,
@@ -2034,6 +2092,8 @@ async function runAnalysis() {
       lang: s.lang || lang,
       format: state.noteFormat,
       maskText: (x) => state.masker.maskText(x),
+      history: cont && cont.has ? cont : null,
+      historyText: cont && cont.has ? state.masker.maskText(continuityPrompt(cont, s.lang || lang)) : '',
     });
     if (mode === 'research') mergeResearch(s, data);
     else if (mode === 'legal' || mode === 'hr' || mode === 'edu') mergeStructured(s, data);
@@ -2366,6 +2426,16 @@ function exportAs(kind) {
     const name = `${fileName(s, L(lang, '수퍼비전', 'supervision'), lang)}.doc`;
     downloadFile(name, toWordHTML(s, { markdown }), 'application/msword;charset=utf-8');
     saved(name);
+  } else if (kind === 'packdoc') {
+    // 수퍼비전 풀패키지 — 회기 정보·이전 회기 맥락·상담일지·사례개념화·축어록·가림 내역
+    const numbering = buildNumbering(s, lang);
+    const markdown = toSupervisionPackageMarkdown(s, {
+      lang, mask, numbering, stats: state.maskStats,
+      continuity: state.continuity, redaction: state.redaction || [],
+    });
+    const name = `${fileName(s, L(lang, '수퍼비전-풀패키지', 'supervision-package'), lang)}.doc`;
+    downloadFile(name, toWordHTML(s, { markdown }), 'application/msword;charset=utf-8');
+    saved(name);
   } else if (kind === 'json') {
     const name = `${fileName(s, L(lang, '데이터', 'data'), lang)}.json`;
     downloadFile(name, toJSON(s, { lang, mask }), 'application/json;charset=utf-8');
@@ -2381,9 +2451,9 @@ function exportAs(kind) {
   }
 }
 
-function doPrint(supervision = false) {
+function doPrint(kind = '') {
   state.modal = null;
-  state.supDoc = !!supervision;
+  state.supDoc = kind === 'sup' || kind === 'pkg' ? kind : '';
   render();
   setTimeout(() => {
     try { window.print(); } catch { toast(t(state.lang, 'exp.printHint'), 'warn'); }
@@ -2394,7 +2464,7 @@ function doPrint(supervision = false) {
 if (typeof window !== 'undefined') {
   window.addEventListener('afterprint', () => {
     if (!state.supDoc) return;
-    state.supDoc = false;
+    state.supDoc = '';
     render({ scroll: 'keep' });
   });
 }
@@ -2627,7 +2697,7 @@ document.addEventListener('click', (e) => {
   const [verb, p1, p2] = action.split(':');
 
   // 모달 안에서만 결과가 바뀌는 동작은 오버레이만 다시 그립니다(뒤 화면 재구성·깜박임 방지).
-  const OVERLAY_LOCAL = new Set(['set', 'char', 'theme', 'fs', 'mode', 'pii', 'audit', 'plan', 'legal', 'consent', 'itab', 'fmt', 'filter', 'crisis', 'beta', 'settings']);
+  const OVERLAY_LOCAL = new Set(['set', 'char', 'theme', 'fs', 'mode', 'pii', 'audit', 'plan', 'legal', 'consent', 'itab', 'fmt', 'filter', 'crisis', 'beta', 'settings', 'supmask']);
   if (el.closest('.overlay') && OVERLAY_LOCAL.has(verb)) {
     state.__renderScope = 'overlay';
     setTimeout(() => { state.__renderScope = null; }, 0);
@@ -2875,18 +2945,42 @@ document.addEventListener('click', (e) => {
         state.modal = 'docview';
         render();
       }
+      else if (p1 === 'packview') {
+        if (!needPro('supPack')) break;
+        state.docview = 'pkg';
+        state.modal = 'docview';
+        render();
+      }
       else if (p1 === 'supdoc') {
         if (!needPro('supForm')) break;
         state.modal = null;
         exportAs('supdoc');
         render();
       }
+      else if (p1 === 'packdoc') {
+        if (!needPro('supPack')) break;
+        state.modal = null;
+        exportAs('packdoc');
+        render();
+      }
       else if (p1 === 'supprint') {
         if (!needPro('supForm')) break;
-        doPrint(true);
+        doPrint('sup');
       }
-      else if (p1 === 'print') doPrint(false);
+      else if (p1 === 'packprint') {
+        if (!needPro('supPack')) break;
+        doPrint('pkg');
+      }
+      else if (p1 === 'print') doPrint('');
       else { state.modal = null; exportAs(p1); render(); }
+      break;
+    case 'supmask':
+      if (p1 === 'reveal') { state.supMaskReveal = !state.supMaskReveal; render({ scroll: 'keep' }); }
+      break;
+    case 'continuity':
+      if (!needPro('continuity')) break;
+      state.modal = p1 === 'close' ? null : 'continuity';
+      render({ scroll: 'keep' });
       break;
     case 'sup':
       if (p1 === 'save') { if (needPro('supForm')) saveSupForm(); }

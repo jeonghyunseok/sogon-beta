@@ -190,6 +190,26 @@ export function maskerFor(session, lang, custom, disabled) {
   };
 }
 
+/**
+ * 비식별화 치환 내역 — 종류별로 '무엇을 무엇으로 바꿨는지' 모읍니다.
+ * 반환값 중 values 는 이 기기 화면에서만 보여 주고, 내보내는 문서에는 label·count 만
+ * 넣습니다(원본을 다시 적으면 비식별화가 풀립니다).
+ */
+export function redactionSummary(masker, texts, lang) {
+  const joined = (texts || []).filter(Boolean).join('\n');
+  const res = masker.apply(joined);
+  const map = new Map();
+  res.segments.forEach((seg) => {
+    if (!seg.rule) return;
+    const kind = seg.rule.kind || 'other';
+    const bucket = map.get(kind) || { kind, label: labelOf(seg.rule.label, lang), note: seg.rule.note || '', count: 0, values: [] };
+    bucket.count += 1;
+    if (seg.text && !bucket.values.includes(seg.text)) bucket.values.push(seg.text);
+    map.set(kind, bucket);
+  });
+  return [...map.values()].sort((a, b) => b.count - a.count);
+}
+
 /** 전송 전 점검: 마스킹된 텍스트에 남은 규칙 일치 수 = 노출 의심 */
 export function auditTexts(masker, texts) {
   const joined = (texts || []).join('\n');

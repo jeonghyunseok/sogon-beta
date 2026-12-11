@@ -11,8 +11,8 @@ import { betaModal, installModal, legalModal, legalFooter } from './beta.js';
 import { installHintHidden } from '../lib/beta.js';
 import { clientsModal } from './clients.js';
 import { engineBody, engineHead, engineSettingRow } from './engine.js';
-import { ensureSup } from '../lib/supervision.js';
-import { BILLING_ENABLED, PLANS, checkoutUrl, proActive } from '../lib/plan.js';
+import { ensureSup, continuityDocLines } from '../lib/supervision.js';
+import { BILLING_ENABLED, PLANS, checkoutUrl, proActive, featureAllowed } from '../lib/plan.js';
 
 const backdrop = (inner, cls = '') => `<div class="overlay ${cls}" data-action="modal:close">${inner}</div>`;
 
@@ -38,6 +38,8 @@ export function modal(state) {
     case 'security': return securityModal(state, lang);
     case 'pricing': return pricingModal(state, lang);
     case 'sup': return supModal(state, lang);
+    case 'continuity': return continuityModal(state, lang);
+    case 'supmask': return supMaskModal(state, lang);
     case 'export': return exportModal(state, lang);
     case 'docview': return docModal(state, lang);
     case 'consent': return consentModal(state, lang);
@@ -705,11 +707,113 @@ function supModal(state, lang) {
   return backdrop(`<div class="modal wide" role="dialog" aria-modal="true">${body}</div>`);
 }
 
+/* ── 이전 회기 맥락 (v0.9.23) ─────────────────────────────── */
+
+/**
+ * 이전 1~3회기를 한눈에 — 요약·주제·과제·정서 흐름.
+ * 여기서 바로 지난 회기를 열 수 있고, ‘풀패키지’에도 이 내용이 들어갑니다.
+ */
+function continuityModal(state, lang) {
+  const ko = lang === 'ko';
+  const ctx = state.continuity;
+  if (!ctx || !ctx.has) {
+    return backdrop(`<div class="modal" role="dialog" aria-modal="true">
+      ${head(lang, L(lang, '이전 회기 맥락', 'Earlier sessions'), L(lang, '같은 이름으로 저장된 이전 회기가 있으면 여기서 이어집니다.', 'Earlier sessions saved under the same client appear here.'))}
+      <div class="m-body"><p class="fhint">${esc(L(lang, '이 내담자의 이전 회기가 아직 없습니다.', 'There are no earlier sessions for this client yet.'))}</p></div>
+      <div class="m-foot"><span class="grow"></span><button class="btn" data-action="modal:close">${esc(t(lang, 'common.close'))}</button></div>
+    </div>`);
+  }
+
+  const cards = ctx.prev.map((p) => `
+    <section class="cont-card">
+      <div class="cont-h">
+        <b>${esc(`${p.no}${ko ? '회기' : ' session'}`)}</b>
+        <em>${esc(p.date)}</em>
+        <button class="mini" data-action="open:${esc(p.id)}">${esc(L(lang, '열기', 'Open'))}</button>
+      </div>
+      ${p.headline ? `<p class="cont-hl">${esc(p.headline)}</p>` : ''}
+      ${p.themes.length ? `<div class="cont-tags">${p.themes.slice(0, 6).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : ''}
+      ${p.tasks.length ? `<ul class="cont-list">${p.tasks.slice(0, 2).map((x) => `<li>${esc(L(lang, '과제', 'Task'))}: ${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${p.emotions.length ? `<p class="cont-f">${esc(p.emotions.map((e) => `${e.label} ${e.value}/10`).join(' · '))}</p>` : ''}
+    </section>`).join('');
+
+  const flowRows = ctx.emotionFlow.map((f) => `
+    <li class="cont-flow-row">
+      <span>${esc(f.label)}</span>
+      <span class="cont-flow-bars">${f.points.map((p) => `<b style="height:${Math.max(6, Math.min(100, p.value * 10))}%" class="${p.current ? 'on' : ''}" title="${esc(`${p.no}${ko ? '회기' : ''} ${p.value}/10`)}"></b>`).join('')}</span>
+      <em>${esc(f.points.map((p) => p.value).join(' → '))}</em>
+    </li>`).join('');
+
+  const lines = continuityDocLines(ctx, lang);
+
+  const body = `
+    ${head(lang, L(lang, '이전 회기 맥락', 'Earlier sessions'), L(lang, `같은 내담자의 최근 ${ctx.prev.length}회기${ctx.gapDays ? ` · ${ctx.gapDays}일 만의 회기` : ''}`, `The last ${ctx.prev.length} session(s) with this client${ctx.gapDays ? ` · ${ctx.gapDays} days later` : ''}`))}
+    <div class="m-body cont-body">
+      ${ctx.repeated.length ? `<p class="cont-note">${icon('refresh', 'xs')} ${esc(L(lang, `이번 축어록에도 다시 나온 주제: ${ctx.repeated.join(' · ')}`, `Themes that returned in this transcript: ${ctx.repeated.join(' · ')}`))}</p>` : ''}
+      ${cards}
+      ${flowRows ? `<div class="sub"><span>${esc(L(lang, '정서 강도 흐름', 'Affect over sessions'))}</span></div><ul class="cont-flow">${flowRows}</ul>
+        <p class="fhint">${esc(L(lang, '상담자가 일지에 적은 정서 강도(0~10)를 그대로 이어 붙인 값입니다. 진한 막대가 이번 회기입니다.', 'Taken from the intensities you wrote in each note (0–10). The darker bar is this session.'))}</p>` : ''}
+      ${ctx.tasks.length ? `<div class="sub"><span>${esc(L(lang, '이전 회기 과제', 'Tasks from earlier sessions'))}</span></div>
+        <ul class="cont-list wide">${ctx.tasks.slice(0, 4).map((x) => `<li>${esc(`${x.no}${ko ? '회기' : ''}`)} — ${esc(x.text)}</li>`).join('')}</ul>` : ''}
+      <p class="fhint">${esc(L(lang, '이 맥락은 일지·사례개념화 초안과 수퍼비전 풀패키지에 함께 들어갑니다.', 'This context is used in the note, the conceptualization draft and the supervision package.'))}</p>
+      <p class="cl-save">${icon('lock', 'xs')} ${esc(L(lang, '이 브라우저에 저장된 회기에서만 읽습니다', 'Read only from sessions saved in this browser'))}</p>
+    </div>
+    <div class="m-foot">
+      <span class="grow"></span>
+      <button class="btn" data-action="export:packview">${icon('doc', 'sm')} ${esc(L(lang, '풀패키지 미리보기', 'Package preview'))}</button>
+      <button class="btn ink" data-action="modal:close">${esc(t(lang, 'common.close'))}</button>
+    </div>`;
+  return backdrop(`<div class="modal wide" role="dialog" aria-modal="true">${body}</div>`);
+}
+
+/* ── 비식별화 확인 (내보내기 전) ──────────────────────────── */
+
+/**
+ * 내보내기 전 가림 내역. 원본 값은 이 화면(이 기기)에서만 보고,
+ * 내보내는 문서에는 종류·건수만 들어갑니다.
+ */
+function supMaskModal(state, lang) {
+  const ko = lang === 'ko';
+  const rows = state.redaction || [];
+  const total = rows.reduce((n, r) => n + r.count, 0);
+  const reveal = !!state.supMaskReveal;
+  const list = rows.map((r) => `
+    <li class="mask-row">
+      <span class="mask-kind">${esc(r.note || r.kind)}</span>
+      <span class="mask-arrow">→</span>
+      <span class="mask-label">${esc(r.label)}</span>
+      <span class="mask-count">${r.count}${ko ? '건' : ''}</span>
+      ${reveal ? `<span class="mask-raw">${esc(r.values.slice(0, 6).join(', '))}${r.values.length > 6 ? ' …' : ''}</span>` : ''}
+    </li>`).join('');
+
+  const body = `
+    ${head(lang, L(lang, '비식별화 확인', 'Check redaction'), L(lang, '내보내기 전에 무엇이 가려졌는지 확인하세요.', 'Check what was redacted before exporting.'))}
+    <div class="m-body">
+      <div class="audit-top">
+        <div class="audit-num"><b>${total}</b><span>${esc(L(lang, '곳을 가렸습니다', 'items redacted'))}</span></div>
+        <div class="audit-status ${total ? 'ok' : 'bad'}">${icon(total ? 'check' : 'alert', 'sm')} ${esc(total ? L(lang, `${rows.length}종`, `${rows.length} kinds`) : L(lang, '가린 항목 없음', 'Nothing redacted'))}</div>
+      </div>
+      ${rows.length ? `<ul class="mask-list">${list}</ul>` : ''}
+      ${rows.length ? `<button class="mini" data-action="supmask:reveal">${icon(reveal ? 'eyeOff' : 'eye', 'xs')} ${esc(reveal ? L(lang, '원본 숨기기', 'Hide originals') : L(lang, '이 화면에서만 원본 보기', 'Show originals on this screen'))}</button>` : ''}
+      <p class="fhint">${esc(L(lang, '원본은 이 화면에만 있고, 내보내는 문서에는 종류와 건수만 들어갑니다. 수퍼바이저에게 실명이 가지 않습니다.', 'Originals stay on this screen; the exported document carries only the kind and count, so no real name reaches your supervisor.'))}</p>
+      <p class="cl-save">${icon('lock', 'xs')} ${esc(L(lang, '내담자 이름·기관·연락처는 비식별화 사전에서 직접 바꿀 수 있습니다', 'Change client, institution and contact terms in the de-identification list'))}</p>
+    </div>
+    <div class="m-foot">
+      <button class="btn" data-action="modal:pii">${icon('shield', 'sm')} ${esc(t(lang, 'nav.pii'))}</button>
+      <span class="grow"></span>
+      <button class="btn" data-action="modal:sup">${esc(L(lang, '수퍼비전 정보', 'Supervision info'))}</button>
+      <button class="btn ink" data-action="export:packdoc">${icon('download', 'sm')} ${esc(L(lang, '풀패키지 Word', 'Package Word'))}</button>
+    </div>`;
+  return backdrop(`<div class="modal wide" role="dialog" aria-modal="true">${body}</div>`);
+}
+
 /* ── 내보내기 ───────────────────────────────────────────── */
 
 function exportModal(state, lang) {
   const mode = state.session?.mode || state.mode;
   const supOpen = proActive();
+  const packOpen = featureAllowed('supPack');
+  const contOpen = featureAllowed('continuity') && !!(state.continuity && state.continuity.has);
   const supBlock = mode === 'counseling' ? `
       <div class="sub"><span>${esc(L(lang, '수퍼비전 · 사례발표', 'Supervision · case presentation'))}</span></div>
       <div class="exp-grid">
@@ -717,7 +821,14 @@ function exportModal(state, lang) {
         <button class="exp-item" data-action="export:supview">${icon('doc', 'sm')}<span>${esc(L(lang, '제출 양식 A4', 'Submission form A4'))}</span></button>
         <button class="exp-item" data-action="export:supdoc">${icon('download', 'sm')}<span>${esc(L(lang, '제출 양식 Word', 'Submission form Word'))}</span></button>
       </div>
-      ${supOpen ? '' : `<p class="fhint">${esc(L(lang, '수퍼비전 제출 양식은 Pro 기능입니다. 요금제에서 라이선스를 확인해 주세요.', 'The supervision form is a Pro feature. Check your licence under Plans.'))}</p>`}
+      <div class="sub"><span>${esc(L(lang, '수퍼비전 풀패키지', 'Supervision package'))}</span></div>
+      <div class="exp-grid">
+        <button class="exp-item${packOpen ? '' : ' locked'}" data-action="modal:supmask">${icon('shield', 'sm')}<span>${esc(L(lang, '가림 확인', 'Redaction check'))}</span></button>
+        <button class="exp-item${packOpen ? '' : ' locked'}" data-action="export:packview">${icon('doc', 'sm')}<span>${esc(L(lang, '풀패키지 A4', 'Package A4'))}</span></button>
+        <button class="exp-item${packOpen ? '' : ' locked'}" data-action="export:packdoc">${icon('download', 'sm')}<span>${esc(L(lang, '풀패키지 Word', 'Package Word'))}</span></button>
+      </div>
+      ${contOpen ? `<p class="fhint">${icon('clock', 'xs')} ${esc(L(lang, `이전 ${state.continuity.prev.length}회기 맥락까지 함께 들어갑니다.`, `Includes the last ${state.continuity.prev.length} session(s) of context.`))}</p>` : ''}
+      ${supOpen ? '' : `<p class="fhint">${esc(L(lang, '수퍼비전 제출 양식과 풀패키지는 Pro 기능입니다.', 'Supervision forms and packages are Pro features.'))}</p>`}
     ` : '';
   const body = `
     ${head(lang, t(lang, 'exp.title'), '')}
@@ -743,11 +854,14 @@ function exportModal(state, lang) {
 
 function docModal(state, lang) {
   const sup = state.docview === 'sup';
+  const pack = state.docview === 'pkg';
+  const title = pack ? L(lang, '수퍼비전 풀패키지', 'Supervision package') : sup ? L(lang, '수퍼비전 제출 양식', 'Supervision submission') : t(lang, 'doc.page');
+  const printAction = pack ? 'export:packprint' : sup ? 'export:supprint' : 'export:print';
   const body = `
     <div class="m-head doc-head-bar">
-      <div><h2>${esc(sup ? L(lang, '수퍼비전 제출 양식', 'Supervision submission') : t(lang, 'doc.page'))}</h2><p>${esc(t(lang, 'doc.aiNote'))}</p></div>
+      <div><h2>${esc(title)}</h2><p>${esc(t(lang, 'doc.aiNote'))}</p></div>
       <div class="row-btns">
-        <button class="btn" data-action="${sup ? 'export:supprint' : 'export:print'}">${icon('print', 'sm')} ${esc(t(lang, 'exp.print'))}</button>
+        <button class="btn" data-action="${printAction}">${icon('print', 'sm')} ${esc(t(lang, 'exp.print'))}</button>
         <button class="ibtn" data-action="modal:close" aria-label="${esc(t(lang, 'common.close'))}">${icon('x')}</button>
       </div>
     </div>

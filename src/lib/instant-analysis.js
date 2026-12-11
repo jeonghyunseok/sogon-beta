@@ -12,6 +12,7 @@
  *
  * 결과 모양은 LLM(pipeline.analyze)과 같습니다 — 화면·내보내기가 그대로 읽습니다.
  */
+import { withCurrentEmotions, continuityNoteLines } from './continuity.js';
 
 /* ── 어휘 사전 ─────────────────────────────────────────────── */
 
@@ -333,9 +334,14 @@ function inferTechnique(text, lang) {
   return hit ? hit.name : '';
 }
 
-function localCounseling(b, session, format) {
+function localCounseling(b, session, format, history = null) {
   const ko = b.L === 'ko';
   const L = b.L;
+  // 이전 회기 맥락 — 이번 회기의 정서(방금 뽑은 것)까지 붙여 흐름을 봅니다.
+  const cont = history
+    ? withCurrentEmotions(history, b.emotions.map((e) => ({ label: e.key, intensity: Math.max(3, Math.min(9, 4 + e.count)) })), Number(session && session.sessionNo) || 0, (session && session.date) || '')
+    : null;
+  const contLines = cont ? continuityNoteLines(cont, L) : null;
   const techniques = [];
   b.counselor.forEach((t) => {
     const name = inferTechnique(t.text, L);
@@ -356,6 +362,7 @@ function localCounseling(b, session, format) {
   ].map((x) => quoteLine(x, 110))).slice(0, 5);
 
   const o = [];
+  if (contLines && contLines.observation) o.push(contLines.observation);
   if (!b.labeled) {
     o.push(ko
       ? `화자가 나뉘지 않은 녹음이라 발화 ${b.all.length}개 전체를 기준으로 정리했습니다. 축어록에서 화자를 지정하면 해석이 더 정확해집니다.`
@@ -403,6 +410,7 @@ function localCounseling(b, session, format) {
   a.push(ko ? '위 내용은 축어록의 표현에 근거한 초안이며, 임상적 판단은 상담자가 직접 확인해야 합니다.' : 'These are drafts grounded in transcript wording; clinical judgement remains with the clinician.');
 
   const p = [];
+  if (contLines && contLines.plan) p.push(contLines.plan);
   actions.forEach((x, idx) => {
     p.push(ko
       ? `축어록 ${idx + 1} — ${x.sp === 'c' ? '내담자' : x.sp === 'k' ? '상담자' : '화자'}가 말한 실행 항목: “${clip(x.sentence, 58)}” (시점 ${x.t || '확인 필요'})`
@@ -418,7 +426,9 @@ function localCounseling(b, session, format) {
   if (b.topEmotion) {
     p.push(ko ? `‘${b.topEmotion.key}’ 정서가 올라오는 장면을 함께 표시해 두고, 그때의 신체 반응과 대처를 확인한다.` : `Mark moments when “${b.topEmotion.key}” rises and review the bodily response and coping used.`);
   }
-  p.push(ko ? '회기 초반에 지난 회기 이후의 변화(수면·식사·대인 접촉)를 짧게 확인한다.' : 'Open next session with a brief check on sleep, appetite and contact since last time.');
+  if (!(contLines && contLines.plan)) {
+    p.push(ko ? '회기 초반에 지난 회기 이후의 변화(수면·식사·대인 접촉)를 짧게 확인한다.' : 'Open next session with a brief check on sleep, appetite and contact since last time.');
+  }
 
   const response = [];
   if (b.client.length >= 4) response.push(ko ? `내담자는 ${b.client.length}개 발화로 응답했고, 회기 후반까지 대화를 이어 갔습니다.` : `The client responded across ${b.client.length} turns and stayed engaged to the end.`);
@@ -468,6 +478,12 @@ function localCounseling(b, session, format) {
     ].filter(Boolean)).slice(0, 3),
     hypothesis: true,
   });
+  if (contLines && contLines.concept.length) {
+    conceptSections.splice(1, 0, {
+      title: ko ? '회기 간 맥락 (이전 회기)' : 'Across sessions (earlier records)',
+      items: contLines.concept.slice(0, 3),
+    });
+  }
   conceptSections.push({
     title: ko ? '강점과 자원' : 'Strengths and resources',
     items: uniq([
@@ -493,6 +509,7 @@ function localCounseling(b, session, format) {
   });
 
   const supervision = [];
+  if (contLines && contLines.question) supervision.push(contLines.question);
   if (b.concepts[0]) supervision.push(ko ? `‘${b.concepts[0]}’이 회기 초점과 어떻게 연결되는지, 어떤 장면에서 가장 선명했는지 확인해 볼 수 있을까?` : `How does “${b.concepts[0]}” connect to the focus, and where was it clearest?`);
   if (selfBlame) supervision.push(ko ? `자기평가 문장에 개입하기 전에, 내담자가 그 문장을 언제 배웠는지 충분히 들었는가?` : `Before intervening on the self-evaluative sentence, did we hear enough about when it was learned?`);
   if (b.questions > b.counselor.length * 0.4) supervision.push(ko ? `질문 비율이 높았습니다. 다음 회기에는 반영과 침묵을 늘리면 무엇이 달라질까?` : `The question rate was high. What would change with more reflection and silence?`);
@@ -797,14 +814,14 @@ function unique(list) {
  * @param {{mode:string, turns:Array, session:object, lang:'ko'|'en', format?:string}} p
  * @returns {object} analyze() 와 같은 모양의 결과
  */
-export function localAnalyze({ mode = 'counseling', turns = [], session = {}, lang = 'ko', format = 'soap' } = {}) {
+export function localAnalyze({ mode = 'counseling', turns = [], session = {}, lang = 'ko', format = 'soap', history = null } = {}) {
   const b = build(turns, session, lang);
   if (!b.all.length) {
     throw new Error(lang === 'ko' ? '분석할 발화가 없습니다.' : 'There are no turns to analyze.');
   }
   if (mode === 'research') return localResearch(b, session);
   if (mode === 'legal' || mode === 'hr' || mode === 'edu') return localStructured(b, session, mode);
-  return localCounseling(b, session, format);
+  return localCounseling(b, session, format, history);
 }
 
 /** 화면·내보내기에서 쓰는 짧은 엔진 설명 */

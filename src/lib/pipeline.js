@@ -408,7 +408,7 @@ function clipLine(line, cap) {
  * Pollinations 용 축어록 본문 — 16,000자 제한 안에서 발화 인덱스를 보존하며 압축합니다.
  * 가운데를 덜어내도 [i] 는 원래 번호를 유지하므로 모델이 인용 위치를 맞힐 수 있습니다.
  */
-function instantTranscript({ mode, turns, session, lang, lines }) {
+function instantTranscript({ mode, turns, session, lang, lines, historyText }) {
   const m = modeConfig(mode);
   const meta = {
     mode,
@@ -433,7 +433,8 @@ function instantTranscript({ mode, turns, session, lang, lines }) {
 
   const head = (lang === 'ko' ? `${m.name.ko} 정보: ` : `${m.name.en}: `) + JSON.stringify(meta)
     + '\n\n' + (lang === 'ko' ? '축어록(비식별화됨):' : 'Transcript (de-identified):') + '\n';
-  const build = (arr, cap) => head + arr.map((l) => clipLine(l, cap)).join('\n') + '\n\n' + hint;
+  const build = (arr, cap) => head + arr.map((l) => clipLine(l, cap)).join('\n')
+    + (historyText ? `\n\n${historyText}` : '') + '\n\n' + hint;
 
   const BUDGET = 12500;
   let out = build(lines, 200);
@@ -480,8 +481,8 @@ export function thinModelOutput(mode, p) {
     || hasItems(p.issues) || hasItems(p.timeline) || hasItems(p.checklist) || hasItems(p.curriculum) || hasItems(p.questions));
 }
 
-async function analyzeInstantMode({ system, mode, turns, session, lang, format, signal, onStage, lines }) {
-  const content = instantTranscript({ mode, turns, session, lang, lines });
+async function analyzeInstantMode({ system, mode, turns, session, lang, format, signal, onStage, lines, history, historyText }) {
+  const content = instantTranscript({ mode, turns, session, lang, lines, historyText });
   try {
     const raw = await chatInstant({
       messages: [
@@ -502,7 +503,7 @@ async function analyzeInstantMode({ system, mode, turns, session, lang, format, 
     return parsed;
   } catch (e) {
     if (e && e.code === 'abort') throw new ApiError('aborted', 'abort');
-    const data = localAnalyze({ mode, turns, session, lang, format });
+    const data = localAnalyze({ mode, turns, session, lang, format, history });
     data.__engine = 'local';
     data.__reason = (e && e.code) || 'error';
     data.__reasonMessage = String((e && e.message) || e).slice(0, 160);
@@ -514,7 +515,7 @@ async function analyzeInstantMode({ system, mode, turns, session, lang, format, 
   }
 }
 
-export async function analyze({ mode = 'counseling', turns, session, settings, lang, format, signal, onStage, maskText }) {
+export async function analyze({ mode = 'counseling', turns, session, settings, lang, format, signal, onStage, maskText, history, historyText }) {
   assertProxyUsable(settings);
   const M = maskText || ((x) => x);
   const m = modeConfig(mode);
@@ -542,6 +543,8 @@ export async function analyze({ mode = 'counseling', turns, session, settings, l
         ? `발화 수는 ${turns.length}개다. timeline 의 time 은 발화에 나온 시각·날짜만 쓰고, 없으면 "확인 필요"로 둔다.`
         : `There are ${turns.length} turns. In the timeline, use only times or dates spoken in the transcript; otherwise write "needs verification".`);
 
+  const historyBlock = String(historyText || '').trim();
+
   const userContent =
     (lang === 'ko' ? `${m.name.ko} 정보: ` : `${m.name.en}: `) +
     JSON.stringify(meta) +
@@ -549,16 +552,23 @@ export async function analyze({ mode = 'counseling', turns, session, settings, l
     (lang === 'ko' ? '축어록(비식별화됨):' : 'Transcript (de-identified):') +
     '\n' +
     lines.join('\n') +
+    (historyBlock ? `\n\n${historyBlock}` : '') +
     '\n\n' +
     hint;
 
   if (onStage) onStage('analyze');
 
-  const system = modeSystemPrompt(mode, lang, format);
+  // 이전 회기 맥락이 있으면 ‘이어서 쓰기’를 프롬프트에 명시합니다(없는 사실은 금지).
+  const baseSystem = modeSystemPrompt(mode, lang, format);
+  const system = historyBlock && mode === 'counseling'
+    ? `${baseSystem}\n${lang === 'ko'
+      ? '이전 회기 맥락이 함께 주어진다. 이번 축어록과 견주어 반복되는 주제·달라진 점이 실제로 확인되면 note.o 또는 concept.sections 에 적고, 확인되지 않으면 적지 않는다.'
+      : 'Earlier sessions are supplied with the transcript. Where repetition or change is actually supported by this transcript, name it in note.o or concept.sections; otherwise leave it out.'}`
+    : baseSystem;
 
   // 무로그인 즉시 모드 — Pollinations(비식별화 텍스트만) → 실패하면 로컬 엔진.
   if (settings.transport === 'instant' || !settings.transport) {
-    return analyzeInstantMode({ system, userContent, mode, turns, session, lang, format, signal, onStage, lines, who });
+    return analyzeInstantMode({ system, userContent, mode, turns, session, lang, format, signal, onStage, lines, who, history, historyText: historyBlock });
   }
 
   let res;

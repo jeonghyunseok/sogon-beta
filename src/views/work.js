@@ -13,10 +13,10 @@ import { HOTLINES, SAFETY_CHECKLIST } from '../lib/crisis.js';
 import { legalFooter } from './beta.js';
 import { clientStrip, clientBar } from './clients.js';
 import { homeSide, workSide, sessionSide } from './desktop.js';
+import { supervisionSheet, supervisionPackageSheets } from '../lib/supervision.js';
 import { engineInline } from './engine.js';
 import { BRAND } from '../lib/brand.js';
 import { heroBanner } from '../lib/banner.js';
-import { supervisionSheet } from '../lib/supervision.js';
 
 
 /* 화면 클래스용 화자 키 — k/c/u 만 그대로, 그 밖의 등장인물은 x */
@@ -510,6 +510,7 @@ export function sessionView(state) {
     </div>
 
     ${marksBar(state, s)}
+    ${continuityStrip(state)}
     ${securityBar(state)}
     ${analysisNotice(state, s)}
     ${state.audio && state.audio.sessionId === s.id && state.tab === 'verbatim' ? audioBar(state) : ''}
@@ -559,6 +560,27 @@ export function sessionView(state) {
 
     ${sessionSide(state)}
   </section>`;
+}
+
+/* ── 이전 회기 맥락 (v0.9.23) ───────────────────────────────
+   한 줄만 보여 주고, 자세히는 누르면 열리는 화면에 둡니다(글자 다이어트 기준). */
+function continuityStrip(state) {
+  const ctx = state.continuity;
+  const lang = state.lang;
+  if (!ctx || !ctx.has) return '';
+  const parts = [];
+  if (ctx.repeated.length) parts.push(ctx.repeated.slice(0, 2).join(' · '));
+  const flow = ctx.emotionFlow.map((f) => `${f.label} ${f.points.map((p) => p.value).join('→')}`).join(' · ');
+  if (flow) parts.push(flow);
+  if (!parts.length && ctx.tasks.length) parts.push(L(lang, '지난 과제 이어짐', 'Last task carried over'));
+  return `<button class="cont-bar" data-action="continuity:open">
+    <span class="cont-ic">${icon('clock', 'sm')}</span>
+    <span class="cont-tx">
+      <b>${esc(L(lang, `이전 ${ctx.prev.length}회기에서 이어집니다`, `Continues from ${ctx.prev.length} earlier session${ctx.prev.length > 1 ? 's' : ''}`))}</b>
+      <span>${esc(parts.join(' · ') || L(lang, '지난 회기 기록 보기', 'See earlier sessions'))}</span>
+    </span>
+    ${icon('chevron', 'xs')}
+  </button>`;
 }
 
 const tabBtn = (state, id, label, meta, short) => `
@@ -825,8 +847,13 @@ export function printRoot(state) {
   const s = state.session;
   if (!s) return '';
   const mode = s.mode || state.mode;
-  // 수퍼비전 제출 양식 — 인쇄 미리보기에서 이 장만 인쇄합니다.
-  if (state.supDoc) {
+  // 수퍼비전 제출 양식·풀패키지 — 인쇄 미리보기에서 그 장만 인쇄합니다.
+  if (state.supDoc === 'pkg') {
+    const lang = state.lang;
+    const numbering = buildNumbering(s, lang);
+    return `<div id="printroot">${supervisionPackageSheets(state, numbering, (sp) => speakerTag(mode, lang, sp, s))}</div>`;
+  }
+  if (state.supDoc === 'sup') {
     const lang = state.lang;
     const numbering = buildNumbering(s, lang);
     const sheet = supervisionSheet(state, numbering, (sp) => speakerTag(mode, lang, sp, s));
@@ -909,12 +936,15 @@ export function printRoot(state) {
 
 /* 문서 보기 (A4 모달용) — printRoot 와 같은 내용을 화면에 A4 비율로 */
 export function documentView(state) {
-  if (state.docview === 'sup') {
+  if (state.docview === 'sup' || state.docview === 'pkg') {
     const s = state.session;
     const mode = (s && s.mode) || state.mode;
     const numbering = buildNumbering(s, state.lang);
-    const sheet = supervisionSheet(state, numbering, (sp) => speakerTag(mode, state.lang, sp, s));
-    return `<div class="a4">${sheet}</div>`;
+    const role = (sp) => speakerTag(mode, state.lang, sp, s);
+    const inner = state.docview === 'pkg'
+      ? supervisionPackageSheets(state, numbering, role)
+      : supervisionSheet(state, numbering, role);
+    return `<div class="a4">${inner}</div>`;
   }
   return `<div class="a4">${printRoot(state).replace('id="printroot"', 'id="docview"')}</div>`;
 }

@@ -12,7 +12,12 @@
  *
  * 정해진 학회 서식이 있는 것은 아니므로, 이 양식은 "관행을 빠짐없이 담은 기본형"이고
  * 기관 서식이 있으면 그 서식을 따른다(화면에도 그렇게 적는다).
+ *
+ * v0.9.23 — 풀패키지: 회기 정보 + 이전 회기 맥락 + 상담일지 + 사례개념화 +
+ * 비식별 축어록을 한 문서로 묶고, 앞장에 비식별화 치환 내역(원본 없이 종류·건수만)을
+ * 붙입니다. 개별 양식만으로는 “이 내담자를 어떻게 봐 왔는가”가 빠지기 때문입니다.
  */
+import { formatSections } from '../model.js';
 
 export const SUP_LIMITS = { questions: 5 };
 
@@ -395,4 +400,297 @@ export function supervisionSheet(state, numbering, roleLabelOf) {
       ? '이 문서는 소곤이 만든 제출용 초안입니다. 전사·요약의 정확성을 상담자가 확인한 뒤 제출하세요. 기관에 정해진 서식이 있으면 그 서식을 따릅니다.'
       : 'A submission draft made by Sogon. Verify it before submitting; an institution form takes precedence.')}</p>
   </article>`;
+}
+
+/* ── 풀패키지 (v0.9.23) ────────────────────────────────── *
+ * 회기 정보 + 이전 회기 맥락 + 상담일지 + 사례개념화 + 비식별 축어록을 한 문서로.
+ * 비식별화 치환 내역은 종류·건수만 싣습니다 — 원본 값을 문서에 다시 적으면
+ * 가림이 풀리기 때문입니다(원본 확인은 앱의 '비식별화 확인' 화면에서만).
+ */
+
+/** 이전 회기 맥락(ctx) → 문서 줄. 없으면 빈 배열(빈 절을 만들지 않음). */
+export function continuityDocLines(ctx, lang = 'ko') {
+  const ko = lang !== 'en';
+  if (!ctx || !ctx.has) return [];
+  const out = [];
+  ctx.prev.forEach((p) => {
+    const bits = [p.date, ko ? `${p.no}회기` : `session ${p.no}`];
+    if (p.headline) bits.push(p.headline);
+    out.push(bits.filter(Boolean).join(' · '));
+  });
+  if (ctx.repeated.length) out.push(`${ko ? '이번에도 나온 주제' : 'Themes that returned'}: ${ctx.repeated.join(' · ')}`);
+  const flow = ctx.emotionFlow.map((f) => `${f.label} ${f.points.map((p) => p.value).join('→')}`);
+  if (flow.length) out.push(`${ko ? '정서 강도' : 'Affect'}: ${flow.join(' · ')}`);
+  if (ctx.tasks.length) out.push(`${ko ? '이전 과제' : 'Earlier tasks'}: ${ctx.tasks.map((x) => `“${x.text}”`).join(' / ')}`);
+  if (ctx.gapDays) out.push(ko ? `회기 간격: ${ctx.gapDays}일` : `Gap: ${ctx.gapDays} days`);
+  return out;
+}
+
+/** 상담일지 → {title, items[]} 목록 */
+function noteBlocks(session, lang) {
+  const ko = lang !== 'en';
+  const n = (session && session.note) || {};
+  const fmt = (session && session.noteFormat) || (session && session.format) || 'soap';
+  const titles = ko
+    ? { 'note.s': '주관적 자료', 'note.o': '객관적 자료', 'note.a': '사정', 'note.p': '계획', 'note.data': '자료', 'note.behavior': '행동' }
+    : { 'note.s': 'Subjective', 'note.o': 'Objective', 'note.a': 'Assessment', 'note.p': 'Plan', 'note.data': 'Data', 'note.behavior': 'Behavior' };
+  const blocks = [];
+  if (n.chief) blocks.push({ title: ko ? '주호소' : 'Presenting concern', items: [n.chief] });
+  if (n.focus) blocks.push({ title: ko ? '회기 초점' : 'Focus', items: [n.focus] });
+  formatSections(fmt).forEach((sec) => {
+    if (sec.special === 'interventions') {
+      const items = (n.interventions || []).map((i) => `${i.t || ''} ${i.name || ''}${i.note ? ` — ${i.note}` : ''}`.trim());
+      if (items.length) blocks.push({ title: ko ? '개입' : 'Interventions', items });
+      return;
+    }
+    const items = [];
+    (sec.groups || []).forEach((g) => (n[g.key] || []).forEach((i) => items.push(i.text || '')));
+    if (items.filter(Boolean).length) blocks.push({ title: titles[sec.title] || sec.title, items: items.filter(Boolean) });
+  });
+  if ((n.response || []).length) blocks.push({ title: ko ? '내담자 반응' : 'Client response', items: n.response.map((x) => x.text || '') });
+  return blocks;
+}
+
+function noteExtras(session) {
+  const n = (session && session.note) || {};
+  return {
+    headline: n.headline || '',
+    emotions: (n.emotions || []).map((e) => `${e.label} ${e.intensity}/10${e.note ? ` — ${e.note}` : ''}`),
+    risk: n.risk || '',
+    next: (n.next || []).map((x) => x.text || '').filter(Boolean),
+  };
+}
+
+/** 비식별화 치환 내역 표 — 원본 값(values)은 여기에 넣지 않습니다. */
+export function redactionLines(redaction, lang = 'ko') {
+  const ko = lang !== 'en';
+  return (redaction || []).map((r) => ({
+    label: r.label || (ko ? '[가림]' : '[REDACTED]'),
+    kind: r.kind || '',
+    count: r.count || 0,
+    note: r.note || '',
+  }));
+}
+
+/* ── 마크다운 (Word .doc) ─────────────────────────────── */
+
+export function toSupervisionPackageMarkdown(session, { lang = 'ko', mask = (x) => x, numbering = {}, stats, continuity = null, redaction = [] } = {}) {
+  const ko = lang === 'ko';
+  const sup = supOf(session);
+  const M = (x) => String(mask(x == null ? '' : String(x)));
+  const client = (session && session.client && session.client.label) || '';
+  const no = (session && session.sessionNo) || 1;
+  const out = [];
+
+  out.push(`# ${ko ? '수퍼비전 풀패키지 — 회기 정보 · 축어록 · 상담일지 · 사례개념화' : 'Supervision full package — session, verbatim, progress note, conceptualization'}`);
+  out.push('');
+  out.push(`**${M(client)} · ${ko ? `${no}회기` : `session ${no}`}** · ${(session && session.date) || ''} ${(session && session.time) || ''}`);
+  out.push('');
+
+  out.push(`## 1. ${ko ? '회기 정보' : 'Session information'}`);
+  out.push(`| ${ko ? '항목' : 'Field'} | ${ko ? '내용' : 'Value'} | ${ko ? '항목' : 'Field'} | ${ko ? '내용' : 'Value'} |`);
+  out.push('| --- | --- | --- | --- |');
+  supMeta(session, sup, lang).forEach((r) => out.push(`| ${r.k} | ${M(r.v) || ' '} | ${r.k2} | ${M(r.v2) || ' '} |`));
+  out.push('');
+
+  const cont = continuityDocLines(continuity, lang);
+  if (cont.length) {
+    out.push(`## 2. ${ko ? '이전 회기 맥락' : 'Earlier sessions'}`);
+    cont.forEach((line) => out.push(`- ${M(line)}`));
+    out.push('');
+  }
+
+  const num2 = cont.length ? 3 : 2;
+  out.push(`## ${num2}. ${ko ? '상담일지' : 'Progress note'}`);
+  const nb = noteBlocks(session, lang);
+  const ex = noteExtras(session);
+  if (ex.headline) out.push(`**${M(ex.headline)}**`, '');
+  nb.forEach((b) => {
+    out.push(`### ${b.title}`);
+    b.items.forEach((i) => out.push(`- ${M(i)}`));
+    out.push('');
+  });
+  if (ex.emotions.length) {
+    out.push(`### ${ko ? '정서' : 'Affect'}`);
+    ex.emotions.forEach((e) => out.push(`- ${M(e)}`));
+    out.push('');
+  }
+  if (ex.risk) {
+    out.push(`### ${ko ? '위험' : 'Risk'}`);
+    out.push(M(ex.risk), '');
+  }
+  if (ex.next.length) {
+    out.push(`### ${ko ? '다음 회기 계획' : 'Plan for next session'}`);
+    ex.next.forEach((x, i) => out.push(`${i + 1}. ${M(x)}`));
+    out.push('');
+  }
+
+  out.push(`## ${num2 + 1}. ${ko ? '사례개념화' : 'Case conceptualization'}`);
+  const c = (session && session.concept) || {};
+  if (c.headline) out.push(`**${M(c.headline)}**`, '');
+  (c.sections || []).forEach((sec) => {
+    out.push(`### ${M(sec.title)}`);
+    (sec.items || []).forEach((i) => out.push(`- ${M(i.text)}`));
+    out.push('');
+  });
+  if ((c.questions || []).length) {
+    out.push(`### ${ko ? '수퍼비전 질문' : 'Supervision questions'}`);
+    c.questions.forEach((q, i) => out.push(`${i + 1}. ${M(q.text)}`));
+    out.push('');
+  }
+
+  out.push(`## ${num2 + 2}. ${ko ? '축어록 (비식별화)' : 'Verbatim (de-identified)'}`);
+  out.push(`- ${ko ? '범위' : 'Scope'}: ${scopeLabel(sup, session, lang)}`);
+  out.push(`| ${ko ? '번호' : 'No.'} | ${ko ? '시간' : 'Time'} | ${ko ? '화자' : 'Speaker'} | ${ko ? '축어록' : 'Utterance'} | ${ko ? '비언어 · 침묵' : 'Non-verbal'} | ${ko ? '개입 의도' : 'Intent'} |`);
+  out.push('| --- | --- | --- | --- | --- | --- |');
+  supRows(session, numbering, lang).forEach((r) => {
+    out.push(`| ${r.n} | ${r.time} | ${M(r.sp)} | ${M(r.text)} | ${M(r.nv)} | ${M(r.intent)} |`);
+  });
+  out.push('');
+
+  out.push(`## ${num2 + 3}. ${ko ? '수퍼비전에서 다루고 싶은 점' : 'What I want supervision on'}`);
+  const questions = (sup.questions || []).filter(Boolean);
+  if (questions.length) questions.forEach((q, i) => out.push(`${i + 1}. ${M(q)}`));
+  else out.push(ko ? '_질문을 2~3개 적으면 답이 훨씬 구체적으로 돌아옵니다._' : '_Two or three questions get a much more specific answer._');
+  out.push('');
+  if (sup.memo) {
+    out.push(`### ${ko ? '수퍼비전 메모' : 'Supervision memo'}`);
+    out.push(M(sup.memo), '');
+  }
+
+  const rl = redactionLines(redaction, lang);
+  out.push(`## ${num2 + 4}. ${ko ? '비식별화 처리 내역' : 'Redaction applied'}`);
+  if (rl.length) {
+    out.push(`| ${ko ? '종류' : 'Kind'} | ${ko ? '치환 표기' : 'Replaced with'} | ${ko ? '건수' : 'Count'} |`);
+    out.push('| --- | --- | --- |');
+    rl.forEach((r) => out.push(`| ${r.note || r.kind} | ${r.label} | ${r.count} |`));
+    out.push('');
+    out.push(ko ? '> 원본 값은 이 문서에 넣지 않았습니다. 원본 대조는 소곤의 ‘비식별화 확인’ 화면(이 기기)에서만 합니다.' : '> Original values are not included in this document. Compare them only in Sogon’s on-device redaction check.');
+  } else {
+    out.push(ko ? '- 가림한 항목이 없습니다. 실명·기관·연락처가 없는지 직접 확인해 주세요.' : '- Nothing was redacted. Check yourself that no name, institution or contact detail remains.');
+  }
+  out.push('');
+
+  out.push(`## ${num2 + 5}. ${ko ? '제출 전 점검' : 'Before you submit'}`);
+  supChecks(session, sup, lang, stats).forEach((chk) => out.push(`- [${chk.ok ? 'x' : ' '}] ${chk.text}`));
+  out.push('');
+  out.push(`${ko ? '상담자' : 'Counselor'} ______________   ${ko ? '수퍼바이저' : 'Supervisor'} ______________   ${ko ? '제출일' : 'Submitted'} ______________`);
+  out.push('');
+  out.push(`> ${ko
+    ? '이 문서는 소곤이 만든 초안입니다. 전사·요약의 정확성을 상담자가 확인한 뒤 제출하세요. 기관·학회 서식이 있으면 그 서식을 따릅니다.'
+    : 'A draft made by Sogon. Verify the transcript before submitting; an institution form takes precedence.'}`);
+  return out.join('\n');
+}
+
+/* ── A4 (여러 장) ──────────────────────────────────────── */
+
+export function supervisionPackageSheets(state, numbering, roleLabelOf) {
+  const session = state.session;
+  if (!session) return '';
+  const lang = state.lang;
+  const ko = lang === 'ko';
+  const sup = supOf(session);
+  const mask = (x) => (state.masker ? state.masker.maskText(String(x == null ? '' : x)) : String(x == null ? '' : x));
+  const role = (sp) => (roleLabelOf ? roleLabelOf(sp) : sp);
+  const client = (session.client && session.client.label) || '';
+  const no = session.sessionNo;
+  const cont = state.continuity || null;
+  const contLines = continuityDocLines(cont, lang);
+  const nb = noteBlocks(session, lang);
+  const ex = noteExtras(session);
+  const c = session.concept || {};
+  const questions = (sup.questions || []).filter(Boolean);
+  const rl = redactionLines(state.redaction || [], lang);
+  const meta = supMeta(session, sup, lang);
+  const checks = supChecks(session, sup, lang, state.maskStats);
+
+  const head = (title, sub) => `
+    <div class="p-head">
+      <div class="p-brand">${esc(ko ? '소곤 · 수퍼비전 풀패키지' : 'Sogon · Supervision full package')}</div>
+      <h2>${esc(title)}</h2>
+      <div class="p-meta">${esc(sub)}</div>
+    </div>`;
+
+  const page1 = `
+  <article class="pdoc sup-doc pkg-doc" id="doc-sup-pkg">
+    ${head(`${client} · ${ko ? `상담 ${no}회기` : `session ${no}`}`, `${session.date || ''} ${session.time || ''} · ${session.durationLabel || ''}`)}
+    <h3>${esc(ko ? '회기 정보' : 'Session information')}</h3>
+    <table class="sup-tbl sup-meta"><tbody>${meta
+      .map((r) => `<tr><th>${esc(r.k)}</th><td>${esc(mask(r.v)) || '&nbsp;'}</td><th>${esc(r.k2)}</th><td>${esc(mask(r.v2)) || '&nbsp;'}</td></tr>`)
+      .join('')}</tbody></table>
+
+    ${contLines.length ? `<h3>${esc(ko ? '이전 회기 맥락' : 'Earlier sessions')}</h3>
+      <ul class="sup-checks pkg-list">${contLines.map((l) => `<li>${esc(mask(l))}</li>`).join('')}</ul>` : ''}
+
+    <h3>${esc(ko ? '비식별화 처리 내역' : 'Redaction applied')}</h3>
+    ${rl.length
+      ? `<table class="sup-tbl pkg-red"><thead><tr><th>${esc(ko ? '종류' : 'Kind')}</th><th>${esc(ko ? '치환 표기' : 'Replaced with')}</th><th>${esc(ko ? '건수' : 'Count')}</th></tr></thead><tbody>${rl
+        .map((r) => `<tr><td>${esc(r.note || r.kind)}</td><td>${esc(r.label)}</td><td>${r.count}</td></tr>`)
+        .join('')}</tbody></table>
+        <p class="sup-legend">${esc(ko ? '원본 값은 이 문서에 들어가지 않습니다.' : 'Original values are not included in this document.')}</p>`
+      : `<p class="sup-legend">${esc(ko ? '가림한 항목이 없습니다. 실명·기관·연락처가 없는지 직접 확인해 주세요.' : 'Nothing was redacted. Check that no name, institution or contact detail remains.')}</p>`}
+  </article>`;
+
+  const page2 = `
+  <article class="pdoc sup-doc pkg-doc">
+    ${head(ko ? '상담일지' : 'Progress note', `${client} · ${ko ? `상담 ${no}회기` : `session ${no}`} · ${session.date || ''}`)}
+    ${ex.headline ? `<p class="p-hl">${esc(mask(ex.headline))}</p>` : ''}
+    ${nb.map((b) => `<h4>${esc(b.title)}</h4><ul>${b.items.map((i) => `<li>${esc(mask(i))}</li>`).join('')}</ul>`).join('')}
+    ${ex.emotions.length ? `<h4>${esc(ko ? '정서' : 'Affect')}</h4><ul>${ex.emotions.map((e) => `<li>${esc(mask(e))}</li>`).join('')}</ul>` : ''}
+    ${ex.risk ? `<h4>${esc(ko ? '위험' : 'Risk')}</h4><p>${esc(mask(ex.risk))}</p>` : ''}
+    ${ex.next.length ? `<h4>${esc(ko ? '다음 회기 계획' : 'Plan for next session')}</h4><ol>${ex.next.map((x) => `<li>${esc(mask(x))}</li>`).join('')}</ol>` : ''}
+  </article>`;
+
+  const page3 = `
+  <article class="pdoc sup-doc pkg-doc">
+    ${head(ko ? '사례개념화' : 'Case conceptualization', `${client} · ${ko ? `상담 ${no}회기` : `session ${no}`}`)}
+    ${c.headline ? `<p class="p-hl">${esc(mask(c.headline))}</p>` : ''}
+    ${(c.sections || []).map((sec) => `<h4>${esc(mask(sec.title))}</h4><ul>${(sec.items || []).map((i) => `<li>${esc(mask(i.text))}</li>`).join('')}</ul>`).join('')}
+  </article>`;
+
+  const page4 = `
+  <article class="pdoc sup-doc pkg-doc">
+    ${head(ko ? '축어록 (비식별화)' : 'Verbatim (de-identified)', `${scopeLabel(sup, session, lang)}`)}
+    <p class="sup-legend">${esc(ko
+      ? '상1·내1은 발화 번호입니다. (침묵 ≈N초)는 타임스탬프 간격에서 말한 길이를 어림해 뺀 추정값입니다. 이름·기관은 바꾸었습니다.'
+      : 'C1/Cl1 are utterance numbers. (silence Ns) is estimated from timestamps. Names and institutions are changed.')}</p>
+    <table class="sup-tbl sup-talk">
+      <thead><tr>
+        <th class="sup-n">${esc(ko ? '번호' : 'No.')}</th>
+        <th class="sup-t">${esc(ko ? '시간' : 'Time')}</th>
+        <th class="sup-sp">${esc(ko ? '화자' : 'Speaker')}</th>
+        <th class="sup-tx">${esc(ko ? '축어록' : 'Utterance')}</th>
+        <th class="sup-nvc">${esc(ko ? '비언어 · 침묵' : 'Non-verbal')}</th>
+        <th class="sup-in">${esc(ko ? '개입 의도' : 'Intent')}</th>
+      </tr></thead>
+      <tbody>${supRows(session, numbering, lang).map((r) => `<tr>
+      <td class="sup-n">${esc(r.n)}</td>
+      <td class="sup-t">${esc(r.time)}</td>
+      <td class="sup-sp">${esc(role(r.sp))}</td>
+      <td class="sup-tx">${esc(mask(r.text))}</td>
+      <td class="sup-nvc">${esc(mask(r.nv))}</td>
+      <td class="sup-in">${esc(mask(r.intent))}</td>
+    </tr>`).join('')}</tbody>
+    </table>
+  </article>`;
+
+  const page5 = `
+  <article class="pdoc sup-doc pkg-doc">
+    ${head(ko ? '수퍼비전 질문 · 점검' : 'Supervision questions · check', `${client} · ${ko ? `상담 ${no}회기` : `session ${no}`}`)}
+    <h3>${esc(ko ? '수퍼비전에서 다루고 싶은 점' : 'What I want supervision on')}</h3>
+    ${questions.length
+      ? `<ol class="sup-q">${questions.map((q) => `<li>${esc(mask(q))}</li>`).join('')}</ol>`
+      : `<ol class="sup-q">${[1, 2, 3].map(() => '<li class="blank">&nbsp;</li>').join('')}</ol>`}
+    ${sup.memo ? `<h3>${esc(ko ? '수퍼비전 메모' : 'Supervision memo')}</h3><p>${esc(mask(sup.memo))}</p>` : ''}
+    <h3>${esc(ko ? '제출 전 점검' : 'Pre-submission check')}</h3>
+    <ul class="sup-checks">${checks.map((chk) => `<li class="${chk.ok ? 'on' : ''}">${chk.ok ? '☑' : '☐'} ${esc(chk.text)}</li>`).join('')}</ul>
+    <p class="sup-sign">${esc(ko ? '상담자' : 'Counselor')} ____________________
+      ${esc(ko ? '수퍼바이저' : 'Supervisor')} ____________________
+      ${esc(ko ? '제출일' : 'Submitted')} ${esc(sup.submittedAt || '__________')}</p>
+    <p class="p-note">${esc(ko
+      ? '이 문서는 소곤이 만든 초안입니다. 전사·요약의 정확성을 상담자가 확인한 뒤 제출하세요. 기관에 정해진 서식이 있으면 그 서식을 따릅니다.'
+      : 'A draft made by Sogon. Verify it before submitting; an institution form takes precedence.')}</p>
+  </article>`;
+
+  return page1 + page2 + page3 + page4 + page5;
 }

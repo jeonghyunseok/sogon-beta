@@ -400,7 +400,7 @@ export const STR = {
     en: 'Pay per session, or subscribe if you document every week.',
   },
   'plan.free': { ko: '체험', en: 'Trial' },
-  'plan.freeUnit': { ko: '2회기', en: '2 sessions' },
+  'plan.freeUnit': { ko: '월 3회기', en: '3 sessions / month' },
   'plan.pack': { ko: '10회권', en: '10 sessions' },
   'plan.month': { ko: '월 구독', en: 'Monthly' },
   'plan.packUnit': { ko: '6개월 유효', en: 'valid 6 months' },
